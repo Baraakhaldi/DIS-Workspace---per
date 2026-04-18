@@ -1,0 +1,816 @@
+import { useState, useRef } from "react";
+import { useLocation } from "wouter";
+import { motion, AnimatePresence } from "framer-motion";
+import { registerUser } from "@/lib/api";
+import { type UserSession } from "@/pages/sign-in-up";
+
+const USER_KEY = "k_user_auth";
+
+type Category = "petroleum" | "partner" | "visitor" | null;
+
+const HOURS_OPTIONS = [
+  "0", "3", "6", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21",
+];
+
+const MAJORS = [
+  "هندسة بترولية",
+  "هندسة كيميائية",
+  "هندسة ميكانيكية",
+  "هندسة كهربائية",
+  "هندسة مدنية",
+  "هندسة معمارية",
+  "علوم حاسب",
+  "نظم معلومات",
+  "رياضيات",
+  "فيزياء",
+  "كيمياء",
+  "إدارة أعمال",
+  "اقتصاد",
+  "أخرى",
+];
+
+export default function SignUpPage() {
+  const [, setLocation] = useLocation();
+  const returnTo = (() => {
+    try {
+      const u = new URL(window.location.href);
+      return u.searchParams.get("returnTo") || "/apply";
+    } catch { return "/apply"; }
+  })();
+
+  const [step, setStep]           = useState<1 | 2 | 3>(1);
+  const [category, setCategory]   = useState<Category>(null);
+  const [showPopup, setShowPopup] = useState(false);
+
+  const [name, setName]           = useState("");
+  const [email, setEmail]         = useState("");
+  const [phone, setPhone]         = useState("");
+  const [password, setPassword]   = useState("");
+  const [confirm, setConfirm]     = useState("");
+  const [gender, setGender]       = useState<"male" | "female" | "">("");
+  const [linkedin, setLinkedin]   = useState("");
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+
+  function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => setAvatarPreview(ev.target?.result as string);
+    reader.readAsDataURL(file);
+  }
+
+  const [studentId, setStudentId]   = useState("");
+  const [gradYear, setGradYear]     = useState("");
+  const [major, setMajor]           = useState("");
+  const [hours261, setHours261]     = useState("");
+  const [hours262, setHours262]     = useState("");
+
+  const [error, setError]   = useState("");
+  const [loading, setLoading] = useState(false);
+
+  function handleCategorySelect(cat: Category) {
+    if (cat === "partner") {
+      setShowPopup(true);
+      return;
+    }
+    setCategory(cat);
+    setStep(2);
+  }
+
+  function handlePersonalNext(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    if (!name.trim())           { setError("الرجاء إدخال الاسم الكامل."); return; }
+    if (!gender)                { setError("الرجاء تحديد الجنس."); return; }
+    if (!email.includes("@"))   { setError("الرجاء إدخال بريد إلكتروني صحيح."); return; }
+    if (password.length < 6)    { setError("كلمة المرور يجب أن تكون 6 أحرف على الأقل."); return; }
+    if (password !== confirm)   { setError("كلمتا المرور غير متطابقتين."); return; }
+
+    if (category === "petroleum") {
+      setStep(3);
+    } else {
+      handleFinalSubmit();
+    }
+  }
+
+  async function handleFinalSubmit(e?: React.FormEvent) {
+    e?.preventDefault();
+    setError("");
+    if (category === "petroleum") {
+      if (!studentId.trim()) { setError("الرجاء إدخال الايدي الجامعي."); return; }
+      if (!gradYear)         { setError("الرجاء إدخال سنة التخرج."); return; }
+      if (!major)            { setError("الرجاء اختيار التخصص."); return; }
+      if (!hours261)         { setError("الرجاء إدخال عدد ساعات ترم 261."); return; }
+      if (!hours262)         { setError("الرجاء إدخال عدد ساعات ترم 262."); return; }
+    }
+    setLoading(true);
+    const parts = name.trim().split(" ");
+    const firstName = parts[0] ?? "";
+    const lastName  = parts.slice(1).join(" ");
+    try {
+      const user = await registerUser({ firstName, lastName, email, phone });
+      const session: UserSession = {
+        id: user.id,
+        name: name.trim() || email.split("@")[0],
+        email,
+        position: user.position ?? null,
+      };
+      localStorage.setItem(USER_KEY, JSON.stringify(session));
+      setLocation(returnTo);
+    } catch {
+      setError("تعذّر إنشاء الحساب. تأكد من الاتصال بالشبكة وحاول مجدداً.");
+      setLoading(false);
+    }
+  }
+
+  const inputStyle: React.CSSProperties = {
+    padding: "0.72rem 0.95rem",
+    background: "var(--k-bg)",
+    border: "1px solid var(--k-border)",
+    borderRadius: "0.65rem",
+    fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+    fontSize: "0.92rem",
+    color: "var(--k-fg)",
+    outline: "none",
+    direction: "rtl",
+    width: "100%",
+    boxSizing: "border-box" as const,
+  };
+
+  const selectStyle: React.CSSProperties = {
+    ...inputStyle,
+    cursor: "pointer",
+    appearance: "none" as const,
+    WebkitAppearance: "none" as const,
+  };
+
+  return (
+    <div
+      dir="rtl"
+      style={{
+        minHeight: "100vh",
+        background: "var(--k-bg)",
+        fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: "2rem",
+        position: "relative",
+      }}
+    >
+      {/* Popup: partner/sponsor not available */}
+      <AnimatePresence>
+        {showPopup && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            style={{
+              position: "fixed",
+              inset: 0,
+              background: "rgba(0,0,0,0.6)",
+              backdropFilter: "blur(6px)",
+              zIndex: 200,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              padding: "1.5rem",
+            }}
+            onClick={() => setShowPopup(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.88, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.88, opacity: 0 }}
+              onClick={e => e.stopPropagation()}
+              style={{
+                background: "var(--k-bg-2)",
+                border: "1px solid var(--k-divider)",
+                borderRadius: "1.25rem",
+                padding: "2.5rem",
+                maxWidth: 400,
+                width: "100%",
+                textAlign: "center",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: "1.25rem",
+              }}
+            >
+              <div style={{
+                width: 52, height: 52,
+                borderRadius: "50%",
+                background: "var(--k-c-amber-bg)",
+                border: "1px solid var(--k-c-amber-border)",
+                display: "flex", alignItems: "center", justifyContent: "center",
+              }}>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                  <path d="M12 9v4M12 17h.01" stroke="var(--k-c-amber)" strokeWidth="2" strokeLinecap="round"/>
+                  <circle cx="12" cy="12" r="9" stroke="var(--k-c-amber)" strokeWidth="1.6"/>
+                </svg>
+              </div>
+              <div>
+                <h2 style={{
+                  fontFamily: "'KFUPM Display', sans-serif",
+                  fontSize: "1.2rem", fontWeight: 800,
+                  color: "var(--k-fg)", margin: "0 0 0.5rem",
+                }}>
+                  هذا الخيار غير متاح حاليًا
+                </h2>
+                <p style={{ fontSize: "0.88rem", color: "var(--k-fg-60)", margin: 0 }}>
+                  التسجيل كشريك أو راعٍ غير مفعّل في الوقت الحالي. يرجى التواصل معنا مباشرةً للمزيد من المعلومات.
+                </p>
+              </div>
+              <button
+                onClick={() => setShowPopup(false)}
+                style={{
+                  padding: "0.65rem 2rem",
+                  background: "var(--k-teal)",
+                  color: "#fff",
+                  border: "none",
+                  borderRadius: "0.65rem",
+                  fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                  fontSize: "0.92rem",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                حسنًا
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <div style={{ width: "100%", maxWidth: step === 1 ? 560 : 460 }}>
+        {/* Step indicators */}
+        <div style={{
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          gap: "0.5rem",
+          marginBottom: "2rem",
+        }}>
+          {([1, 2, ...(category === "petroleum" ? [3] : [])] as number[]).map((s) => (
+            <div key={s} style={{
+              width: s === step ? 28 : 8,
+              height: 8,
+              borderRadius: "999px",
+              background: s === step ? "var(--k-teal)" : s < step ? "var(--k-teal-30)" : "var(--k-border)",
+              transition: "all 0.3s ease",
+            }} />
+          ))}
+        </div>
+
+        <AnimatePresence mode="wait">
+          {/* ── Step 1: Category ── */}
+          {step === 1 && (
+            <motion.div
+              key="step1"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              style={{
+                background: "var(--k-bg-2)",
+                border: "1px solid var(--k-divider)",
+                borderRadius: "1.5rem",
+                padding: "2.5rem",
+                display: "flex",
+                flexDirection: "column",
+                gap: "2rem",
+              }}
+            >
+              <div style={{ textAlign: "center" }}>
+                <div style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "0.5rem",
+                  background: "var(--k-teal-10)",
+                  border: "1px solid rgba(26,171,181,0.25)",
+                  borderRadius: "2rem",
+                  padding: "0.3rem 0.9rem",
+                  marginBottom: "1rem",
+                }}>
+                  <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--k-teal)", display: "block" }} />
+                  <span style={{ fontSize: "0.78rem", color: "var(--k-teal)", fontWeight: 600 }}>الخطوة ١ من ٣</span>
+                </div>
+                <h1 style={{
+                  fontFamily: "'KFUPM Display', sans-serif",
+                  fontSize: "1.7rem", fontWeight: 800,
+                  color: "var(--k-fg)", margin: "0 0 0.5rem",
+                }}>
+                  من أي فئة؟
+                </h1>
+                <p style={{ fontSize: "0.88rem", color: "var(--k-fg-60)", margin: 0 }}>
+                  اختر الفئة التي تنتمي إليها لتحديد نوع حسابك
+                </p>
+              </div>
+
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
+                {[
+                  {
+                    key: "petroleum" as Category,
+                    label: "بتروليـ/ـة",
+                    desc: "طالب أو طالبة في جامعة الملك فهد للبترول والمعادن",
+                    color: "var(--k-c-teal)",
+                    bg: "var(--k-c-teal-bg)",
+                    border: "var(--k-c-teal-border)",
+                    icon: (
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                        <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="var(--k-c-teal)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                      </svg>
+                    ),
+                  },
+                  {
+                    key: "partner" as Category,
+                    label: "شريك / راعي",
+                    desc: "جهة شريكة أو راعية للفعاليات والمبادرات",
+                    color: "var(--k-c-purple)",
+                    bg: "var(--k-c-purple-bg)",
+                    border: "var(--k-c-purple-border)",
+                    icon: (
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                        <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zM23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" stroke="var(--k-c-purple)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                      </svg>
+                    ),
+                  },
+                  {
+                    key: "visitor" as Category,
+                    label: "زائر",
+                    desc: "زائر أو حضور من خارج الجامعة",
+                    color: "var(--k-c-blue)",
+                    bg: "var(--k-c-blue-bg)",
+                    border: "var(--k-c-blue-border)",
+                    icon: (
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                        <circle cx="12" cy="12" r="10" stroke="var(--k-c-blue)" strokeWidth="1.8"/>
+                        <path d="M2 12h20M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z" stroke="var(--k-c-blue)" strokeWidth="1.8" strokeLinecap="round"/>
+                      </svg>
+                    ),
+                  },
+                ].map(opt => (
+                  <button
+                    key={opt.key}
+                    onClick={() => handleCategorySelect(opt.key)}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "1rem",
+                      padding: "1.1rem 1.25rem",
+                      background: "var(--k-bg)",
+                      border: `1px solid var(--k-border)`,
+                      borderRadius: "1rem",
+                      cursor: "pointer",
+                      textAlign: "right",
+                      direction: "rtl",
+                      transition: "all 0.18s ease",
+                      width: "100%",
+                    }}
+                    onMouseEnter={e => {
+                      (e.currentTarget as HTMLElement).style.background = opt.bg;
+                      (e.currentTarget as HTMLElement).style.borderColor = opt.border;
+                    }}
+                    onMouseLeave={e => {
+                      (e.currentTarget as HTMLElement).style.background = "var(--k-bg)";
+                      (e.currentTarget as HTMLElement).style.borderColor = "var(--k-border)";
+                    }}
+                  >
+                    <div style={{
+                      width: 42, height: 42,
+                      borderRadius: "0.65rem",
+                      background: opt.bg,
+                      border: `1px solid ${opt.border}`,
+                      display: "flex", alignItems: "center", justifyContent: "center",
+                      flexShrink: 0,
+                    }}>
+                      {opt.icon}
+                    </div>
+                    <div style={{ flex: 1 }}>
+                      <div style={{
+                        fontFamily: "'KFUPM Display', sans-serif",
+                        fontWeight: 800,
+                        fontSize: "1rem",
+                        color: "var(--k-fg)",
+                        marginBottom: "0.15rem",
+                      }}>
+                        {opt.label}
+                      </div>
+                      <div style={{ fontSize: "0.8rem", color: "var(--k-fg-60)" }}>
+                        {opt.desc}
+                      </div>
+                    </div>
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style={{ color: "var(--k-fg-40)", flexShrink: 0, transform: "rotate(180deg)" }}>
+                      <path d="M6 4l-4 4 4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
+                    </svg>
+                  </button>
+                ))}
+              </div>
+
+              {/* Sign-in link */}
+              <p style={{ textAlign: "center", fontSize: "0.88rem", color: "var(--k-fg-60)", margin: 0 }}>
+                لديك حساب؟{" "}
+                <button
+                  onClick={() => setLocation("/sign-in")}
+                  style={{
+                    background: "none", border: "none",
+                    color: "var(--k-teal)",
+                    fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                    fontSize: "0.88rem", fontWeight: 700,
+                    cursor: "pointer", padding: 0,
+                    textDecoration: "underline",
+                    textUnderlineOffset: "3px",
+                  }}
+                >
+                  سجّل الدخول
+                </button>
+              </p>
+            </motion.div>
+          )}
+
+          {/* ── Step 2: Personal info ── */}
+          {step === 2 && (
+            <motion.div
+              key="step2"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              style={{
+                background: "var(--k-bg-2)",
+                border: "1px solid var(--k-divider)",
+                borderRadius: "1.35rem",
+                padding: "2.5rem",
+                display: "flex",
+                flexDirection: "column",
+                gap: "1.6rem",
+              }}
+            >
+              <div style={{ textAlign: "center" }}>
+                <div style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "0.5rem",
+                  background: "var(--k-teal-10)",
+                  border: "1px solid rgba(26,171,181,0.25)",
+                  borderRadius: "2rem",
+                  padding: "0.3rem 0.9rem",
+                  marginBottom: "1rem",
+                }}>
+                  <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--k-teal)", display: "block" }} />
+                  <span style={{ fontSize: "0.78rem", color: "var(--k-teal)", fontWeight: 600 }}>
+                    {category === "petroleum" ? "الخطوة ٢ من ٣" : "الخطوة ٢ من ٢"}
+                  </span>
+                </div>
+                <h1 style={{
+                  fontFamily: "'KFUPM Display', sans-serif",
+                  fontSize: "1.4rem", fontWeight: 800,
+                  color: "var(--k-fg)", margin: "0 0 0.3rem",
+                }}>
+                  المعلومات الشخصية
+                </h1>
+                <p style={{ fontSize: "0.84rem", color: "var(--k-fg-60)", margin: 0 }}>
+                  {category === "petroleum" ? "بيانات حسابك كطالب/ة" : "بيانات حسابك كزائر"}
+                </p>
+              </div>
+
+              <form onSubmit={handlePersonalNext} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+
+                {/* ── Avatar upload ── */}
+                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.65rem" }}>
+                  <button
+                    type="button"
+                    onClick={() => avatarInputRef.current?.click()}
+                    style={{
+                      width: 80, height: 80,
+                      borderRadius: "50%",
+                      border: "2px dashed var(--k-border)",
+                      background: "var(--k-bg)",
+                      cursor: "pointer",
+                      overflow: "hidden",
+                      display: "flex", alignItems: "center", justifyContent: "center",
+                      flexShrink: 0,
+                      padding: 0,
+                      transition: "border-color 0.18s ease",
+                    }}
+                    onMouseEnter={e => (e.currentTarget.style.borderColor = "var(--k-teal)")}
+                    onMouseLeave={e => (e.currentTarget.style.borderColor = "var(--k-border)")}
+                  >
+                    {avatarPreview ? (
+                      <img src={avatarPreview} alt="صورة الملف الشخصي"
+                        style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    ) : (
+                      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+                        <circle cx="12" cy="8" r="3.5" stroke="var(--k-fg-40)" strokeWidth="1.6"/>
+                        <path d="M4 20c0-3.314 3.582-6 8-6s8 2.686 8 6" stroke="var(--k-fg-40)" strokeWidth="1.6" strokeLinecap="round"/>
+                        <circle cx="18" cy="18" r="4" fill="var(--k-bg)" stroke="var(--k-teal)" strokeWidth="1.4"/>
+                        <path d="M18 16v4M16 18h4" stroke="var(--k-teal)" strokeWidth="1.4" strokeLinecap="round"/>
+                      </svg>
+                    )}
+                  </button>
+                  <input ref={avatarInputRef} type="file" accept="image/*"
+                    onChange={handleAvatarChange} style={{ display: "none" }} />
+                  <span style={{ fontSize: "0.76rem", color: "var(--k-fg-50)" }}>
+                    {avatarPreview ? "اضغط لتغيير الصورة" : "إضافة صورة (اختياري)"}
+                  </span>
+                </div>
+
+                <Field label="الاسم الكامل">
+                  <input type="text" value={name} onChange={e => setName(e.target.value)}
+                    placeholder="مثال: محمد العمري" style={inputStyle} />
+                </Field>
+
+                {/* ── Gender ── */}
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+                  <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-82)" }}>
+                    الجنس
+                  </label>
+                  <div style={{ display: "flex", gap: "0.6rem" }}>
+                    {([
+                      { val: "male",   label: "ذكر",  icon: "♂" },
+                      { val: "female", label: "أنثى", icon: "♀" },
+                    ] as const).map(opt => (
+                      <button
+                        key={opt.val}
+                        type="button"
+                        onClick={() => setGender(opt.val)}
+                        style={{
+                          flex: 1,
+                          padding: "0.65rem 0.5rem",
+                          border: `1.5px solid ${gender === opt.val ? "var(--k-teal)" : "var(--k-border)"}`,
+                          borderRadius: "0.65rem",
+                          background: gender === opt.val ? "var(--k-teal-10)" : "var(--k-bg)",
+                          color: gender === opt.val ? "var(--k-teal)" : "var(--k-fg-60)",
+                          fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                          fontSize: "0.9rem",
+                          fontWeight: gender === opt.val ? 700 : 400,
+                          cursor: "pointer",
+                          display: "flex", alignItems: "center", justifyContent: "center", gap: "0.4rem",
+                          transition: "all 0.15s ease",
+                        }}
+                      >
+                        <span style={{ fontSize: "1rem" }}>{opt.icon}</span>
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <Field label="البريد الإلكتروني">
+                  <input type="email" value={email} onChange={e => setEmail(e.target.value)}
+                    placeholder="example@kfupm.edu.sa"
+                    style={{ ...inputStyle, direction: "ltr", textAlign: "right" }} />
+                </Field>
+
+                <Field label="رقم الجوال (اختياري)">
+                  <input type="tel" value={phone} onChange={e => setPhone(e.target.value)}
+                    placeholder="+966 5x xxx xxxx"
+                    style={{ ...inputStyle, direction: "ltr", textAlign: "right" }} />
+                </Field>
+
+                <Field label="كلمة المرور">
+                  <input type="password" value={password} onChange={e => setPassword(e.target.value)}
+                    placeholder="6 أحرف على الأقل"
+                    style={{ ...inputStyle, direction: "ltr", textAlign: "right" }} />
+                </Field>
+
+                <Field label="تأكيد كلمة المرور">
+                  <input type="password" value={confirm} onChange={e => setConfirm(e.target.value)}
+                    placeholder="أعد كتابة كلمة المرور"
+                    style={{ ...inputStyle, direction: "ltr", textAlign: "right" }} />
+                </Field>
+
+                {/* ── LinkedIn ── */}
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+                  <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-82)" }}>
+                    حساب LinkedIn{" "}
+                    <span style={{ fontWeight: 400, color: "var(--k-fg-50)" }}>(اختياري)</span>
+                  </label>
+                  <div style={{ position: "relative" }}>
+                    <input
+                      type="url"
+                      value={linkedin}
+                      onChange={e => setLinkedin(e.target.value)}
+                      placeholder="https://linkedin.com/in/username"
+                      style={{ ...inputStyle, direction: "ltr", textAlign: "right", paddingLeft: "2.4rem" }}
+                    />
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
+                      style={{ position: "absolute", left: "0.75rem", top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}>
+                      <rect x="2" y="2" width="20" height="20" rx="4" stroke="var(--k-fg-40)" strokeWidth="1.6"/>
+                      <path d="M7 10v7M7 7v.01M12 17v-4c0-1.1.9-2 2-2s2 .9 2 2v4M12 10v7" stroke="var(--k-fg-40)" strokeWidth="1.6" strokeLinecap="round"/>
+                    </svg>
+                  </div>
+                </div>
+
+                {error && <ErrorBox msg={error} />}
+
+                <div style={{ display: "flex", gap: "0.75rem", marginTop: "0.15rem" }}>
+                  <button type="button" onClick={() => { setStep(1); setError(""); }}
+                    style={{
+                      flex: "0 0 auto",
+                      padding: "0.78rem 1.2rem",
+                      background: "none",
+                      border: "1px solid var(--k-border)",
+                      borderRadius: "0.65rem",
+                      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                      fontSize: "0.92rem",
+                      color: "var(--k-fg-60)",
+                      cursor: "pointer",
+                    }}>
+                    رجوع
+                  </button>
+                  <button type="submit" disabled={loading}
+                    style={{
+                      flex: 1,
+                      padding: "0.78rem",
+                      background: "var(--k-teal)",
+                      color: "#fff", border: "none",
+                      borderRadius: "0.65rem",
+                      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                      fontSize: "0.97rem", fontWeight: 700,
+                      cursor: loading ? "default" : "pointer",
+                    }}>
+                    {loading ? "جارٍ الإنشاء…" : category === "petroleum" ? "التالي" : "إنشاء الحساب"}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          )}
+
+          {/* ── Step 3: Petroleum-specific ── */}
+          {step === 3 && (
+            <motion.div
+              key="step3"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              style={{
+                background: "var(--k-bg-2)",
+                border: "1px solid var(--k-divider)",
+                borderRadius: "1.35rem",
+                padding: "2.5rem",
+                display: "flex",
+                flexDirection: "column",
+                gap: "1.6rem",
+              }}
+            >
+              <div style={{ textAlign: "center" }}>
+                <div style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "0.5rem",
+                  background: "var(--k-teal-10)",
+                  border: "1px solid rgba(26,171,181,0.25)",
+                  borderRadius: "2rem",
+                  padding: "0.3rem 0.9rem",
+                  marginBottom: "1rem",
+                }}>
+                  <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--k-teal)", display: "block" }} />
+                  <span style={{ fontSize: "0.78rem", color: "var(--k-teal)", fontWeight: 600 }}>الخطوة ٣ من ٣</span>
+                </div>
+                <h1 style={{
+                  fontFamily: "'KFUPM Display', sans-serif",
+                  fontSize: "1.4rem", fontWeight: 800,
+                  color: "var(--k-fg)", margin: "0 0 0.3rem",
+                }}>
+                  البيانات الأكاديمية
+                </h1>
+                <p style={{ fontSize: "0.84rem", color: "var(--k-fg-60)", margin: 0 }}>
+                  معلومات دراستك في جامعة الملك فهد
+                </p>
+              </div>
+
+              <form onSubmit={handleFinalSubmit} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+                <Field label="الايدي الجامعي">
+                  <input type="text" value={studentId} onChange={e => setStudentId(e.target.value)}
+                    placeholder="مثال: 201234567"
+                    style={{ ...inputStyle, direction: "ltr", textAlign: "right" }} />
+                </Field>
+
+                <Field label="سنة التخرج المتوقعة">
+                  <select value={gradYear} onChange={e => setGradYear(e.target.value)} style={selectStyle}>
+                    <option value="">اختر السنة</option>
+                    {[2025, 2026, 2027, 2028, 2029, 2030].map(y => (
+                      <option key={y} value={y}>{y}</option>
+                    ))}
+                  </select>
+                </Field>
+
+                <Field label="التخصص">
+                  <select value={major} onChange={e => setMajor(e.target.value)} style={selectStyle}>
+                    <option value="">اختر التخصص</option>
+                    {MAJORS.map(m => (
+                      <option key={m} value={m}>{m}</option>
+                    ))}
+                  </select>
+                </Field>
+
+                {/* Hours section */}
+                <div style={{
+                  padding: "1rem 1.1rem",
+                  background: "var(--k-bg)",
+                  border: "1px solid var(--k-border)",
+                  borderRadius: "0.85rem",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "0.85rem",
+                }}>
+                  <div style={{
+                    fontSize: "0.8rem",
+                    color: "var(--k-teal)",
+                    fontWeight: 600,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "0.4rem",
+                  }}>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+                      <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.8"/>
+                      <path d="M12 8v4l3 3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
+                    </svg>
+                    عدد الساعات الدراسية (وفق السياسة الأكاديمية SEP)
+                  </div>
+
+                  <Field label="ترم 261">
+                    <select value={hours261} onChange={e => setHours261(e.target.value)} style={selectStyle}>
+                      <option value="">اختر عدد الساعات</option>
+                      {HOURS_OPTIONS.map(h => (
+                        <option key={h} value={h}>{h} ساعة</option>
+                      ))}
+                    </select>
+                  </Field>
+
+                  <Field label="ترم 262">
+                    <select value={hours262} onChange={e => setHours262(e.target.value)} style={selectStyle}>
+                      <option value="">اختر عدد الساعات</option>
+                      {HOURS_OPTIONS.map(h => (
+                        <option key={h} value={h}>{h} ساعة</option>
+                      ))}
+                    </select>
+                  </Field>
+                </div>
+
+                {error && <ErrorBox msg={error} />}
+
+                <div style={{ display: "flex", gap: "0.75rem", marginTop: "0.15rem" }}>
+                  <button type="button" onClick={() => { setStep(2); setError(""); }}
+                    style={{
+                      flex: "0 0 auto",
+                      padding: "0.78rem 1.2rem",
+                      background: "none",
+                      border: "1px solid var(--k-border)",
+                      borderRadius: "0.65rem",
+                      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                      fontSize: "0.92rem",
+                      color: "var(--k-fg-60)",
+                      cursor: "pointer",
+                    }}>
+                    رجوع
+                  </button>
+                  <button type="submit" disabled={loading}
+                    style={{
+                      flex: 1,
+                      padding: "0.78rem",
+                      background: loading ? "rgba(26,171,181,0.45)" : "var(--k-teal)",
+                      color: "#fff", border: "none",
+                      borderRadius: "0.65rem",
+                      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                      fontSize: "0.97rem", fontWeight: 700,
+                      cursor: loading ? "default" : "pointer",
+                    }}>
+                    {loading ? "جارٍ الإنشاء…" : "إنشاء الحساب"}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+      <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-82)" }}>
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+function ErrorBox({ msg }: { msg: string }) {
+  return (
+    <p style={{
+      fontSize: "0.82rem",
+      color: "var(--k-c-orange)",
+      margin: 0,
+      padding: "0.55rem 0.8rem",
+      background: "var(--k-c-orange-bg)",
+      border: "1px solid var(--k-c-orange-border)",
+      borderRadius: "0.5rem",
+    }}>
+      {msg}
+    </p>
+  );
+}
