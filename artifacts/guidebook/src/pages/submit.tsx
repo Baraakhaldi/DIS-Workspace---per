@@ -579,7 +579,6 @@ function QuestionIllustration({ questionId }: { questionId: string }) {
         <svg viewBox="0 0 200 160" width="100%" height="100%">
           <style>{`
             @keyframes q0float { 0%,100%{transform:translateY(0px)} 50%{transform:translateY(-7px)} }
-            @keyframes q0fade  { 0%,100%{opacity:0.35} 50%{opacity:0.9} }
           `}</style>
           {outerBubbles.map(({ label, x, y }, i) => (
             <g key={i} style={{ animation: `q0float ${3.2 + i * 0.18}s ease-in-out ${i * 0.32}s infinite` }}>
