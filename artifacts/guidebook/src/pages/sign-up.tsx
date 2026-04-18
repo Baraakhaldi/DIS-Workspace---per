@@ -41,9 +41,6 @@ function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(email);
 }
 
-function isValidLinkedIn(url: string): boolean {
-  return /^https?:\/\/(www\.)?linkedin\.com\/in\/[A-Za-z0-9\-_%]+\/?$/.test(url);
-}
 
 export default function SignUpPage() {
   const { isDark } = useTheme();
@@ -68,7 +65,6 @@ export default function SignUpPage() {
   const [showPw, setShowPw]       = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [gender, setGender]       = useState<"male" | "female" | "">("");
-  const [linkedin, setLinkedin]   = useState("");
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
@@ -113,10 +109,6 @@ export default function SignUpPage() {
 
     if (password.length < 6) { setError("كلمة المرور يجب أن تكون 6 أحرف على الأقل."); return; }
     if (password !== confirm) { setError("كلمتا المرور غير متطابقتين."); return; }
-
-    if (linkedin.trim() && !isValidLinkedIn(linkedin.trim())) {
-      setError("رابط LinkedIn غير صحيح. يجب أن يكون بالشكل: https://linkedin.com/in/username"); return;
-    }
 
     if (category === "petroleum") {
       setStep(3);
@@ -712,33 +704,6 @@ export default function SignUpPage() {
                     <EyeToggle show={showConfirm} onToggle={() => setShowConfirm(p => !p)} />
                   </div>
                 </Field>
-
-                {/* LinkedIn — optional */}
-                <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
-                  <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-82)" }}>
-                    حساب LinkedIn{" "}
-                    <span style={{ fontWeight: 400, color: "var(--k-fg-50)" }}>(اختياري)</span>
-                  </label>
-                  <div style={{ position: "relative" }}>
-                    <input
-                      type="text"
-                      value={linkedin}
-                      onChange={e => setLinkedin(e.target.value)}
-                      placeholder="https://linkedin.com/in/username"
-                      style={{ ...inputStyle, direction: "ltr", textAlign: "left", paddingLeft: "2.4rem" }}
-                    />
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
-                      style={{ position: "absolute", left: "0.75rem", top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}>
-                      <rect x="2" y="2" width="20" height="20" rx="4" stroke="var(--k-fg-40)" strokeWidth="1.6"/>
-                      <path d="M7 10v7M7 7v.01M12 17v-4c0-1.1.9-2 2-2s2 .9 2 2v4M12 10v7" stroke="var(--k-fg-40)" strokeWidth="1.6" strokeLinecap="round"/>
-                    </svg>
-                  </div>
-                  {linkedin.trim() && !isValidLinkedIn(linkedin.trim()) && (
-                    <p style={{ fontSize: "0.76rem", color: "var(--k-c-orange)", margin: 0 }}>
-                      يجب أن يكون الرابط بالشكل: https://linkedin.com/in/username
-                    </p>
-                  )}
-                </div>
 
                 {error && <ErrorBox msg={error} />}
 
