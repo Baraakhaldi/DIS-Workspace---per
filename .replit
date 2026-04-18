@@ -9,28 +9,6 @@ args = ["pnpm", "store", "prune"]
 env = { "CI" = "true" }
 
 [workflows]
-runButton = "Project"
-
-[[workflows.workflow]]
-name = "Project"
-mode = "parallel"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "artifacts/guidebook: Interactive Guidebook"
-
-[[workflows.workflow]]
-name = "artifacts/guidebook: Interactive Guidebook"
-author = "agent"
-
-[workflows.workflow.metadata]
-outputType = "webview"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "PORT=23908 BASE_PATH=/ pnpm --filter @workspace/guidebook run dev"
-waitForPort = 23908
 
 [agent]
 stack = "PNPM_WORKSPACE"
@@ -49,5 +27,29 @@ localPort = 8081
 externalPort = 8081
 
 [[ports]]
+localPort = 8082
+externalPort = 3003
+
+[[ports]]
+localPort = 8083
+externalPort = 5000
+
+[[ports]]
+localPort = 8084
+externalPort = 3001
+
+[[ports]]
 localPort = 23908
 externalPort = 3000
+
+[[ports]]
+localPort = 23909
+externalPort = 3002
+
+[[ports]]
+localPort = 23910
+externalPort = 4200
+
+[[ports]]
+localPort = 23911
+externalPort = 5173
