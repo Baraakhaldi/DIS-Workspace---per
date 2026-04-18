@@ -60,7 +60,7 @@ const CHAPTERS: Chapter[] = [
         id: "2.1",
         title: "إعداد الميزانية",
         desc: "التخطيط المالي للحدث وتوزيع الموارد بما يضمن تحقيق الأهداف ضمن الإمكانات المتاحة.",
-        href: "/budget-setup",
+        href: "/guidebook/chapter-2/budget-setup",
         subsections: [
           { id: "2.1.1", title: "التخطيط للميزانية" },
           { id: "2.1.2", title: "البنود الأساسية وغير الأساسية" },

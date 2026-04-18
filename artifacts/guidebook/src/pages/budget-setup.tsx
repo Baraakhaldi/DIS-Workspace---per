@@ -1190,6 +1190,35 @@ export default function BudgetSetupPage() {
     <div dir="rtl" style={{ minHeight: "100vh", background: "var(--k-bg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", color: "var(--k-fg)" }}>
       <Navbar />
 
+      {/* ── Breadcrumb strip ── */}
+      <div style={{
+        padding: "0.55rem 2rem",
+        borderBottom: "1px solid var(--k-border)",
+        display: "flex", alignItems: "center", gap: "0.4rem",
+        direction: "rtl", fontSize: "0.8rem", color: "var(--k-fg-faint)",
+        flexWrap: "wrap",
+      }}>
+        <button
+          onClick={() => navigate("/guidebook")}
+          style={{ background: "none", border: "none", cursor: "pointer", padding: 0, color: "var(--k-fg-faint)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.8rem" }}
+          onMouseEnter={e => { e.currentTarget.style.color = "var(--k-teal)"; }}
+          onMouseLeave={e => { e.currentTarget.style.color = "var(--k-fg-faint)"; }}
+        >
+          كتيب مرشد
+        </button>
+        <span>›</span>
+        <button
+          onClick={() => navigate("/guidebook/chapter-2")}
+          style={{ background: "none", border: "none", cursor: "pointer", padding: 0, color: "var(--k-fg-faint)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.8rem" }}
+          onMouseEnter={e => { e.currentTarget.style.color = "var(--k-teal)"; }}
+          onMouseLeave={e => { e.currentTarget.style.color = "var(--k-fg-faint)"; }}
+        >
+          الفصل الثاني
+        </button>
+        <span>›</span>
+        <span style={{ color: "var(--k-fg-muted)", fontWeight: 600 }}>إعداد الميزانية</span>
+      </div>
+
       {/* ── Slide counter strip (slides view only) ── */}
       {view === "slides" && (
         <div style={{
@@ -1265,7 +1294,7 @@ export default function BudgetSetupPage() {
                 تعلّم كيف تُعدّ ميزانية فعاليتك بشكل صحيح — من فهم قالب العمادة، وتصنيف المستلزمات، إلى التجهيز لاجتماع الميزانية وتقديم احتياجاتك بأسلوب مقنع.
               </p>
               <button
-                onClick={() => navigate("/budget-setup/slides")}
+                onClick={() => navigate("/guidebook/chapter-2/budget-setup/slides")}
                 style={{
                   display: "inline-flex", alignItems: "center", gap: "0.6rem",
                   background: "var(--k-btn-primary-bg)", color: "var(--k-btn-primary-fg)",
