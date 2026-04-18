@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { useLocation } from "wouter";
 import { Navbar } from "@/components/Navbar";
 import { submitInitiative } from "@/lib/api";
+import { getUserSession } from "@/pages/sign-in-up";
 
 // ─── 7-colour palette (matches index.css variables) ──────────────────────────
 
@@ -1567,15 +1568,42 @@ export default function SubmitPage() {
   const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [validationModal, setValidationModal] = useState<string[] | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
+
+  const REQUIRED_QUESTIONS: { id: string; label: string }[] = [
+    { id: "q0",  label: "ما نوع المبادرة بشكل عام؟" },
+    { id: "q1",  label: "التقديم لتسجيل" },
+    { id: "q2",  label: "أصالة المُبادرة" },
+    { id: "q4",  label: "اسم المُبادرة" },
+    { id: "q8",  label: "عدد فريق العمل" },
+    { id: "q9",  label: "وصف عن المُبادرة" },
+    { id: "q10", label: "القضية التي تعالجها المُبادرة" },
+    { id: "q11", label: "البيانات الداعمة" },
+    { id: "q12", label: "عنصر الابتكار" },
+    { id: "q13", label: "التمايز عن المبادرات السابقة" },
+    { id: "q14", label: "أهداف المُبادرة" },
+    { id: "q15", label: "تاريخ إطلاق المُبادرة" },
+  ];
 
   const handleSubmit = async () => {
     if (submitting) return;
+
+    const missing: string[] = [];
+    for (const { id, label } of REQUIRED_QUESTIONS) {
+      const val = answers[id];
+      const isEmpty = !val || (Array.isArray(val) ? val.length === 0 : (val as string).trim() === "");
+      if (isEmpty) missing.push(label);
+    }
+    if (missing.length > 0) {
+      setValidationModal(missing);
+      return;
+    }
+
     setSubmitting(true);
     setSubmitError(null);
     try {
       const getStr = (id: string) => (answers[id] as string) ?? "";
-      const getArr = (id: string) => (answers[id] as string[]) ?? [];
 
       const name        = getStr("q4") || "بدون اسم";
       const description = getStr("q9");
@@ -1600,10 +1628,16 @@ export default function SubmitPage() {
         };
       }
 
+      const session = getUserSession();
+      const userId = session?.id ?? null;
+
       await submitInitiative({
+        userId,
         name, description, category,
         audience: "", budget, teamSize,
-        submitterName: "", submitterPhone: "", submitterStudentId: "",
+        submitterName: session?.name ?? "",
+        submitterPhone: "",
+        submitterStudentId: "",
         answers: JSON.stringify(answersJson),
       });
       setStep("success");
@@ -2043,6 +2077,81 @@ export default function SubmitPage() {
           يمكنك استخدام أسهم لوحة المفاتيح للتنقل ←→
         </p>
       </div>
+
+      {validationModal && (
+        <div
+          onClick={() => setValidationModal(null)}
+          style={{
+            position: "fixed", inset: 0,
+            background: "rgba(0,0,0,0.65)", backdropFilter: "blur(6px)",
+            zIndex: 500, display: "flex", alignItems: "center", justifyContent: "center",
+            padding: "1.5rem",
+          }}
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            style={{
+              background: "var(--k-bg-2)", border: "1px solid var(--k-c-orange-border)",
+              borderRadius: "1.25rem", padding: "2rem 2.25rem",
+              maxWidth: 460, width: "100%",
+              display: "flex", flexDirection: "column", gap: "1.1rem",
+              direction: "rtl",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+              <div style={{
+                width: 40, height: 40, borderRadius: "50%",
+                background: "var(--k-c-orange-bg)", border: "1px solid var(--k-c-orange-border)",
+                display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
+              }}>
+                <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
+                  <path d="M10 2L2 17h16L10 2z" stroke="var(--k-c-orange)" strokeWidth="1.6" strokeLinejoin="round"/>
+                  <path d="M10 8v4M10 14.5v.5" stroke="var(--k-c-orange)" strokeWidth="1.6" strokeLinecap="round"/>
+                </svg>
+              </div>
+              <div>
+                <div style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 700, fontSize: "1rem", color: "var(--k-fg)" }}>
+                  لا يمكن إرسال الطلب بعد
+                </div>
+                <div style={{ fontSize: "0.8rem", color: "var(--k-fg-faint)", marginTop: "0.15rem" }}>
+                  يرجى الإجابة على جميع الأسئلة المطلوبة
+                </div>
+              </div>
+            </div>
+
+            <div style={{ fontSize: "0.83rem", color: "var(--k-fg-60)", lineHeight: 1.5 }}>
+              {validationModal.length === 1
+                ? `يرجى الإجابة على السؤال التالي:`
+                : `يرجى الإجابة على الأسئلة التالية:`}
+            </div>
+
+            <ul style={{ margin: 0, padding: "0 1.1rem", display: "flex", flexDirection: "column", gap: "0.35rem" }}>
+              {validationModal.map(label => (
+                <li key={label} style={{
+                  fontSize: "0.87rem", color: "var(--k-c-orange)",
+                  fontWeight: 600, lineHeight: 1.55,
+                }}>
+                  {label}
+                </li>
+              ))}
+            </ul>
+
+            <button
+              onClick={() => setValidationModal(null)}
+              style={{
+                alignSelf: "flex-end",
+                padding: "0.55rem 1.5rem",
+                background: "var(--k-c-orange)", color: "#fff",
+                border: "none", borderRadius: "0.65rem",
+                fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                fontSize: "0.88rem", fontWeight: 700, cursor: "pointer",
+              }}
+            >
+              حسنًا، سأكمل الإجابات
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

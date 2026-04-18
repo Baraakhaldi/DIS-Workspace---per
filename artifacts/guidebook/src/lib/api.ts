@@ -35,6 +35,7 @@ export async function fetchNews(): Promise<NewsArticle[]> {
 
 export interface ApiInitiative {
   id: number;
+  userId: number | null;
   name: string;
   description: string;
   category: string;
@@ -45,11 +46,16 @@ export interface ApiInitiative {
   submitterName: string;
   submitterPhone: string;
   submitterStudentId: string;
+  submitterFirstName: string;
+  submitterLastName: string;
+  submitterUserPhone: string;
+  submitterUserStudentId: string | null;
   answers: string;
   createdAt: string;
 }
 
 export interface CreateInitiativePayload {
+  userId?: number | null;
   name: string;
   description: string;
   category: string;
@@ -70,9 +76,6 @@ export interface AdminUpdateInitiativePayload {
   audience?: string;
   budget?: string;
   teamSize?: string;
-  submitterName?: string;
-  submitterPhone?: string;
-  submitterStudentId?: string;
   answers?: string;
 }
 

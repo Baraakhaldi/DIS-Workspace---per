@@ -7,12 +7,19 @@ import { isAdminAuthenticated } from "./admin-login";
 const SESSION_KEY = "k_admin_auth";
 
 const CATEGORY_LABELS: Record<string, string> = {
-  community:        "خدمة مجتمعية",
-  academic:         "أكاديمية / تعليمية",
-  entrepreneurship: "ريادة أعمال",
-  environment:      "بيئية",
-  tech:             "تقنية",
-  other:            "أخرى",
+  sports:       "رياضية",
+  business:     "ريادة أعمال",
+  interactive:  "تفاعلية",
+  competition:  "مسابقات",
+  educational:  "تعليمية",
+  cultural:     "ثقافية",
+  social:       "اجتماعية",
+  voluntary:    "تطوعية",
+  tech:         "تقنية",
+  other:        "أخرى",
+  community:    "خدمة مجتمعية",
+  academic:     "أكاديمية / تعليمية",
+  environment:  "بيئية",
 };
 
 const STATUS_PAL: Record<string, { bg: string; c: string; b: string }> = {
@@ -528,7 +535,7 @@ function SubmissionsSection({
                       overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
                     }}>{item.name || "—"}</td>
                     <td style={{ padding: "0.7rem 0.85rem", color: "var(--k-fg-82)", fontSize: "0.85rem" }}>
-                      {item.submitterName || "—"}
+                      {[item.submitterFirstName, item.submitterLastName].filter(Boolean).join(" ") || item.submitterName || "—"}
                     </td>
                     <td style={{ padding: "0.7rem 0.85rem", color: "var(--k-fg-60)", fontSize: "0.85rem" }}>
                       {CATEGORY_LABELS[item.category] ?? item.category}
@@ -581,13 +588,15 @@ function InitiativeDetailModal({ initiative, onClose, onSave }: {
   const [saving,  setSaving]  = useState(false);
   const [saveErr, setSaveErr] = useState("");
 
-  const [name,          setName]          = useState(initiative.name);
-  const [description,   setDescription]   = useState(initiative.description);
-  const [status,        setStatus]        = useState(initiative.status);
-  const [teamSize,      setTeamSize]      = useState(initiative.teamSize);
-  const [submitterName, setSubmitterName] = useState(initiative.submitterName);
-  const [submitterPhone, setSubmitterPhone] = useState(initiative.submitterPhone);
-  const [submitterStudentId, setSubmitterStudentId] = useState(initiative.submitterStudentId);
+  const [name,        setName]        = useState(initiative.name);
+  const [description, setDescription] = useState(initiative.description);
+  const [status,      setStatus]      = useState(initiative.status);
+  const [teamSize,    setTeamSize]    = useState(initiative.teamSize);
+
+  const submitterFullName = [initiative.submitterFirstName, initiative.submitterLastName].filter(Boolean).join(" ")
+    || initiative.submitterName || "—";
+  const submitterPhone    = initiative.submitterUserPhone || initiative.submitterPhone || "—";
+  const submitterStudentId = initiative.submitterUserStudentId || initiative.submitterStudentId || "—";
 
   let parsedAnswers: Record<string, { label: string; value: string }> = {};
   try { parsedAnswers = JSON.parse(initiative.answers); } catch { /* empty */ }
@@ -603,7 +612,7 @@ function InitiativeDetailModal({ initiative, onClose, onSave }: {
     setSaving(true); setSaveErr("");
     try {
       const updated = await adminUpdateInitiative(initiative.id, {
-        name, description, status, teamSize, submitterName, submitterPhone, submitterStudentId,
+        name, description, status, teamSize,
       });
       onSave(updated);
       setEditing(false);
@@ -619,9 +628,6 @@ function InitiativeDetailModal({ initiative, onClose, onSave }: {
     setDescription(initiative.description);
     setStatus(initiative.status);
     setTeamSize(initiative.teamSize);
-    setSubmitterName(initiative.submitterName);
-    setSubmitterPhone(initiative.submitterPhone);
-    setSubmitterStudentId(initiative.submitterStudentId);
     setSaveErr(""); setEditing(false);
   }
 
@@ -679,11 +685,21 @@ function InitiativeDetailModal({ initiative, onClose, onSave }: {
           </div>
         </div>
 
+        <div style={{
+          background: "rgba(26,171,181,0.06)", border: "1px solid var(--k-teal-20)",
+          borderRadius: "0.85rem", padding: "0.9rem 1.1rem",
+          display: "flex", flexDirection: "column", gap: "0",
+        }}>
+          <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-teal)", letterSpacing: "0.05em", marginBottom: "0.6rem" }}>
+            بيانات مقدّم الطلب
+          </div>
+          <Row label="الاسم" value={submitterFullName} />
+          <Row label="الرقم الجامعي" value={submitterStudentId} />
+          <Row label="رقم التواصل" value={submitterPhone} />
+        </div>
+
         <div style={{ display: "flex", flexDirection: "column" }}>
           <Row label="اسم المبادرة" value={name} edit={<input value={name} onChange={e => setName(e.target.value)} style={inp} />} />
-          <Row label="مقدّم الطلب" value={submitterName} edit={<input value={submitterName} onChange={e => setSubmitterName(e.target.value)} style={inp} />} />
-          <Row label="الرقم الجامعي" value={submitterStudentId} edit={<input value={submitterStudentId} onChange={e => setSubmitterStudentId(e.target.value)} style={{ ...inp, direction: "ltr", textAlign: "right" }} />} />
-          <Row label="رقم التواصل" value={submitterPhone} edit={<input value={submitterPhone} onChange={e => setSubmitterPhone(e.target.value)} style={{ ...inp, direction: "ltr", textAlign: "right" }} />} />
           <Row label="حجم الفريق" value={teamSize} edit={<input value={teamSize} onChange={e => setTeamSize(e.target.value)} style={inp} />} />
           <Row
             label="الحالة"
@@ -705,13 +721,19 @@ function InitiativeDetailModal({ initiative, onClose, onSave }: {
         {answerEntries.length > 0 && (
           <div>
             <div style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--k-teal)", letterSpacing: "0.04em", marginBottom: "0.75rem" }}>
-              كافة إجابات الاستبيان
+              إجابات الاستبيان — سؤال بسؤال
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: "0" }}>
               {answerEntries.map(([k, { label, value }]) => (
-                <div key={k} style={{ display: "flex", alignItems: "flex-start", gap: "0.75rem", padding: "0.45rem 0", borderBottom: "1px solid var(--k-divider)" }}>
-                  <span style={{ width: 130, flexShrink: 0, fontSize: "0.74rem", fontWeight: 700, color: "var(--k-fg-faint)", paddingTop: "0.15rem" }}>{label}</span>
-                  <span style={{ fontSize: "0.87rem", color: "var(--k-fg)", lineHeight: 1.6, flex: 1 }}>{value}</span>
+                <div key={k} style={{
+                  display: "flex", alignItems: "flex-start", gap: "0.75rem",
+                  padding: "0.55rem 0", borderBottom: "1px solid var(--k-divider)",
+                }}>
+                  <span style={{
+                    width: 145, flexShrink: 0, fontSize: "0.74rem", fontWeight: 700,
+                    color: "var(--k-fg-faint)", paddingTop: "0.15rem", lineHeight: 1.5,
+                  }}>{label}</span>
+                  <span style={{ fontSize: "0.87rem", color: "var(--k-fg)", lineHeight: 1.65, flex: 1 }}>{value}</span>
                 </div>
               ))}
             </div>
