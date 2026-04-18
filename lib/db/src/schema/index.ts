@@ -2,27 +2,6 @@ import { pgTable, text, serial, timestamp, integer } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
-export const initiativesTable = pgTable("initiatives", {
-  id: serial("id").primaryKey(),
-  userId: integer("user_id"),
-  name: text("name").notNull(),
-  description: text("description").notNull(),
-  category: text("category").notNull(),
-  status: text("status").notNull().default("مقترحة"),
-  audience: text("audience").notNull().default(""),
-  budget: text("budget").notNull().default(""),
-  teamSize: text("team_size").notNull().default(""),
-  submitterName: text("submitter_name").notNull().default(""),
-  submitterPhone: text("submitter_phone").notNull().default(""),
-  submitterStudentId: text("submitter_student_id").notNull().default(""),
-  answers: text("answers").notNull().default("{}"),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-});
-
-export const insertInitiativeSchema = createInsertSchema(initiativesTable).omit({ id: true, createdAt: true });
-export type InsertInitiative = z.infer<typeof insertInitiativeSchema>;
-export type Initiative = typeof initiativesTable.$inferSelect;
-
 export const usersTable = pgTable("users", {
   id: serial("id").primaryKey(),
   firstName: text("first_name").notNull().default(""),
@@ -45,3 +24,24 @@ export const usersTable = pgTable("users", {
 export const insertUserSchema = createInsertSchema(usersTable).omit({ id: true, createdAt: true });
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof usersTable.$inferSelect;
+
+export const initiativesTable = pgTable("initiatives", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => usersTable.id, { onDelete: "set null" }),
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  category: text("category").notNull(),
+  status: text("status").notNull().default("مقترحة"),
+  audience: text("audience").notNull().default(""),
+  budget: text("budget").notNull().default(""),
+  teamSize: text("team_size").notNull().default(""),
+  submitterName: text("submitter_name").notNull().default(""),
+  submitterPhone: text("submitter_phone").notNull().default(""),
+  submitterStudentId: text("submitter_student_id").notNull().default(""),
+  answers: text("answers").notNull().default("{}"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertInitiativeSchema = createInsertSchema(initiativesTable).omit({ id: true, createdAt: true });
+export type InsertInitiative = z.infer<typeof insertInitiativeSchema>;
+export type Initiative = typeof initiativesTable.$inferSelect;
