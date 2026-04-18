@@ -665,7 +665,7 @@ function QuestionIllustration({ questionId }: { questionId: string }) {
     q3: (
       <svg viewBox="0 0 200 160" width="100%" height="100%">
         <style>{`
-          @keyframes q3badge { 0%,100%{transform:translateY(0) rotateY(0deg)} 50%{transform:translateY(-8px) rotateY(15deg)} }
+          @keyframes q3badge { 0%,100%{transform:translateY(0) scale(1)} 50%{transform:translateY(-8px) scale(1.05)} }
           .q3-badge { animation: q3badge 4s ease-in-out infinite; transform-origin: 100px 80px; transform-box: fill-box; }
         `}</style>
         <g className="q3-badge">
@@ -711,7 +711,7 @@ function QuestionIllustration({ questionId }: { questionId: string }) {
     q5: (
       <svg viewBox="0 0 200 160" width="100%" height="100%">
         <style>{`
-          @keyframes q5flip { 0%{transform:rotateY(-15deg)} 50%{transform:rotateY(15deg)} 100%{transform:rotateY(-15deg)} }
+          @keyframes q5flip { 0%,100%{transform:translateY(0) skewX(-3deg) scale(1)} 50%{transform:translateY(-6px) skewX(3deg) scale(1.03)} }
           .q5-card { animation: q5flip 5s ease-in-out infinite; transform-origin: 100px 80px; transform-box: fill-box; }
         `}</style>
         <g className="q5-card">
