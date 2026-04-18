@@ -1,13 +1,31 @@
 import { Router, type IRouter } from "express";
-import { db, initiativesTable } from "@workspace/db";
+import { db, initiativesTable, usersTable } from "@workspace/db";
 import { desc, eq } from "drizzle-orm";
 import { requireAdminAuth } from "./adminAuth";
 
 const router: IRouter = Router();
 
-function initiativeRow(r: typeof initiativesTable.$inferSelect) {
+type InitiativeRow = typeof initiativesTable.$inferSelect;
+
+interface PartialUser {
+  id: number | null;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  studentId?: string | null;
+}
+
+const USER_COLS = {
+  id:        usersTable.id,
+  firstName: usersTable.firstName,
+  lastName:  usersTable.lastName,
+  phone:     usersTable.phone,
+};
+
+function initiativeRow(r: InitiativeRow, user?: PartialUser | null) {
   return {
     id: r.id,
+    userId: r.userId ?? null,
     name: r.name,
     description: r.description,
     category: r.category,
@@ -18,6 +36,10 @@ function initiativeRow(r: typeof initiativesTable.$inferSelect) {
     submitterName: r.submitterName,
     submitterPhone: r.submitterPhone,
     submitterStudentId: r.submitterStudentId,
+    submitterFirstName: user?.firstName ?? "",
+    submitterLastName: user?.lastName ?? "",
+    submitterUserPhone: user?.phone ?? "",
+    submitterUserStudentId: user?.studentId ?? null,
     answers: r.answers,
     createdAt: r.createdAt.toISOString(),
   };
@@ -25,9 +47,21 @@ function initiativeRow(r: typeof initiativesTable.$inferSelect) {
 
 router.get("/initiatives", async (_req, res) => {
   try {
-    const rows = await db.select().from(initiativesTable).orderBy(desc(initiativesTable.createdAt));
-    res.json(rows.map(initiativeRow));
-  } catch {
+    const rows = await db
+      .select({
+        initiatives: initiativesTable,
+        user: USER_COLS,
+      })
+      .from(initiativesTable)
+      .leftJoin(usersTable, eq(initiativesTable.userId, usersTable.id))
+      .orderBy(desc(initiativesTable.createdAt));
+
+    res.json(rows.map(r => {
+      const u = r.user?.id ? (r.user as PartialUser) : null;
+      return initiativeRow(r.initiatives, u);
+    }));
+  } catch (e) {
+    console.error("[initiatives GET]", e);
     res.status(500).json({ error: "Failed to fetch initiatives" });
   }
 });
@@ -39,6 +73,7 @@ router.post("/initiatives", async (req, res) => {
     return;
   }
 
+  const userId            = typeof body.userId            === "number" ? body.userId : null;
   const name              = typeof body.name              === "string" ? body.name.trim()        : "";
   const description       = typeof body.description       === "string" ? body.description.trim() : "";
   const category          = typeof body.category          === "string" && body.category.trim() ? body.category.trim() : "other";
@@ -54,10 +89,17 @@ router.post("/initiatives", async (req, res) => {
   try {
     const [inserted] = await db
       .insert(initiativesTable)
-      .values({ name, description, category, status: "مقترحة", audience, budget, teamSize, submitterName, submitterPhone, submitterStudentId, answers })
+      .values({ userId, name, description, category, status: "مقترحة", audience, budget, teamSize, submitterName, submitterPhone, submitterStudentId, answers })
       .returning();
-    res.status(201).json(initiativeRow(inserted));
-  } catch {
+
+    let user: PartialUser | null = null;
+    if (inserted.userId) {
+      const rows = await db.select(USER_COLS).from(usersTable).where(eq(usersTable.id, inserted.userId));
+      user = rows[0] ?? null;
+    }
+    res.status(201).json(initiativeRow(inserted, user));
+  } catch (e) {
+    console.error("[initiatives POST]", e);
     res.status(500).json({ error: "Failed to create initiative" });
   }
 });
@@ -71,27 +113,35 @@ router.patch("/admin/initiatives/:id", requireAdminAuth, async (req, res) => {
   const body = req.body as Record<string, unknown>;
   const updates: Partial<typeof initiativesTable.$inferInsert> = {};
 
-  if ("name"               in body && typeof body.name               === "string") updates.name               = body.name;
-  if ("description"        in body && typeof body.description        === "string") updates.description        = body.description;
-  if ("category"           in body && typeof body.category           === "string") updates.category           = body.category;
-  if ("status"             in body && typeof body.status             === "string") updates.status             = body.status;
-  if ("audience"           in body && typeof body.audience           === "string") updates.audience           = body.audience;
-  if ("budget"             in body && typeof body.budget             === "string") updates.budget             = body.budget;
-  if ("teamSize"           in body && typeof body.teamSize           === "string") updates.teamSize           = body.teamSize;
-  if ("submitterName"      in body && typeof body.submitterName      === "string") updates.submitterName      = body.submitterName;
-  if ("submitterPhone"     in body && typeof body.submitterPhone     === "string") updates.submitterPhone     = body.submitterPhone;
-  if ("submitterStudentId" in body && typeof body.submitterStudentId === "string") updates.submitterStudentId = body.submitterStudentId;
-  if ("answers"            in body && typeof body.answers            === "string") updates.answers            = body.answers;
+  if ("name"        in body && typeof body.name        === "string") updates.name        = body.name;
+  if ("description" in body && typeof body.description === "string") updates.description = body.description;
+  if ("category"    in body && typeof body.category    === "string") updates.category    = body.category;
+  if ("status"      in body && typeof body.status      === "string") updates.status      = body.status;
+  if ("audience"    in body && typeof body.audience    === "string") updates.audience    = body.audience;
+  if ("budget"      in body && typeof body.budget      === "string") updates.budget      = body.budget;
+  if ("teamSize"    in body && typeof body.teamSize    === "string") updates.teamSize    = body.teamSize;
+  if ("answers"     in body && typeof body.answers     === "string") updates.answers     = body.answers;
 
   if (Object.keys(updates).length === 0) {
     res.status(400).json({ error: "No valid fields to update" });
     return;
   }
   try {
-    const [updated] = await db.update(initiativesTable).set(updates).where(eq(initiativesTable.id, id)).returning();
+    const [updated] = await db
+      .update(initiativesTable)
+      .set(updates)
+      .where(eq(initiativesTable.id, id))
+      .returning();
     if (!updated) { res.status(404).json({ error: "Initiative not found" }); return; }
-    res.json(initiativeRow(updated));
-  } catch {
+
+    let user: PartialUser | null = null;
+    if (updated.userId) {
+      const rows = await db.select(USER_COLS).from(usersTable).where(eq(usersTable.id, updated.userId));
+      user = rows[0] ?? null;
+    }
+    res.json(initiativeRow(updated, user));
+  } catch (e) {
+    console.error("[initiatives PATCH]", e);
     res.status(500).json({ error: "Failed to update initiative" });
   }
 });
