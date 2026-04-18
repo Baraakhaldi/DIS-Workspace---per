@@ -1,4 +1,4 @@
-import { Switch, Route, Router as WouterRouter } from "wouter";
+import { Switch, Route, Redirect, Router as WouterRouter } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -37,8 +37,10 @@ function Router() {
       <Route path="/guidebook/chapter-:num" component={GuidebookPage} />
       <Route path="/regulations" component={RegulationsPage} />
       <Route path="/initiative-leader" component={InitiativeLeaderPage} />
-      <Route path="/budget-setup" component={BudgetSetupPage} />
-      <Route path="/budget-setup/slides" component={BudgetSetupPage} />
+      <Route path="/guidebook/chapter-2/budget-setup" component={BudgetSetupPage} />
+      <Route path="/guidebook/chapter-2/budget-setup/slides" component={BudgetSetupPage} />
+      <Route path="/budget-setup">{() => <Redirect to="/guidebook/chapter-2/budget-setup" />}</Route>
+      <Route path="/budget-setup/slides">{() => <Redirect to="/guidebook/chapter-2/budget-setup/slides" />}</Route>
       {/* Removed routes — explicit 404 so /:slug dynamic route doesn't swallow them */}
       <Route path="/sections" component={NotFound} />
       <Route path="/admin" component={AdminLoginPage} />
