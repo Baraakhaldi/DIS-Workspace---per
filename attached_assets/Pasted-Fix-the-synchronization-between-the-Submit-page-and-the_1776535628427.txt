@@ -1,0 +1,131 @@
+Fix the synchronization between the Submit page and the admin dashboard page at /dashboard/submit.
+
+Current problem:
+There is no proper sync between the initiative submission form on the Submit page and the admin dashboard view on /dashboard/submit. Also, users are currently able to submit the form without answering all required questions, which should not be allowed.
+
+Main objective:
+Ensure that once a logged-in user submits an initiative request from the Submit page, all answers are fully saved to the database and immediately reflected in /dashboard/submit in a clear, structured, and complete format.
+
+====================================
+1) FORM-TO-DATABASE-TO-DASHBOARD SYNC
+====================================
+
+Implement proper end-to-end synchronization for the full submission flow:
+
+Flow:
+- User signs in or signs up
+- User opens the Submit page
+- User answers the initiative request questions
+- User clicks submit
+- All answers are saved correctly in the database
+- The same submission appears in /dashboard/submit for the admin
+
+Requirements:
+- The database must store all form answers from the Submit page
+- /dashboard/submit must read from the same database source
+- The dashboard must show all submitted answers for each user/application
+- No missing fields
+- No partial mismatch between form questions and dashboard fields
+- Ensure the field names, payload structure, and stored schema match the actual current questions in the Submit form
+
+====================================
+2) DASHBOARD DETAILS VIEW
+====================================
+
+Inside /dashboard/submit:
+
+- Show the list of submitted users/applications
+- When clicking on a specific person’s name, open a detailed view
+- In that detailed view, display:
+  - each question separately
+  - the user’s answer under each question
+  - a clean and well-structured layout
+- The admin must be able to review the application question-by-question, not just as one raw block of text
+
+If possible:
+- Keep the question labels exactly aligned with the current form wording
+- Preserve Arabic formatting and readability
+- Make the response display easy to scan
+
+====================================
+3) REQUIRED VALIDATION BEFORE SUBMIT
+====================================
+
+Fix the Submit page validation logic so the user cannot submit the initiative request unless ALL required questions are answered.
+
+Requirements:
+- Submission must be blocked if any required question is unanswered
+- Do not allow incomplete form submission
+- Validate before final submit
+- Validation should check every required field in the current Submit form
+
+====================================
+4) POP-UP ERROR FOR MISSING ANSWERS
+====================================
+
+If the user tries to submit without completing all questions:
+
+- Show a pop-up / modal error message
+- The pop-up should clearly state that some questions were not answered
+- It should identify which question(s) are missing
+
+Example Arabic behavior:
+- "لا يمكن إرسال الطلب قبل الإجابة على جميع الأسئلة"
+- "يرجى الإجابة على السؤال التالي: [اسم السؤال]"
+Or if multiple are missing:
+- "يرجى الإجابة على الأسئلة التالية:"
+  followed by the missing question names
+
+Requirements:
+- The pop-up must be clear and user-friendly
+- The user should immediately know what is missing
+- If possible, also highlight the missing fields in the form itself
+
+====================================
+5) DATA INTEGRITY RULES
+====================================
+
+Make sure:
+- Only complete submissions are stored as final submissions
+- The dashboard only reflects real saved submissions
+- No broken records appear in /dashboard/submit
+- No field is omitted between the form and dashboard
+- The stored data remains tied to the correct user account
+
+====================================
+6) LOGIN / USER RELATION
+====================================
+
+Ensure the submission is connected to the authenticated user properly:
+
+- If a user signs in or signs up, then submits an initiative request,
+  the submission should be attached to that user
+- The admin dashboard should show the correct applicant name/account
+- Clicking that applicant should reveal that exact applicant’s answers
+
+====================================
+7) IMPLEMENTATION EXPECTATIONS
+====================================
+
+Please audit and fix:
+- frontend form validation
+- submit handler
+- backend save logic
+- database schema / mapping
+- dashboard fetch logic
+- dashboard detail view rendering
+
+Make sure the current Submit questions are the source of truth.
+The dashboard must mirror the real form structure and answers exactly.
+
+====================================
+8) EXPECTED RESULT
+====================================
+
+After the fix:
+- Users cannot submit unless all required questions are answered
+- Missing answers trigger a pop-up error
+- Completed submissions are saved correctly to the database
+- /dashboard/submit displays all submissions correctly
+- Clicking a person shows every question and that person’s exact answer in an organized way
+- Submit page and dashboard/submit are fully synchronized
