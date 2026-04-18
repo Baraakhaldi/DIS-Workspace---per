@@ -564,50 +564,43 @@ function FileInput({ value, onChange }: { value: string; onChange: (v: string) =
 
 function QuestionIllustration({ questionId }: { questionId: string }) {
   const scenes: Record<string, React.ReactNode> = {
-    q0: (
-      <svg viewBox="0 0 200 160" width="100%" height="100%">
-        <style>{`
-          @keyframes q0rotate { 0%{transform:rotate(0deg)} 100%{transform:rotate(360deg)} }
-          @keyframes q0float  { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-7px)} }
-          @keyframes q0fade   { 0%,100%{opacity:0.4} 50%{opacity:0.9} }
-          .q0-ring  { animation: q0rotate 12s linear infinite; transform-origin:100px 80px; transform-box:fill-box; }
-          .q0-ring2 { animation: q0rotate 18s linear infinite reverse; transform-origin:100px 80px; transform-box:fill-box; }
-          .q0-center{ animation: q0float 3s ease-in-out infinite; }
-          .q0-dot   { animation: q0fade 2s ease-in-out infinite; }
-        `}</style>
-        <g className="q0-ring">
-          {["رياضية","تعليمية","تقنية","ثقافية","اجتماعية"].map((label, i) => {
-            const angle = (i / 5) * 2 * Math.PI - Math.PI / 2;
-            const x = 100 + 62 * Math.cos(angle);
-            const y = 80  + 62 * Math.sin(angle);
-            return (
-              <g key={i}>
-                <circle cx={x} cy={y} r="14" fill="rgba(26,171,181,0.12)" stroke="rgba(26,171,181,0.4)" strokeWidth="1.2"/>
-                <text x={x} y={y + 3} textAnchor="middle" fontSize="6" fill="rgba(26,171,181,0.9)" fontFamily="'IBM Plex Sans Arabic', sans-serif">{label}</text>
-              </g>
-            );
-          })}
-        </g>
-        <g className="q0-ring2">
-          {["تطوعية","ريادة","تفاعلية","مسابقات"].map((label, i) => {
-            const angle = (i / 4) * 2 * Math.PI;
-            const x = 100 + 38 * Math.cos(angle);
-            const y = 80  + 38 * Math.sin(angle);
-            return (
-              <g key={i}>
-                <circle cx={x} cy={y} r="11" fill="rgba(139,92,246,0.12)" stroke="rgba(139,92,246,0.4)" strokeWidth="1.2"/>
-                <text x={x} y={y + 3} textAnchor="middle" fontSize="5.5" fill="rgba(139,92,246,0.9)" fontFamily="'IBM Plex Sans Arabic', sans-serif">{label}</text>
-              </g>
-            );
-          })}
-        </g>
-        <g className="q0-center">
-          <circle cx="100" cy="80" r="18" fill="rgba(26,171,181,0.22)" stroke="rgba(26,171,181,0.7)" strokeWidth="1.8"/>
-          <circle cx="100" cy="80" r="10" fill="rgba(26,171,181,0.55)"/>
-          <circle cx="100" cy="80" r="4"  fill="white" opacity="0.8"/>
-        </g>
-      </svg>
-    ),
+    q0: (() => {
+      const outerLabels = ["رياضية","تعليمية","تقنية","ثقافية","اجتماعية"];
+      const innerLabels = ["تطوعية","ريادة","تفاعلية","مسابقات"];
+      const outerBubbles = outerLabels.map((label, i) => {
+        const angle = (i / outerLabels.length) * 2 * Math.PI - Math.PI / 2;
+        return { label, x: 100 + 62 * Math.cos(angle), y: 80 + 62 * Math.sin(angle) };
+      });
+      const innerBubbles = innerLabels.map((label, i) => {
+        const angle = (i / innerLabels.length) * 2 * Math.PI;
+        return { label, x: 100 + 38 * Math.cos(angle), y: 80 + 38 * Math.sin(angle) };
+      });
+      return (
+        <svg viewBox="0 0 200 160" width="100%" height="100%">
+          <style>{`
+            @keyframes q0float { 0%,100%{transform:translateY(0px)} 50%{transform:translateY(-7px)} }
+            @keyframes q0fade  { 0%,100%{opacity:0.35} 50%{opacity:0.9} }
+          `}</style>
+          {outerBubbles.map(({ label, x, y }, i) => (
+            <g key={i} style={{ animation: `q0float ${3.2 + i * 0.18}s ease-in-out ${i * 0.32}s infinite` }}>
+              <circle cx={x} cy={y} r="14" fill="rgba(26,171,181,0.12)" stroke="rgba(26,171,181,0.4)" strokeWidth="1.2"/>
+              <text x={x} y={y + 3} textAnchor="middle" fontSize="6" fill="rgba(26,171,181,0.9)" fontFamily="'IBM Plex Sans Arabic', sans-serif">{label}</text>
+            </g>
+          ))}
+          {innerBubbles.map(({ label, x, y }, i) => (
+            <g key={i} style={{ animation: `q0float ${2.8 + i * 0.22}s ease-in-out ${0.6 + i * 0.28}s infinite` }}>
+              <circle cx={x} cy={y} r="11" fill="rgba(139,92,246,0.12)" stroke="rgba(139,92,246,0.4)" strokeWidth="1.2"/>
+              <text x={x} y={y + 3} textAnchor="middle" fontSize="5.5" fill="rgba(139,92,246,0.9)" fontFamily="'IBM Plex Sans Arabic', sans-serif">{label}</text>
+            </g>
+          ))}
+          <g style={{ animation: "q0float 3s ease-in-out infinite" }}>
+            <circle cx="100" cy="80" r="18" fill="rgba(26,171,181,0.22)" stroke="rgba(26,171,181,0.7)" strokeWidth="1.8"/>
+            <circle cx="100" cy="80" r="10" fill="rgba(26,171,181,0.55)"/>
+            <circle cx="100" cy="80" r="4"  fill="white" opacity="0.8"/>
+          </g>
+        </svg>
+      );
+    })(),
     q1: (
       <svg viewBox="0 0 200 160" width="100%" height="100%">
         <style>{`
