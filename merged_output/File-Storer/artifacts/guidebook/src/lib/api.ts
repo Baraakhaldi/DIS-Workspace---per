@@ -1,0 +1,183 @@
+import type { Slide } from "@/types/blocks";
+import type { NewsArticle } from "@workspace/api-zod";
+
+const BASE = "/api";
+
+const ADMIN_TOKEN_KEY = "k_admin_token";
+
+export function getAdminToken(): string {
+  return localStorage.getItem(ADMIN_TOKEN_KEY) ?? "";
+}
+
+export function clearAdminToken(): void {
+  localStorage.removeItem(ADMIN_TOKEN_KEY);
+}
+
+async function json<T>(res: Response): Promise<T> {
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({ error: res.statusText }));
+    throw new Error(body?.error ?? `HTTP ${res.status}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+export async function fetchSlides(): Promise<Slide[]> {
+  return json<Slide[]>(await fetch(`${BASE}/slides`));
+}
+
+export async function fetchSlide(id: number): Promise<Slide> {
+  return json<Slide>(await fetch(`${BASE}/slides/${id}`));
+}
+
+export async function fetchNews(): Promise<NewsArticle[]> {
+  return json<NewsArticle[]>(await fetch(`${BASE}/news`));
+}
+
+export interface ApiInitiative {
+  id: number;
+  name: string;
+  description: string;
+  category: string;
+  status: string;
+  audience: string;
+  budget: string;
+  teamSize: string;
+  submitterName: string;
+  submitterPhone: string;
+  submitterStudentId: string;
+  answers: string;
+  createdAt: string;
+}
+
+export interface CreateInitiativePayload {
+  name: string;
+  description: string;
+  category: string;
+  audience: string;
+  budget: string;
+  teamSize: string;
+  submitterName: string;
+  submitterPhone: string;
+  submitterStudentId: string;
+  answers: string;
+}
+
+export interface AdminUpdateInitiativePayload {
+  name?: string;
+  description?: string;
+  category?: string;
+  status?: string;
+  audience?: string;
+  budget?: string;
+  teamSize?: string;
+  submitterName?: string;
+  submitterPhone?: string;
+  submitterStudentId?: string;
+  answers?: string;
+}
+
+export async function fetchInitiatives(): Promise<ApiInitiative[]> {
+  return json<ApiInitiative[]>(await fetch(`${BASE}/initiatives`));
+}
+
+export async function submitInitiative(payload: CreateInitiativePayload): Promise<ApiInitiative> {
+  return json<ApiInitiative>(
+    await fetch(`${BASE}/initiatives`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export async function adminUpdateInitiative(id: number, payload: AdminUpdateInitiativePayload): Promise<ApiInitiative> {
+  return json<ApiInitiative>(
+    await fetch(`${BASE}/admin/initiatives/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export interface ApiUser {
+  id: number;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  position: string | null;
+  password: string | null;
+  createdAt: string;
+}
+
+export interface AdminUpdateUserPayload {
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+  position?: string | null;
+  password?: string | null;
+}
+
+export async function adminUpdateUser(id: number, payload: AdminUpdateUserPayload): Promise<ApiUser> {
+  return json<ApiUser>(
+    await fetch(`${BASE}/admin/users/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export async function fetchUserByEmail(email: string): Promise<ApiUser> {
+  return json<ApiUser>(await fetch(`${BASE}/users/by-email?email=${encodeURIComponent(email)}`));
+}
+
+export interface CreateUserPayload {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone?: string;
+}
+
+export async function registerUser(payload: CreateUserPayload): Promise<ApiUser> {
+  return json<ApiUser>(
+    await fetch(`${BASE}/users`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export async function adminLogin(username: string, password: string): Promise<string> {
+  const data = await json<{ token: string }>(
+    await fetch(`${BASE}/admin/auth`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    }),
+  );
+  localStorage.setItem(ADMIN_TOKEN_KEY, data.token);
+  return data.token;
+}
+
+export async function adminLogout(): Promise<void> {
+  const token = getAdminToken();
+  if (token) {
+    await fetch(`${BASE}/admin/auth`, {
+      method: "DELETE",
+      headers: { "x-admin-token": token },
+    }).catch(() => {});
+  }
+  clearAdminToken();
+}
+
+export async function fetchAdminUsers(): Promise<ApiUser[]> {
+  return json<ApiUser[]>(
+    await fetch(`${BASE}/admin/users`, {
+      headers: { "x-admin-token": getAdminToken() },
+    }),
+  );
+}

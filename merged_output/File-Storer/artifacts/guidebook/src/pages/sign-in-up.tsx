@@ -1,0 +1,227 @@
+import { useState } from "react";
+import { useLocation } from "wouter";
+import { fetchUserByEmail } from "@/lib/api";
+
+const USER_KEY = "k_user_auth";
+
+export interface UserSession {
+  id: number | null;
+  name: string;
+  email: string;
+  position: string | null;
+}
+
+export function isUserAuthenticated(): boolean {
+  return !!localStorage.getItem(USER_KEY);
+}
+
+export function getUserSession(): UserSession | null {
+  try {
+    const raw = localStorage.getItem(USER_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as UserSession;
+  } catch { return null; }
+}
+
+export function getUserName(): string {
+  return getUserSession()?.name ?? "";
+}
+
+export function signOut() {
+  localStorage.removeItem(USER_KEY);
+}
+
+export default function SignInPage() {
+  const [, setLocation] = useLocation();
+  const returnTo = (() => {
+    try {
+      const u = new URL(window.location.href);
+      return u.searchParams.get("returnTo") || u.searchParams.get("return") || "/apply";
+    } catch { return "/apply"; }
+  })();
+
+  const [email, setEmail]       = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError]       = useState("");
+  const [loading, setLoading]   = useState(false);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    if (!email.includes("@")) { setError("الرجاء إدخال البريد الإلكتروني."); return; }
+    if (!password)            { setError("الرجاء إدخال كلمة المرور."); return; }
+    setLoading(true);
+
+    try {
+      const user = await fetchUserByEmail(email);
+      const session: UserSession = {
+        id: user.id,
+        name: `${user.firstName} ${user.lastName}`.trim() || email.split("@")[0],
+        email,
+        position: user.position ?? null,
+      };
+      localStorage.setItem(USER_KEY, JSON.stringify(session));
+    } catch {
+      localStorage.setItem(USER_KEY, JSON.stringify({ id: null, name: email.split("@")[0], email, position: null }));
+    }
+    setLocation(returnTo);
+  }
+
+  const inputStyle: React.CSSProperties = {
+    padding: "0.72rem 0.95rem",
+    background: "var(--k-bg)",
+    border: "1px solid var(--k-border)",
+    borderRadius: "0.65rem",
+    fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+    fontSize: "0.92rem",
+    color: "var(--k-fg)",
+    outline: "none",
+    direction: "rtl",
+    width: "100%",
+    boxSizing: "border-box",
+  };
+
+  return (
+    <div
+      dir="rtl"
+      style={{
+        minHeight: "100vh",
+        background: "var(--k-bg)",
+        fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: "2rem",
+      }}
+    >
+      <div style={{
+        width: "100%",
+        maxWidth: 420,
+        background: "var(--k-bg-2)",
+        border: "1px solid var(--k-divider)",
+        borderRadius: "1.35rem",
+        padding: "2.5rem",
+        display: "flex",
+        flexDirection: "column",
+        gap: "1.6rem",
+      }}>
+        {/* Header */}
+        <div style={{ textAlign: "center" }}>
+          <div style={{
+            width: 52, height: 52,
+            borderRadius: "50%",
+            background: "var(--k-teal-18)",
+            border: "1px solid var(--k-teal-30)",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            margin: "0 auto 1rem",
+          }}>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="8" r="3.5" stroke="var(--k-teal)" strokeWidth="1.6"/>
+              <path d="M4 20c0-3.314 3.582-6 8-6s8 2.686 8 6" stroke="var(--k-teal)" strokeWidth="1.6" strokeLinecap="round"/>
+            </svg>
+          </div>
+          <h1 style={{
+            fontFamily: "'KFUPM Display', sans-serif",
+            fontSize: "1.4rem", fontWeight: 800,
+            color: "var(--k-fg)", margin: 0,
+          }}>
+            تسجيل الدخول
+          </h1>
+          <p style={{ fontSize: "0.84rem", color: "var(--k-fg-60)", margin: "0.4rem 0 0" }}>
+            أدخل بياناتك للمتابعة
+          </p>
+        </div>
+
+        {/* Form */}
+        <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+            <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-82)" }}>
+              البريد الإلكتروني
+            </label>
+            <input
+              type="email"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              placeholder="example@kfupm.edu.sa"
+              style={{ ...inputStyle, direction: "ltr", textAlign: "right" }}
+            />
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+            <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-82)" }}>
+              كلمة المرور
+            </label>
+            <input
+              type="password"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              placeholder="أدخل كلمة المرور"
+              style={{ ...inputStyle, direction: "ltr", textAlign: "right" }}
+            />
+          </div>
+
+          {error && (
+            <p style={{
+              fontSize: "0.82rem",
+              color: "var(--k-c-orange)",
+              margin: 0,
+              padding: "0.55rem 0.8rem",
+              background: "var(--k-c-orange-bg)",
+              border: "1px solid var(--k-c-orange-border)",
+              borderRadius: "0.5rem",
+            }}>
+              {error}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading}
+            style={{
+              marginTop: "0.15rem",
+              padding: "0.78rem",
+              background: loading ? "rgba(26,171,181,0.45)" : "var(--k-teal)",
+              color: "#fff",
+              border: "none",
+              borderRadius: "0.65rem",
+              fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+              fontSize: "0.97rem",
+              fontWeight: 700,
+              cursor: loading ? "default" : "pointer",
+              transition: "background 0.18s ease",
+            }}
+          >
+            {loading ? "جارٍ التحقق…" : "تسجيل الدخول"}
+          </button>
+        </form>
+
+        {/* Sign-up link */}
+        <p style={{
+          textAlign: "center",
+          fontSize: "0.88rem",
+          color: "var(--k-fg-60)",
+          margin: 0,
+        }}>
+          ليس لديك حساب؟{" "}
+          <button
+            onClick={() => setLocation(`/sign-up${returnTo !== "/apply" ? `?returnTo=${encodeURIComponent(returnTo)}` : ""}`)}
+            style={{
+              background: "none",
+              border: "none",
+              color: "var(--k-teal)",
+              fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+              fontSize: "0.88rem",
+              fontWeight: 700,
+              cursor: "pointer",
+              padding: 0,
+              textDecoration: "underline",
+              textUnderlineOffset: "3px",
+            }}
+          >
+            أنشئ حسابك
+          </button>
+        </p>
+      </div>
+    </div>
+  );
+}
