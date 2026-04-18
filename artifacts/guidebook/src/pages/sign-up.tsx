@@ -721,11 +721,11 @@ export default function SignUpPage() {
                   </label>
                   <div style={{ position: "relative" }}>
                     <input
-                      type="url"
+                      type="text"
                       value={linkedin}
                       onChange={e => setLinkedin(e.target.value)}
                       placeholder="https://linkedin.com/in/username"
-                      style={{ ...inputStyle, direction: "ltr", textAlign: "right", paddingLeft: "2.4rem" }}
+                      style={{ ...inputStyle, direction: "ltr", textAlign: "left", paddingLeft: "2.4rem" }}
                     />
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
                       style={{ position: "absolute", left: "0.75rem", top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}>
