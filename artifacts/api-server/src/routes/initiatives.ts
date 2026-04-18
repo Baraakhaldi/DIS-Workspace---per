@@ -74,7 +74,7 @@ router.post("/initiatives", async (req, res) => {
     return;
   }
 
-  const userId            = typeof body.userId            === "number" ? body.userId : null;
+  const rawUserId         = typeof body.userId            === "number" ? body.userId : null;
   const name              = typeof body.name              === "string" ? body.name.trim()        : "";
   const description       = typeof body.description       === "string" ? body.description.trim() : "";
   const category          = typeof body.category          === "string" && body.category.trim() ? body.category.trim() : "other";
@@ -88,17 +88,19 @@ router.post("/initiatives", async (req, res) => {
                             body.answers ? JSON.stringify(body.answers) : "{}";
 
   try {
+    let verifiedUser: PartialUser | null = null;
+    if (rawUserId) {
+      const userRows = await db.select(USER_COLS).from(usersTable).where(eq(usersTable.id, rawUserId));
+      verifiedUser = userRows[0] ?? null;
+    }
+    const userId = verifiedUser?.id ?? null;
+
     const [inserted] = await db
       .insert(initiativesTable)
       .values({ userId, name, description, category, status: "مقترحة", audience, budget, teamSize, submitterName, submitterPhone, submitterStudentId, answers })
       .returning();
 
-    let user: PartialUser | null = null;
-    if (inserted.userId) {
-      const rows = await db.select(USER_COLS).from(usersTable).where(eq(usersTable.id, inserted.userId));
-      user = rows[0] ?? null;
-    }
-    res.status(201).json(initiativeRow(inserted, user));
+    res.status(201).json(initiativeRow(inserted, verifiedUser));
   } catch (e) {
     console.error("[initiatives POST]", e);
     res.status(500).json({ error: "Failed to create initiative" });
