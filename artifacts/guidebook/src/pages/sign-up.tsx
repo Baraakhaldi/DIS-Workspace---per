@@ -643,19 +643,18 @@ export default function SignUpPage() {
                   <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-82)" }}>
                     رقم الجوال
                   </label>
-                  <div style={{ display: "flex", gap: "0", borderRadius: "0.65rem", overflow: "hidden", border: "1px solid var(--k-border)", background: "var(--k-bg)" }}>
+                  <div style={{ display: "flex", gap: "0", borderRadius: "0.65rem", overflow: "hidden", border: "1px solid var(--k-border)", background: "var(--k-bg)", direction: "ltr" }}>
                     <div style={{
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
                       padding: "0 0.85rem",
                       background: "var(--k-bg-2)",
-                      borderLeft: "1px solid var(--k-border)",
+                      borderRight: "1px solid var(--k-border)",
                       flexShrink: 0,
                       fontSize: "0.92rem",
                       fontWeight: 600,
                       color: "var(--k-fg-60)",
-                      direction: "ltr",
                       whiteSpace: "nowrap",
                     }}>
                       +966
