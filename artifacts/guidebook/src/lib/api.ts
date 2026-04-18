@@ -48,8 +48,6 @@ export interface ApiInitiative {
   submitterStudentId: string;
   submitterFirstName: string;
   submitterLastName: string;
-  submitterUserPhone: string;
-  submitterUserStudentId: string | null;
   answers: string;
   createdAt: string;
 }

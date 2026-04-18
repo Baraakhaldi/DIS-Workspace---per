@@ -2040,21 +2040,20 @@ export default function SubmitPage() {
               )}
               <button
                 onClick={handleSubmit}
-                disabled={submitting || missingRequired.length > 0}
+                disabled={submitting}
                 style={{
                   display: "flex", alignItems: "center", gap: "0.5rem",
-                  background: (submitting || missingRequired.length > 0) ? "rgba(26,171,181,0.35)" : "var(--k-teal)",
+                  background: submitting ? "rgba(26,171,181,0.5)" : "var(--k-teal)",
                   color: "var(--k-bg)",
                   fontFamily: "'IBM Plex Sans Arabic', sans-serif",
                   fontSize: "0.92rem", fontWeight: 700,
                   padding: "0.65rem 1.4rem", borderRadius: "0.6rem",
                   border: "none",
-                  cursor: (submitting || missingRequired.length > 0) ? "not-allowed" : "pointer",
+                  cursor: submitting ? "default" : "pointer",
                   transition: "background 0.18s ease",
-                  opacity: missingRequired.length > 0 ? 0.6 : 1,
                 }}
-                onMouseEnter={e => { if (!submitting && missingRequired.length === 0) (e.currentTarget as HTMLButtonElement).style.background = "rgba(26,171,181,0.8)"; }}
-                onMouseLeave={e => { if (!submitting && missingRequired.length === 0) (e.currentTarget as HTMLButtonElement).style.background = "var(--k-teal)"; }}
+                onMouseEnter={e => { if (!submitting) (e.currentTarget as HTMLButtonElement).style.background = "rgba(26,171,181,0.8)"; }}
+                onMouseLeave={e => { if (!submitting) (e.currentTarget as HTMLButtonElement).style.background = "var(--k-teal)"; }}
               >
                 {submitting ? "جارٍ الإرسال…" : "إرسال الطلب"}
                 {!submitting && (
