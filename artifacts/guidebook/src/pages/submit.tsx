@@ -41,45 +41,56 @@ interface Question {
 
 const QUESTIONS: Question[] = [
   {
-    id: "q1",
+    id: "q0",
     num: 1,
+    section: "تصنيف المبادرة",
+    question: "ما نوع المبادرة بشكل عام؟",
+    answerType: "mcq",
+    options: [
+      { value: "sports",      label: "رياضية" },
+      { value: "business",    label: "ريادة أعمال" },
+      { value: "interactive", label: "تفاعلية" },
+      { value: "competition", label: "مسابقات" },
+      { value: "educational", label: "تعليمية" },
+      { value: "cultural",    label: "ثقافية" },
+      { value: "social",      label: "اجتماعية" },
+      { value: "voluntary",   label: "تطوعية" },
+      { value: "tech",        label: "تقنية" },
+      { value: "other",       label: "أخرى" },
+    ],
+    hint: "تصنيف المبادرة",
+    hintDetail: "حدّد التصنيف العام الذي تنتمي إليه مبادرتك. هذا يساعد الفريق على توجيه طلبك للمختصين وتقديم الدعم المناسب.",
+  },
+  {
+    id: "q1",
+    num: 2,
     section: "تسجيل المبادرة",
     question: "التقديم لتسجيل",
     answerType: "mcq",
     options: [
       { value: "ongoing", label: "مُبادرة مستمرة" },
-      { value: "event", label: "مُبادرة بشكل حدث" },
-      { value: "local", label: "مُبادرة بشراكة محلية" },
-      { value: "global", label: "مُبادرة بشراكة عالمية" },
-      { value: "other", label: "أخرى" },
+      { value: "event",   label: "مُبادرة بشكل حدث" },
+      { value: "local",   label: "مُبادرة بشراكة محلية" },
+      { value: "global",  label: "مُبادرة بشراكة عالمية" },
+      { value: "other",   label: "أخرى" },
     ],
     hint: "نوع التسجيل",
     hintDetail: "حدّد طبيعة المبادرة التي تودّ تسجيلها. يختلف نوع الدعم المقدّم بحسب تصنيف المبادرة.",
   },
   {
     id: "q2",
-    num: 2,
+    num: 3,
     section: "تسجيل المبادرة",
     question: "أصالة المُبادرة",
     answerType: "mcq",
     options: [
-      { value: "new", label: "مُبادرة جديدة" },
+      { value: "new",      label: "مُبادرة جديدة" },
       { value: "inspired", label: "مُبادرة مستلهمة من حدث" },
-      { value: "renewal", label: "مُبادرة لحدث سابق بنسخة جديدة" },
-      { value: "other", label: "أخرى" },
+      { value: "renewal",  label: "مُبادرة لحدث سابق بنسخة جديدة" },
+      { value: "other",    label: "أخرى" },
     ],
     hint: "أصالة الفكرة",
     hintDetail: "سواء كانت مبادرتك جديدة كليًا أو مستلهمة من تجربة سابقة، المهم أن تكون لها قيمة مضافة واضحة.",
-  },
-  {
-    id: "q3",
-    num: 3,
-    section: "بيانات الفريق",
-    question: "اسم قائد فريق المُبادرة",
-    answerType: "text",
-    placeholder: "مثال: محمد عبدالله الأحمدي",
-    hint: "قائد المبادرة",
-    hintDetail: "أدخل الاسم الكامل لقائد الفريق المسؤول عن المبادرة، وهو المتحدث الرسمي أمام القسم.",
   },
   {
     id: "q4",
@@ -92,40 +103,11 @@ const QUESTIONS: Question[] = [
     hintDetail: "اختر اسمًا واضحًا ومختصرًا يعكس هدف المبادرة. يفضّل ألا يتجاوز ثلاث كلمات ليكون سهل التذكّر.",
   },
   {
-    id: "q5",
+    id: "q8",
     num: 5,
     section: "بيانات الفريق",
-    question: "الرقم الجامعي لقائد المُبادرة",
-    answerType: "text",
-    placeholder: "مثال: 202100000",
-    hint: "الرقم الجامعي",
-    hintDetail: "أدخل الرقم الجامعي الصحيح لقائد الفريق كما يظهر في نظام KFUPM.",
-  },
-  {
-    id: "q6",
-    num: 6,
-    section: "بيانات الفريق",
-    question: "رقم تواصل قائد فريق المُبادرة",
-    answerType: "text",
-    placeholder: "مثال: 05xxxxxxxx",
-    hint: "رقم الجوال",
-    hintDetail: "أدخل رقم جوال قائد الفريق للتواصل السريع في حالة الحاجة إلى استفسارات.",
-  },
-  {
-    id: "q7",
-    num: 7,
-    section: "بيانات الفريق",
-    question: "معلومات التواصل مع ممثل المُبادرة",
-    answerType: "contact",
-    hint: "ممثل المبادرة",
-    hintDetail: "يمكن أن يكون ممثل المبادرة هو قائد الفريق نفسه أو عضو آخر مفوّض للتواصل الرسمي.",
-  },
-  {
-    id: "q8",
-    num: 8,
-    section: "بيانات الفريق",
     question: "عدد فريق العمل - القادة",
-    description: "يجب ألا يقل عدد قادة اللجان/الفرق عن ثلاثة قادة، بحيث يكون مجموع الفريق القيادي أربعة أعضاء على الأقل.",
+    description: "يجب ألا يقل عدد أعضاء الفريق عن 4 أعضاء على الأقل، بحيث يشمل قائدًا رئيسيًا وثلاثة قادة لجان أو فرق على الأقل.",
     answerType: "number",
     placeholder: "مثال: 4",
     hint: "حجم الفريق القيادي",
@@ -133,7 +115,7 @@ const QUESTIONS: Question[] = [
   },
   {
     id: "q9",
-    num: 9,
+    num: 6,
     section: "تفاصيل المبادرة",
     question: "وصف عن المُبادرة",
     description: "أوصف المُبادرة في أقل من 250 كلمة",
@@ -144,7 +126,7 @@ const QUESTIONS: Question[] = [
   },
   {
     id: "q10",
-    num: 10,
+    num: 7,
     section: "تفاصيل المبادرة",
     question: "القضية التي تعالجها المُبادرة",
     description: "أوصف القضية والتحدي في أقل من 250 كلمة",
@@ -155,7 +137,7 @@ const QUESTIONS: Question[] = [
   },
   {
     id: "q11",
-    num: 11,
+    num: 8,
     section: "تفاصيل المبادرة",
     question: "هل يوجد بيانات أو دراسات أو إحصائيات تدعم أهمية هذه المشكلة؟",
     description: "يرجى ذكر أو إرفاق أي بيانات أو دراسات أو إحصاءات موثوقة تُبرز حجم المشكلة أو تُعزّز من أهمّيّتها، لدعم مصداقيّة المبادرة وزيادة فرص قبولها.",
@@ -166,7 +148,7 @@ const QUESTIONS: Question[] = [
   },
   {
     id: "q12",
-    num: 12,
+    num: 9,
     section: "الابتكار والتميّز",
     question: "ما الفكرة الجديدة أو غير التقليدية في آلية تنفيذ المبادرة؟",
     answerType: "textarea",
@@ -176,7 +158,7 @@ const QUESTIONS: Question[] = [
   },
   {
     id: "q13",
-    num: 13,
+    num: 10,
     section: "الابتكار والتميّز",
     question: "كيف تختلف هذه المبادرة عن المبادرات التي سبق تنفيذها في نفس المجال؟",
     description: "بشكل موجز لا يتعدى 250 كلمة، اذكر الطريقة المُبتكرة في التنفيذ، ولماذا تُعدّ مختلفة عن الحلول التقليديّة أو السابقة.",
@@ -187,10 +169,10 @@ const QUESTIONS: Question[] = [
   },
   {
     id: "q14",
-    num: 14,
+    num: 11,
     section: "الأهداف والجدول الزمني",
     question: "أهداف المُبادرة",
-    description: "أوصف الاهداف الاستراتيجية في أقل من 250 كلمة",
+    description: "أوصف الأهداف الاستراتيجية في أقل من 250 كلمة",
     answerType: "textarea",
     placeholder: "اكتب الأهداف الاستراتيجية للمبادرة بشكل واضح وقابل للقياس…",
     hint: "الأهداف الاستراتيجية",
@@ -198,7 +180,7 @@ const QUESTIONS: Question[] = [
   },
   {
     id: "q15",
-    num: 15,
+    num: 12,
     section: "الأهداف والجدول الزمني",
     question: "تاريخ إطلاق المُبادرة",
     answerType: "date",
@@ -207,7 +189,7 @@ const QUESTIONS: Question[] = [
   },
   {
     id: "q16",
-    num: 16,
+    num: 13,
     section: "المستندات",
     question: "ملف المُبادرة",
     description: "يجب أن يتضمن ملف المبادرة العناصر التالية بشكل واضح ومتكامل: شرح فكرة المبادرة، فريق القادة المسؤول عنها، البرامج والأنشطة المقترحة، المنتجات أو المخرجات المتوقعة، إضافة إلى الرؤية، الرسالة، والأهداف الاستراتيجية للمبادرة.",
@@ -270,8 +252,14 @@ function TextareaInput({ value, onChange, placeholder }: { value: string; onChan
 }
 
 function MCQInput({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: MCQOption[] }) {
+  const useGrid = options.length >= 6;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "0.55rem" }}>
+    <div style={{
+      display: useGrid ? "grid" : "flex",
+      gridTemplateColumns: useGrid ? "1fr 1fr" : undefined,
+      flexDirection: useGrid ? undefined : "column",
+      gap: "0.5rem",
+    }}>
       {options.map(opt => {
         const selected = value === opt.value;
         return (
@@ -279,26 +267,33 @@ function MCQInput({ value, onChange, options }: { value: string; onChange: (v: s
             key={opt.value}
             onClick={() => onChange(opt.value)}
             style={{
-              display: "flex", alignItems: "center", gap: "0.75rem",
-              padding: "0.75rem 1rem", textAlign: "right",
+              display: "flex", alignItems: "center", gap: "0.6rem",
+              padding: useGrid ? "0.6rem 0.85rem" : "0.75rem 1rem",
+              textAlign: "right",
               fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-              fontSize: "0.95rem", fontWeight: selected ? 600 : 400,
+              fontSize: useGrid ? "0.88rem" : "0.95rem",
+              fontWeight: selected ? 700 : 400,
               color: selected ? "var(--k-fg)" : "var(--k-fg-muted)",
-              background: selected ? "var(--k-teal-10)" : "rgba(17,95,102,0.06)",
-              border: `1.5px solid ${selected ? "rgba(26,171,181,0.45)" : "rgba(17,95,102,0.2)"}`,
-              borderRadius: "0.65rem",
+              background: selected
+                ? "linear-gradient(135deg, rgba(26,171,181,0.18), rgba(26,171,181,0.08))"
+                : "rgba(17,95,102,0.05)",
+              border: `1.5px solid ${selected ? "rgba(26,171,181,0.55)" : "rgba(17,95,102,0.18)"}`,
+              borderRadius: "0.7rem",
               cursor: "pointer", transition: "all 0.15s ease",
               width: "100%",
+              boxShadow: selected ? "0 2px 8px rgba(26,171,181,0.12)" : "none",
             }}
+            onMouseEnter={e => { if (!selected) { (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(26,171,181,0.35)"; (e.currentTarget as HTMLButtonElement).style.background = "rgba(17,95,102,0.09)"; } }}
+            onMouseLeave={e => { if (!selected) { (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(17,95,102,0.18)"; (e.currentTarget as HTMLButtonElement).style.background = "rgba(17,95,102,0.05)"; } }}
           >
             <div style={{
-              width: 18, height: 18, borderRadius: "50%", flexShrink: 0,
+              width: 16, height: 16, borderRadius: "50%", flexShrink: 0,
               border: `2px solid ${selected ? "var(--k-teal)" : "var(--k-fg-25)"}`,
               background: selected ? "var(--k-teal)" : "transparent",
               display: "flex", alignItems: "center", justifyContent: "center",
               transition: "all 0.15s ease",
             }}>
-              {selected && <div style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--k-bg)" }} />}
+              {selected && <div style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--k-bg)" }} />}
             </div>
             {opt.label}
           </button>
@@ -568,6 +563,50 @@ function FileInput({ value, onChange }: { value: string; onChange: (v: string) =
 
 function QuestionIllustration({ questionId }: { questionId: string }) {
   const scenes: Record<string, React.ReactNode> = {
+    q0: (
+      <svg viewBox="0 0 200 160" width="100%" height="100%">
+        <style>{`
+          @keyframes q0rotate { 0%{transform:rotate(0deg)} 100%{transform:rotate(360deg)} }
+          @keyframes q0float  { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-7px)} }
+          @keyframes q0fade   { 0%,100%{opacity:0.4} 50%{opacity:0.9} }
+          .q0-ring  { animation: q0rotate 12s linear infinite; transform-origin:100px 80px; transform-box:fill-box; }
+          .q0-ring2 { animation: q0rotate 18s linear infinite reverse; transform-origin:100px 80px; transform-box:fill-box; }
+          .q0-center{ animation: q0float 3s ease-in-out infinite; }
+          .q0-dot   { animation: q0fade 2s ease-in-out infinite; }
+        `}</style>
+        <g className="q0-ring">
+          {["رياضية","تعليمية","تقنية","ثقافية","اجتماعية"].map((label, i) => {
+            const angle = (i / 5) * 2 * Math.PI - Math.PI / 2;
+            const x = 100 + 62 * Math.cos(angle);
+            const y = 80  + 62 * Math.sin(angle);
+            return (
+              <g key={i}>
+                <circle cx={x} cy={y} r="14" fill="rgba(26,171,181,0.12)" stroke="rgba(26,171,181,0.4)" strokeWidth="1.2"/>
+                <text x={x} y={y + 3} textAnchor="middle" fontSize="6" fill="rgba(26,171,181,0.9)" fontFamily="'IBM Plex Sans Arabic', sans-serif">{label}</text>
+              </g>
+            );
+          })}
+        </g>
+        <g className="q0-ring2">
+          {["تطوعية","ريادة","تفاعلية","مسابقات"].map((label, i) => {
+            const angle = (i / 4) * 2 * Math.PI;
+            const x = 100 + 38 * Math.cos(angle);
+            const y = 80  + 38 * Math.sin(angle);
+            return (
+              <g key={i}>
+                <circle cx={x} cy={y} r="11" fill="rgba(139,92,246,0.12)" stroke="rgba(139,92,246,0.4)" strokeWidth="1.2"/>
+                <text x={x} y={y + 3} textAnchor="middle" fontSize="5.5" fill="rgba(139,92,246,0.9)" fontFamily="'IBM Plex Sans Arabic', sans-serif">{label}</text>
+              </g>
+            );
+          })}
+        </g>
+        <g className="q0-center">
+          <circle cx="100" cy="80" r="18" fill="rgba(26,171,181,0.22)" stroke="rgba(26,171,181,0.7)" strokeWidth="1.8"/>
+          <circle cx="100" cy="80" r="10" fill="rgba(26,171,181,0.55)"/>
+          <circle cx="100" cy="80" r="4"  fill="white" opacity="0.8"/>
+        </g>
+      </svg>
+    ),
     q1: (
       <svg viewBox="0 0 200 160" width="100%" height="100%">
         <style>{`
@@ -1538,22 +1577,16 @@ export default function SubmitPage() {
       const getStr = (id: string) => (answers[id] as string) ?? "";
       const getArr = (id: string) => (answers[id] as string[]) ?? [];
 
-      const name              = getStr("q4") || "بدون اسم";
-      const description       = getStr("q9");
-      const category          = getStr("q1") || "other";
-      const teamSize          = getStr("q8") || "غير محدد";
-      const submitterName     = getStr("q3");
-      const submitterPhone    = getStr("q6");
-      const submitterStudentId = getStr("q5");
-
-      const q7Arr = getArr("q7");
-      const audience = q7Arr.length ? q7Arr.join(", ") : "غير محدد";
-      const budget   = getStr("q10") || "غير محدد";
+      const name        = getStr("q4") || "بدون اسم";
+      const description = getStr("q9");
+      const category    = getStr("q0") || getStr("q1") || "other";
+      const teamSize    = getStr("q8") || "غير محدد";
+      const budget      = getStr("q10") || "غير محدد";
 
       const answerLabels: Record<string, string> = {
-        q1: "التقديم لتسجيل", q2: "أصالة المُبادرة", q3: "اسم قائد الفريق",
-        q4: "اسم المُبادرة", q5: "الرقم الجامعي", q6: "رقم التواصل",
-        q7: "معلومات ممثل المبادرة", q8: "عدد فريق العمل",
+        q0: "نوع المبادرة",
+        q1: "التقديم لتسجيل", q2: "أصالة المُبادرة",
+        q4: "اسم المُبادرة", q8: "عدد فريق العمل",
         q9: "وصف المُبادرة", q10: "القضية التي تعالجها المبادرة",
         q11: "البيانات الداعمة", q12: "عنصر الابتكار",
         q13: "التمايز عن المبادرات السابقة", q14: "أهداف المُبادرة",
@@ -1569,8 +1602,8 @@ export default function SubmitPage() {
 
       await submitInitiative({
         name, description, category,
-        audience, budget, teamSize,
-        submitterName, submitterPhone, submitterStudentId,
+        audience: "", budget, teamSize,
+        submitterName: "", submitterPhone: "", submitterStudentId: "",
         answers: JSON.stringify(answersJson),
       });
       setStep("success");
@@ -1729,9 +1762,9 @@ export default function SubmitPage() {
             display: "grid",
             gridTemplateColumns: "1fr 1fr",
             background: "var(--k-bg-card)",
-            borderRadius: "1.25rem",
+            borderRadius: "1.4rem",
             border: "1px solid var(--k-border)",
-            boxShadow: "0 4px 60px rgba(0,0,0,0.2)",
+            boxShadow: "0 8px 80px rgba(0,0,0,0.28), 0 2px 16px rgba(26,171,181,0.06)",
             overflow: "hidden",
             minHeight: 500,
             opacity: animating ? 0 : 1,
@@ -1863,7 +1896,8 @@ export default function SubmitPage() {
           {/* ══ LEFT: Contextual Help ══ */}
           <div style={{
             padding: "clamp(1.75rem, 3vw, 2.5rem)",
-            background: "rgba(17,95,102,0.04)",
+            background: "linear-gradient(160deg, rgba(17,95,102,0.07) 0%, rgba(17,95,102,0.03) 100%)",
+            borderTop: "1px solid rgba(26,171,181,0.06)",
             display: "flex", flexDirection: "column",
           }}>
             <p style={{
