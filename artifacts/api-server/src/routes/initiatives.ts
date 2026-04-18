@@ -20,6 +20,7 @@ const USER_COLS = {
   firstName: usersTable.firstName,
   lastName:  usersTable.lastName,
   phone:     usersTable.phone,
+  studentId: usersTable.studentId,
 };
 
 function initiativeRow(r: InitiativeRow, user?: PartialUser | null) {
