@@ -40,16 +40,18 @@ export default function SignInPage() {
     } catch { return "/apply"; }
   })();
 
-  const [email, setEmail]       = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError]       = useState("");
-  const [loading, setLoading]   = useState(false);
+  const [email, setEmail]           = useState("");
+  const [password, setPassword]     = useState("");
+  const [showPassword, setShowPw]   = useState(false);
+  const [error, setError]           = useState("");
+  const [loading, setLoading]       = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    if (!email.includes("@")) { setError("الرجاء إدخال البريد الإلكتروني."); return; }
-    if (!password)            { setError("الرجاء إدخال كلمة المرور."); return; }
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) { setError("الرجاء إدخال بريد إلكتروني صحيح."); return; }
+    if (!password)               { setError("الرجاء إدخال كلمة المرور."); return; }
     setLoading(true);
 
     try {
@@ -61,10 +63,11 @@ export default function SignInPage() {
         position: user.position ?? null,
       };
       localStorage.setItem(USER_KEY, JSON.stringify(session));
+      setLocation(returnTo);
     } catch {
-      localStorage.setItem(USER_KEY, JSON.stringify({ id: null, name: email.split("@")[0], email, position: null }));
+      setError("البريد الإلكتروني أو كلمة المرور غير صحيحة. إذا لم يكن لديك حساب، يرجى إنشاء حساب جديد.");
+      setLoading(false);
     }
-    setLocation(returnTo);
   }
 
   const inputStyle: React.CSSProperties = {
@@ -76,9 +79,10 @@ export default function SignInPage() {
     fontSize: "0.92rem",
     color: "var(--k-fg)",
     outline: "none",
-    direction: "rtl",
+    direction: "ltr",
+    textAlign: "right" as const,
     width: "100%",
-    boxSizing: "border-box",
+    boxSizing: "border-box" as const,
   };
 
   return (
@@ -105,7 +109,6 @@ export default function SignInPage() {
         flexDirection: "column",
         gap: "1.6rem",
       }}>
-        {/* Header */}
         <div style={{ textAlign: "center" }}>
           <div style={{
             width: 52, height: 52,
@@ -132,7 +135,6 @@ export default function SignInPage() {
           </p>
         </div>
 
-        {/* Form */}
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
             <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-82)" }}>
@@ -143,7 +145,7 @@ export default function SignInPage() {
               value={email}
               onChange={e => setEmail(e.target.value)}
               placeholder="example@kfupm.edu.sa"
-              style={{ ...inputStyle, direction: "ltr", textAlign: "right" }}
+              style={inputStyle}
             />
           </div>
 
@@ -151,13 +153,44 @@ export default function SignInPage() {
             <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-82)" }}>
               كلمة المرور
             </label>
-            <input
-              type="password"
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              placeholder="أدخل كلمة المرور"
-              style={{ ...inputStyle, direction: "ltr", textAlign: "right" }}
-            />
+            <div style={{ position: "relative" }}>
+              <input
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                placeholder="أدخل كلمة المرور"
+                style={{ ...inputStyle, paddingLeft: "2.8rem" }}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPw(p => !p)}
+                style={{
+                  position: "absolute",
+                  left: "0.75rem",
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  background: "none",
+                  border: "none",
+                  cursor: "pointer",
+                  padding: 0,
+                  display: "flex",
+                  alignItems: "center",
+                  color: "var(--k-fg)",
+                }}
+              >
+                {showPassword ? (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                    <line x1="1" y1="1" x2="23" y2="23" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
+                  </svg>
+                ) : (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                    <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.8"/>
+                  </svg>
+                )}
+              </button>
+            </div>
           </div>
 
           {error && (
@@ -195,7 +228,6 @@ export default function SignInPage() {
           </button>
         </form>
 
-        {/* Sign-up link */}
         <p style={{
           textAlign: "center",
           fontSize: "0.88rem",

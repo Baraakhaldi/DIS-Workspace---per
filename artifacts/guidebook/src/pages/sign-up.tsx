@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import { registerUser } from "@/lib/api";
 import { type UserSession } from "@/pages/sign-in-up";
+import { useTheme } from "@/lib/theme-context";
 
 const USER_KEY = "k_user_auth";
 
@@ -12,24 +13,40 @@ const HOURS_OPTIONS = [
   "0", "3", "6", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21",
 ];
 
+const HOURS_261_OPTIONS = [...HOURS_OPTIONS, "خريج"];
+
 const MAJORS = [
-  "هندسة بترولية",
-  "هندسة كيميائية",
-  "هندسة ميكانيكية",
-  "هندسة كهربائية",
-  "هندسة مدنية",
-  "هندسة معمارية",
-  "علوم حاسب",
-  "نظم معلومات",
-  "رياضيات",
-  "فيزياء",
-  "كيمياء",
-  "إدارة أعمال",
-  "اقتصاد",
-  "أخرى",
+  { ar: "هندسة بترولية",   en: "Petroleum Engineering",     abbr: "PE"   },
+  { ar: "هندسة كيميائية",  en: "Chemical Engineering",      abbr: "ChE"  },
+  { ar: "هندسة ميكانيكية", en: "Mechanical Engineering",    abbr: "ME"   },
+  { ar: "هندسة كهربائية",  en: "Electrical Engineering",    abbr: "EE"   },
+  { ar: "هندسة مدنية",     en: "Civil Engineering",         abbr: "CE"   },
+  { ar: "هندسة معمارية",   en: "Architectural Engineering", abbr: "AE"   },
+  { ar: "علوم حاسب",       en: "Computer Science",          abbr: "CS"   },
+  { ar: "نظم معلومات",     en: "Information Systems",       abbr: "IS"   },
+  { ar: "رياضيات",         en: "Mathematics",               abbr: "Math" },
+  { ar: "فيزياء",          en: "Physics",                   abbr: "Phys" },
+  { ar: "كيمياء",          en: "Chemistry",                 abbr: "Chem" },
+  { ar: "إدارة أعمال",     en: "Business Administration",   abbr: "BA"   },
+  { ar: "اقتصاد",          en: "Economics",                 abbr: "Econ" },
+  { ar: "أخرى",            en: "Other",                     abbr: ""     },
 ];
 
+function getGradYears(): number[] {
+  const current = new Date().getFullYear();
+  return Array.from({ length: 7 }, (_, i) => current + i);
+}
+
+function isValidEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(email);
+}
+
+function isValidLinkedIn(url: string): boolean {
+  return /^https?:\/\/(www\.)?linkedin\.com\/in\/[A-Za-z0-9\-_%]+\/?$/.test(url);
+}
+
 export default function SignUpPage() {
+  const { isDark } = useTheme();
   const [, setLocation] = useLocation();
   const returnTo = (() => {
     try {
@@ -42,11 +59,14 @@ export default function SignUpPage() {
   const [category, setCategory]   = useState<Category>(null);
   const [showPopup, setShowPopup] = useState(false);
 
-  const [name, setName]           = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName]   = useState("");
   const [email, setEmail]         = useState("");
   const [phone, setPhone]         = useState("");
   const [password, setPassword]   = useState("");
   const [confirm, setConfirm]     = useState("");
+  const [showPw, setShowPw]       = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [gender, setGender]       = useState<"male" | "female" | "">("");
   const [linkedin, setLinkedin]   = useState("");
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
@@ -60,20 +80,17 @@ export default function SignUpPage() {
     reader.readAsDataURL(file);
   }
 
-  const [studentId, setStudentId]   = useState("");
-  const [gradYear, setGradYear]     = useState("");
-  const [major, setMajor]           = useState("");
-  const [hours261, setHours261]     = useState("");
-  const [hours262, setHours262]     = useState("");
+  const [studentId, setStudentId] = useState("");
+  const [gradYear, setGradYear]   = useState("");
+  const [major, setMajor]         = useState("");
+  const [hours261, setHours261]   = useState("");
+  const [hours262, setHours262]   = useState("");
 
-  const [error, setError]   = useState("");
+  const [error, setError]     = useState("");
   const [loading, setLoading] = useState(false);
 
   function handleCategorySelect(cat: Category) {
-    if (cat === "partner") {
-      setShowPopup(true);
-      return;
-    }
+    if (cat === "partner") { setShowPopup(true); return; }
     setCategory(cat);
     setStep(2);
   }
@@ -81,11 +98,25 @@ export default function SignUpPage() {
   function handlePersonalNext(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    if (!name.trim())           { setError("الرجاء إدخال الاسم الكامل."); return; }
-    if (!gender)                { setError("الرجاء تحديد الجنس."); return; }
-    if (!email.includes("@"))   { setError("الرجاء إدخال بريد إلكتروني صحيح."); return; }
-    if (password.length < 6)    { setError("كلمة المرور يجب أن تكون 6 أحرف على الأقل."); return; }
-    if (password !== confirm)   { setError("كلمتا المرور غير متطابقتين."); return; }
+
+    if (!firstName.trim()) { setError("الرجاء إدخال الاسم الأول."); return; }
+    if (!lastName.trim())  { setError("الرجاء إدخال اسم العائلة."); return; }
+    if (!gender)           { setError("الرجاء تحديد الجنس."); return; }
+    if (!isValidEmail(email)) { setError("الرجاء إدخال بريد إلكتروني صحيح (مثال: name@domain.com)."); return; }
+
+    if (!phone.trim()) {
+      setError("رقم الجوال مطلوب."); return;
+    }
+    if (!/^\d{9}$/.test(phone.trim())) {
+      setError("رقم الجوال يجب أن يكون 9 أرقام فقط بدون مفتاح الدولة."); return;
+    }
+
+    if (password.length < 6) { setError("كلمة المرور يجب أن تكون 6 أحرف على الأقل."); return; }
+    if (password !== confirm) { setError("كلمتا المرور غير متطابقتين."); return; }
+
+    if (linkedin.trim() && !isValidLinkedIn(linkedin.trim())) {
+      setError("رابط LinkedIn غير صحيح. يجب أن يكون بالشكل: https://linkedin.com/in/username"); return;
+    }
 
     if (category === "petroleum") {
       setStep(3);
@@ -98,21 +129,24 @@ export default function SignUpPage() {
     e?.preventDefault();
     setError("");
     if (category === "petroleum") {
-      if (!studentId.trim()) { setError("الرجاء إدخال الايدي الجامعي."); return; }
-      if (!gradYear)         { setError("الرجاء إدخال سنة التخرج."); return; }
-      if (!major)            { setError("الرجاء اختيار التخصص."); return; }
-      if (!hours261)         { setError("الرجاء إدخال عدد ساعات ترم 261."); return; }
-      if (!hours262)         { setError("الرجاء إدخال عدد ساعات ترم 262."); return; }
+      if (!studentId.trim())          { setError("الرجاء إدخال الايدي الجامعي."); return; }
+      if (!/^\d{9}$/.test(studentId.trim())) { setError("الايدي الجامعي يجب أن يتكون من 9 أرقام فقط."); return; }
+      if (!gradYear)                  { setError("الرجاء اختيار سنة التخرج."); return; }
+      if (!major)                     { setError("الرجاء اختيار التخصص."); return; }
+      if (!hours261)                  { setError("الرجاء إدخال عدد ساعات ترم 261."); return; }
+      if (!hours262)                  { setError("الرجاء إدخال عدد ساعات ترم 262."); return; }
     }
     setLoading(true);
-    const parts = name.trim().split(" ");
-    const firstName = parts[0] ?? "";
-    const lastName  = parts.slice(1).join(" ");
     try {
-      const user = await registerUser({ firstName, lastName, email, phone });
+      const user = await registerUser({
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        email,
+        phone: `+966${phone.trim()}`,
+      });
       const session: UserSession = {
         id: user.id,
-        name: name.trim() || email.split("@")[0],
+        name: `${firstName.trim()} ${lastName.trim()}`.trim(),
         email,
         position: user.position ?? null,
       };
@@ -144,6 +178,42 @@ export default function SignUpPage() {
     appearance: "none" as const,
     WebkitAppearance: "none" as const,
   };
+
+  const eyeColor = isDark ? "#ffffff" : "#1a1a1a";
+
+  function EyeToggle({ show, onToggle }: { show: boolean; onToggle: () => void }) {
+    return (
+      <button
+        type="button"
+        onClick={onToggle}
+        style={{
+          position: "absolute",
+          left: "0.75rem",
+          top: "50%",
+          transform: "translateY(-50%)",
+          background: "none",
+          border: "none",
+          cursor: "pointer",
+          padding: 0,
+          display: "flex",
+          alignItems: "center",
+          color: eyeColor,
+        }}
+      >
+        {show ? (
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+            <line x1="1" y1="1" x2="23" y2="23" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
+          </svg>
+        ) : (
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+            <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.8"/>
+          </svg>
+        )}
+      </button>
+    );
+  }
 
   return (
     <div
@@ -359,7 +429,7 @@ export default function SignUpPage() {
                       gap: "1rem",
                       padding: "1.1rem 1.25rem",
                       background: "var(--k-bg)",
-                      border: `1px solid var(--k-border)`,
+                      border: "1px solid var(--k-border)",
                       borderRadius: "1rem",
                       cursor: "pointer",
                       textAlign: "right",
@@ -407,7 +477,6 @@ export default function SignUpPage() {
                 ))}
               </div>
 
-              {/* Sign-in link */}
               <p style={{ textAlign: "center", fontSize: "0.88rem", color: "var(--k-fg-60)", margin: 0 }}>
                 لديك حساب؟{" "}
                 <button
@@ -475,7 +544,7 @@ export default function SignUpPage() {
 
               <form onSubmit={handlePersonalNext} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
 
-                {/* ── Avatar upload ── */}
+                {/* Avatar upload */}
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.65rem" }}>
                   <button
                     type="button"
@@ -514,12 +583,19 @@ export default function SignUpPage() {
                   </span>
                 </div>
 
-                <Field label="الاسم الكامل">
-                  <input type="text" value={name} onChange={e => setName(e.target.value)}
-                    placeholder="مثال: محمد العمري" style={inputStyle} />
-                </Field>
+                {/* Name — two fields */}
+                <div style={{ display: "flex", gap: "0.75rem" }}>
+                  <Field label="الاسم الأول" style={{ flex: 1 }}>
+                    <input type="text" value={firstName} onChange={e => setFirstName(e.target.value)}
+                      placeholder="محمد" style={inputStyle} />
+                  </Field>
+                  <Field label="اسم العائلة" style={{ flex: 1 }}>
+                    <input type="text" value={lastName} onChange={e => setLastName(e.target.value)}
+                      placeholder="العمري" style={inputStyle} />
+                  </Field>
+                </div>
 
-                {/* ── Gender ── */}
+                {/* Gender */}
                 <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
                   <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-82)" }}>
                     الجنس
@@ -555,31 +631,90 @@ export default function SignUpPage() {
                   </div>
                 </div>
 
+                {/* Email */}
                 <Field label="البريد الإلكتروني">
                   <input type="email" value={email} onChange={e => setEmail(e.target.value)}
                     placeholder="example@kfupm.edu.sa"
                     style={{ ...inputStyle, direction: "ltr", textAlign: "right" }} />
                 </Field>
 
-                <Field label="رقم الجوال (اختياري)">
-                  <input type="tel" value={phone} onChange={e => setPhone(e.target.value)}
-                    placeholder="+966 5x xxx xxxx"
-                    style={{ ...inputStyle, direction: "ltr", textAlign: "right" }} />
-                </Field>
+                {/* Phone — required, +966 prefix, digits only */}
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+                  <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-82)" }}>
+                    رقم الجوال
+                  </label>
+                  <div style={{ display: "flex", gap: "0", borderRadius: "0.65rem", overflow: "hidden", border: "1px solid var(--k-border)", background: "var(--k-bg)" }}>
+                    <div style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      padding: "0 0.85rem",
+                      background: "var(--k-bg-2)",
+                      borderLeft: "1px solid var(--k-border)",
+                      flexShrink: 0,
+                      fontSize: "0.92rem",
+                      fontWeight: 600,
+                      color: "var(--k-fg-60)",
+                      direction: "ltr",
+                      whiteSpace: "nowrap",
+                    }}>
+                      +966
+                    </div>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      value={phone}
+                      onChange={e => {
+                        const digits = e.target.value.replace(/\D/g, "").slice(0, 9);
+                        setPhone(digits);
+                      }}
+                      placeholder="5x xxx xxxx"
+                      style={{
+                        flex: 1,
+                        padding: "0.72rem 0.95rem",
+                        background: "transparent",
+                        border: "none",
+                        fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                        fontSize: "0.92rem",
+                        color: "var(--k-fg)",
+                        outline: "none",
+                        direction: "ltr",
+                        textAlign: "left",
+                        letterSpacing: "0.04em",
+                      }}
+                    />
+                  </div>
+                </div>
 
+                {/* Password */}
                 <Field label="كلمة المرور">
-                  <input type="password" value={password} onChange={e => setPassword(e.target.value)}
-                    placeholder="6 أحرف على الأقل"
-                    style={{ ...inputStyle, direction: "ltr", textAlign: "right" }} />
+                  <div style={{ position: "relative" }}>
+                    <input
+                      type={showPw ? "text" : "password"}
+                      value={password}
+                      onChange={e => setPassword(e.target.value)}
+                      placeholder="6 أحرف على الأقل"
+                      style={{ ...inputStyle, direction: "ltr", textAlign: "right", paddingLeft: "2.8rem" }}
+                    />
+                    <EyeToggle show={showPw} onToggle={() => setShowPw(p => !p)} />
+                  </div>
                 </Field>
 
+                {/* Confirm password */}
                 <Field label="تأكيد كلمة المرور">
-                  <input type="password" value={confirm} onChange={e => setConfirm(e.target.value)}
-                    placeholder="أعد كتابة كلمة المرور"
-                    style={{ ...inputStyle, direction: "ltr", textAlign: "right" }} />
+                  <div style={{ position: "relative" }}>
+                    <input
+                      type={showConfirm ? "text" : "password"}
+                      value={confirm}
+                      onChange={e => setConfirm(e.target.value)}
+                      placeholder="أعد كتابة كلمة المرور"
+                      style={{ ...inputStyle, direction: "ltr", textAlign: "right", paddingLeft: "2.8rem" }}
+                    />
+                    <EyeToggle show={showConfirm} onToggle={() => setShowConfirm(p => !p)} />
+                  </div>
                 </Field>
 
-                {/* ── LinkedIn ── */}
+                {/* LinkedIn — optional */}
                 <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
                   <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-82)" }}>
                     حساب LinkedIn{" "}
@@ -599,6 +734,11 @@ export default function SignUpPage() {
                       <path d="M7 10v7M7 7v.01M12 17v-4c0-1.1.9-2 2-2s2 .9 2 2v4M12 10v7" stroke="var(--k-fg-40)" strokeWidth="1.6" strokeLinecap="round"/>
                     </svg>
                   </div>
+                  {linkedin.trim() && !isValidLinkedIn(linkedin.trim()) && (
+                    <p style={{ fontSize: "0.76rem", color: "var(--k-c-orange)", margin: 0 }}>
+                      يجب أن يكون الرابط بالشكل: https://linkedin.com/in/username
+                    </p>
+                  )}
                 </div>
 
                 {error && <ErrorBox msg={error} />}
@@ -680,26 +820,43 @@ export default function SignUpPage() {
               </div>
 
               <form onSubmit={handleFinalSubmit} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+
+                {/* University ID — 9 digits only */}
                 <Field label="الايدي الجامعي">
-                  <input type="text" value={studentId} onChange={e => setStudentId(e.target.value)}
-                    placeholder="مثال: 201234567"
-                    style={{ ...inputStyle, direction: "ltr", textAlign: "right" }} />
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={studentId}
+                    onChange={e => {
+                      const digits = e.target.value.replace(/\D/g, "").slice(0, 9);
+                      setStudentId(digits);
+                    }}
+                    placeholder="مثال: 202153010"
+                    style={{ ...inputStyle, direction: "ltr", textAlign: "right", letterSpacing: "0.06em" }}
+                  />
+                  <span style={{ fontSize: "0.74rem", color: "var(--k-fg-50)", marginTop: "0.15rem" }}>
+                    9 أرقام فقط · {studentId.length}/9
+                  </span>
                 </Field>
 
+                {/* Graduation year — current year and future only */}
                 <Field label="سنة التخرج المتوقعة">
                   <select value={gradYear} onChange={e => setGradYear(e.target.value)} style={selectStyle}>
                     <option value="">اختر السنة</option>
-                    {[2025, 2026, 2027, 2028, 2029, 2030].map(y => (
+                    {getGradYears().map(y => (
                       <option key={y} value={y}>{y}</option>
                     ))}
                   </select>
                 </Field>
 
+                {/* Major — Arabic + English full + abbreviated */}
                 <Field label="التخصص">
                   <select value={major} onChange={e => setMajor(e.target.value)} style={selectStyle}>
                     <option value="">اختر التخصص</option>
                     {MAJORS.map(m => (
-                      <option key={m} value={m}>{m}</option>
+                      <option key={m.ar} value={m.ar}>
+                        {m.ar}{m.abbr ? ` — ${m.en} (${m.abbr})` : ` — ${m.en}`}
+                      </option>
                     ))}
                   </select>
                 </Field>
@@ -729,11 +886,14 @@ export default function SignUpPage() {
                     عدد الساعات الدراسية (وفق السياسة الأكاديمية SEP)
                   </div>
 
+                  {/* Term 261 — includes خريج option */}
                   <Field label="ترم 261">
                     <select value={hours261} onChange={e => setHours261(e.target.value)} style={selectStyle}>
                       <option value="">اختر عدد الساعات</option>
-                      {HOURS_OPTIONS.map(h => (
-                        <option key={h} value={h}>{h} ساعة</option>
+                      {HOURS_261_OPTIONS.map(h => (
+                        <option key={h} value={h}>
+                          {h === "خريج" ? "خريج" : `${h} ساعة`}
+                        </option>
                       ))}
                     </select>
                   </Field>
@@ -788,9 +948,17 @@ export default function SignUpPage() {
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({
+  label,
+  children,
+  style,
+}: {
+  label: string;
+  children: React.ReactNode;
+  style?: React.CSSProperties;
+}) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem", ...style }}>
       <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-82)" }}>
         {label}
       </label>
