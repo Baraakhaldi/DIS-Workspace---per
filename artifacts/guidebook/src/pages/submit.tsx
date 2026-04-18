@@ -1657,8 +1657,19 @@ export default function SubmitPage() {
   const currentQ = QUESTIONS[qIdx];
   const isLast = qIdx === QUESTIONS.length - 1;
 
+  const qIdxById = Object.fromEntries(QUESTIONS.map((q, i) => [q.id, i]));
+  const lastIdx = QUESTIONS.length - 1;
+
   const goTo = (idx: number, dir: "next" | "prev") => {
     if (animating) return;
+    if (idx === lastIdx && missingRequired.length > 0) {
+      const firstMissingId = missingRequired[0].id;
+      const firstMissingIdx = qIdxById[firstMissingId] ?? 0;
+      setDirection("next");
+      setAnimating(true);
+      setTimeout(() => { setQIdx(firstMissingIdx); setAnimating(false); }, 200);
+      return;
+    }
     setDirection(dir);
     setAnimating(true);
     setTimeout(() => {
