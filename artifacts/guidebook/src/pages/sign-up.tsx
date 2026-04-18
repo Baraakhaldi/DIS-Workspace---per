@@ -1,7 +1,7 @@
 import { useState, useRef } from "react";
 import { useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import { registerUser } from "@/lib/api";
+import { registerUser, checkEmail, checkPhone, checkStudentId } from "@/lib/api";
 import { type UserSession } from "@/pages/sign-in-up";
 import { useTheme } from "@/lib/theme-context";
 
@@ -41,7 +41,6 @@ function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(email);
 }
 
-
 export default function SignUpPage() {
   const { isDark } = useTheme();
   const [, setLocation] = useLocation();
@@ -68,6 +67,13 @@ export default function SignUpPage() {
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
+  const [emailError, setEmailError]   = useState("");
+  const [phoneError, setPhoneError]   = useState("");
+  const [sidError, setSidError]       = useState("");
+  const [checkingEmail, setCheckingEmail] = useState(false);
+  const [checkingPhone, setCheckingPhone] = useState(false);
+  const [checkingSid, setCheckingSid]     = useState(false);
+
   function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -85,13 +91,64 @@ export default function SignUpPage() {
   const [error, setError]     = useState("");
   const [loading, setLoading] = useState(false);
 
+  async function handleEmailBlur() {
+    if (!isValidEmail(email)) return;
+    setCheckingEmail(true);
+    try {
+      const res = await checkEmail(email);
+      if (res.exists) {
+        setEmailError("هذا البريد الإلكتروني مستخدم بالفعل");
+      } else {
+        setEmailError("");
+      }
+    } catch {
+      setEmailError("");
+    } finally {
+      setCheckingEmail(false);
+    }
+  }
+
+  async function handlePhoneBlur() {
+    if (!/^\d{9}$/.test(phone.trim())) return;
+    setCheckingPhone(true);
+    try {
+      const res = await checkPhone(`+966${phone.trim()}`);
+      if (res.exists) {
+        setPhoneError("رقم الجوال مستخدم بالفعل");
+      } else {
+        setPhoneError("");
+      }
+    } catch {
+      setPhoneError("");
+    } finally {
+      setCheckingPhone(false);
+    }
+  }
+
+  async function handleStudentIdBlur() {
+    if (!/^\d{9}$/.test(studentId.trim())) return;
+    setCheckingSid(true);
+    try {
+      const res = await checkStudentId(studentId.trim());
+      if (res.exists) {
+        setSidError("exists");
+      } else {
+        setSidError("");
+      }
+    } catch {
+      setSidError("");
+    } finally {
+      setCheckingSid(false);
+    }
+  }
+
   function handleCategorySelect(cat: Category) {
     if (cat === "partner") { setShowPopup(true); return; }
     setCategory(cat);
     setStep(2);
   }
 
-  function handlePersonalNext(e: React.FormEvent) {
+  async function handlePersonalNext(e: React.FormEvent) {
     e.preventDefault();
     setError("");
 
@@ -100,6 +157,18 @@ export default function SignUpPage() {
     if (!gender)           { setError("الرجاء تحديد الجنس."); return; }
     if (!isValidEmail(email)) { setError("الرجاء إدخال بريد إلكتروني صحيح (مثال: name@domain.com)."); return; }
 
+    let resolvedEmailError = emailError;
+    if (!resolvedEmailError && !checkingEmail) {
+      try {
+        const res = await checkEmail(email);
+        if (res.exists) {
+          resolvedEmailError = "هذا البريد الإلكتروني مستخدم بالفعل";
+          setEmailError(resolvedEmailError);
+        }
+      } catch { /* ignore */ }
+    }
+    if (resolvedEmailError) { setError(resolvedEmailError); return; }
+
     if (!phone.trim()) {
       setError("رقم الجوال مطلوب."); return;
     }
@@ -107,13 +176,25 @@ export default function SignUpPage() {
       setError("رقم الجوال يجب أن يكون 9 أرقام فقط بدون مفتاح الدولة."); return;
     }
 
+    let resolvedPhoneError = phoneError;
+    if (!resolvedPhoneError && !checkingPhone) {
+      try {
+        const res = await checkPhone(`+966${phone.trim()}`);
+        if (res.exists) {
+          resolvedPhoneError = "رقم الجوال مستخدم بالفعل";
+          setPhoneError(resolvedPhoneError);
+        }
+      } catch { /* ignore */ }
+    }
+    if (resolvedPhoneError) { setError(resolvedPhoneError); return; }
+
     if (password.length < 6) { setError("كلمة المرور يجب أن تكون 6 أحرف على الأقل."); return; }
     if (password !== confirm) { setError("كلمتا المرور غير متطابقتين."); return; }
 
     if (category === "petroleum") {
       setStep(3);
     } else {
-      handleFinalSubmit();
+      await doSubmit();
     }
   }
 
@@ -123,18 +204,49 @@ export default function SignUpPage() {
     if (category === "petroleum") {
       if (!studentId.trim())          { setError("الرجاء إدخال الايدي الجامعي."); return; }
       if (!/^\d{9}$/.test(studentId.trim())) { setError("الايدي الجامعي يجب أن يتكون من 9 أرقام فقط."); return; }
+
+      let resolvedSidError = sidError;
+      if (resolvedSidError !== "exists" && !checkingSid) {
+        try {
+          const res = await checkStudentId(studentId.trim());
+          if (res.exists) {
+            resolvedSidError = "exists";
+            setSidError("exists");
+          }
+        } catch { /* ignore */ }
+      }
+      if (resolvedSidError === "exists") { setError("معرف المستخدم مستخدم بالفعل"); return; }
+
       if (!gradYear)                  { setError("الرجاء اختيار سنة التخرج."); return; }
       if (!major)                     { setError("الرجاء اختيار التخصص."); return; }
       if (!hours261)                  { setError("الرجاء إدخال عدد ساعات ترم 261."); return; }
       if (!hours262)                  { setError("الرجاء إدخال عدد ساعات ترم 262."); return; }
     }
+    await doSubmit();
+  }
+
+  async function doSubmit() {
     setLoading(true);
+    setError("");
     try {
+      const categoryRoleMap: Record<string, string> = {
+        petroleum: "بتروي",
+        visitor: "زائر",
+      };
       const user = await registerUser({
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         email,
         phone: `+966${phone.trim()}`,
+        password,
+        role: category ? (categoryRoleMap[category] ?? category) : undefined,
+        gender: gender || undefined,
+        avatarUrl: avatarPreview ?? undefined,
+        studentId: studentId.trim() || undefined,
+        graduationYear: gradYear || undefined,
+        major: major || undefined,
+        hoursTerm261: hours261 || undefined,
+        hoursTerm262: hours262 || undefined,
       });
       const session: UserSession = {
         id: user.id,
@@ -144,8 +256,22 @@ export default function SignUpPage() {
       };
       localStorage.setItem(USER_KEY, JSON.stringify(session));
       setLocation(returnTo);
-    } catch {
-      setError("تعذّر إنشاء الحساب. تأكد من الاتصال بالشبكة وحاول مجدداً.");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      if (msg === "email_exists") {
+        setEmailError("هذا البريد الإلكتروني مستخدم بالفعل");
+        setStep(2);
+        setError("هذا البريد الإلكتروني مستخدم بالفعل");
+      } else if (msg === "phone_exists") {
+        setPhoneError("رقم الجوال مستخدم بالفعل");
+        setStep(2);
+        setError("رقم الجوال مستخدم بالفعل");
+      } else if (msg === "student_id_exists") {
+        setSidError("exists");
+        setError("معرف المستخدم مستخدم بالفعل");
+      } else {
+        setError("تعذّر إنشاء الحساب. تأكد من الاتصال بالشبكة وحاول مجدداً.");
+      }
       setLoading(false);
     }
   }
@@ -625,29 +751,47 @@ export default function SignUpPage() {
 
                 {/* Email */}
                 <Field label="البريد الإلكتروني">
-                  <input type="email" value={email} onChange={e => setEmail(e.target.value)}
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={e => { setEmail(e.target.value); setEmailError(""); }}
+                    onBlur={handleEmailBlur}
                     placeholder="example@kfupm.edu.sa"
-                    style={{ ...inputStyle, direction: "ltr", textAlign: "right" }} />
+                    style={{
+                      ...inputStyle, direction: "ltr", textAlign: "right",
+                      borderColor: emailError ? "var(--k-c-orange)" : "var(--k-border)",
+                    }}
+                  />
+                  {checkingEmail && (
+                    <span style={{ fontSize: "0.74rem", color: "var(--k-fg-50)", marginTop: "0.15rem" }}>
+                      جارٍ التحقق…
+                    </span>
+                  )}
+                  {emailError && !checkingEmail && (
+                    <span style={{ fontSize: "0.78rem", color: "var(--k-c-orange)", marginTop: "0.15rem" }}>
+                      {emailError}
+                    </span>
+                  )}
                 </Field>
 
-                {/* Phone — required, +966 prefix, digits only */}
+                {/* Phone */}
                 <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
                   <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-82)" }}>
                     رقم الجوال
                   </label>
-                  <div style={{ display: "flex", gap: "0", borderRadius: "0.65rem", overflow: "hidden", border: "1px solid var(--k-border)", background: "var(--k-bg)", direction: "ltr" }}>
+                  <div style={{
+                    display: "flex", gap: "0", borderRadius: "0.65rem", overflow: "hidden",
+                    border: `1px solid ${phoneError ? "var(--k-c-orange)" : "var(--k-border)"}`,
+                    background: "var(--k-bg)", direction: "ltr",
+                  }}>
                     <div style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
+                      display: "flex", alignItems: "center", justifyContent: "center",
                       padding: "0 0.85rem",
                       background: "var(--k-bg-2)",
                       borderRight: "1px solid var(--k-border)",
                       flexShrink: 0,
-                      fontSize: "0.92rem",
-                      fontWeight: 600,
-                      color: "var(--k-fg-60)",
-                      whiteSpace: "nowrap",
+                      fontSize: "0.92rem", fontWeight: 600,
+                      color: "var(--k-fg-60)", whiteSpace: "nowrap",
                     }}>
                       +966
                     </div>
@@ -658,23 +802,26 @@ export default function SignUpPage() {
                       onChange={e => {
                         const digits = e.target.value.replace(/\D/g, "").slice(0, 9);
                         setPhone(digits);
+                        setPhoneError("");
                       }}
+                      onBlur={handlePhoneBlur}
                       placeholder="5x xxx xxxx"
                       style={{
-                        flex: 1,
-                        padding: "0.72rem 0.95rem",
-                        background: "transparent",
-                        border: "none",
+                        flex: 1, padding: "0.72rem 0.95rem",
+                        background: "transparent", border: "none",
                         fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-                        fontSize: "0.92rem",
-                        color: "var(--k-fg)",
-                        outline: "none",
-                        direction: "ltr",
-                        textAlign: "left",
+                        fontSize: "0.92rem", color: "var(--k-fg)",
+                        outline: "none", direction: "ltr", textAlign: "left",
                         letterSpacing: "0.04em",
                       }}
                     />
                   </div>
+                  {checkingPhone && (
+                    <span style={{ fontSize: "0.74rem", color: "var(--k-fg-50)" }}>جارٍ التحقق…</span>
+                  )}
+                  {phoneError && !checkingPhone && (
+                    <span style={{ fontSize: "0.78rem", color: "var(--k-c-orange)" }}>{phoneError}</span>
+                  )}
                 </div>
 
                 {/* Password */}
@@ -708,7 +855,7 @@ export default function SignUpPage() {
                 {error && <ErrorBox msg={error} />}
 
                 <div style={{ display: "flex", gap: "0.75rem", marginTop: "0.15rem" }}>
-                  <button type="button" onClick={() => { setStep(1); setError(""); }}
+                  <button type="button" onClick={() => { setStep(1); setError(""); setEmailError(""); setPhoneError(""); }}
                     style={{
                       flex: "0 0 auto",
                       padding: "0.78rem 1.2rem",
@@ -722,16 +869,19 @@ export default function SignUpPage() {
                     }}>
                     رجوع
                   </button>
-                  <button type="submit" disabled={loading}
+                  <button
+                    type="submit"
+                    disabled={loading || !!emailError || !!phoneError || checkingEmail || checkingPhone}
                     style={{
                       flex: 1,
                       padding: "0.78rem",
-                      background: "var(--k-teal)",
+                      background: (loading || !!emailError || !!phoneError || checkingEmail || checkingPhone)
+                        ? "rgba(26,171,181,0.45)" : "var(--k-teal)",
                       color: "#fff", border: "none",
                       borderRadius: "0.65rem",
                       fontFamily: "'IBM Plex Sans Arabic', sans-serif",
                       fontSize: "0.97rem", fontWeight: 700,
-                      cursor: loading ? "default" : "pointer",
+                      cursor: (loading || !!emailError || !!phoneError || checkingEmail || checkingPhone) ? "default" : "pointer",
                     }}>
                     {loading ? "جارٍ الإنشاء…" : category === "petroleum" ? "التالي" : "إنشاء الحساب"}
                   </button>
@@ -794,16 +944,40 @@ export default function SignUpPage() {
                     onChange={e => {
                       const digits = e.target.value.replace(/\D/g, "").slice(0, 9);
                       setStudentId(digits);
+                      setSidError("");
                     }}
+                    onBlur={handleStudentIdBlur}
                     placeholder="مثال: 202153010"
-                    style={{ ...inputStyle, direction: "ltr", textAlign: "right", letterSpacing: "0.06em" }}
+                    style={{
+                      ...inputStyle, direction: "ltr", textAlign: "right", letterSpacing: "0.06em",
+                      borderColor: sidError ? "var(--k-c-orange)" : "var(--k-border)",
+                    }}
                   />
                   <span style={{ fontSize: "0.74rem", color: "var(--k-fg-50)", marginTop: "0.15rem" }}>
                     9 أرقام فقط · {studentId.length}/9
                   </span>
+                  {checkingSid && (
+                    <span style={{ fontSize: "0.74rem", color: "var(--k-fg-50)" }}>جارٍ التحقق…</span>
+                  )}
+                  {sidError === "exists" && !checkingSid && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
+                      <span style={{ fontSize: "0.78rem", color: "var(--k-c-orange)" }}>
+                        معرف المستخدم مستخدم بالفعل
+                      </span>
+                      <span style={{ fontSize: "0.76rem", color: "var(--k-fg-60)" }}>
+                        إذا كنت تواجه مشكلة، يرجى التواصل معنا{" "}
+                        <a
+                          href="mailto:support@yourapp.com"
+                          style={{ color: "var(--k-teal)", textDecoration: "underline" }}
+                        >
+                          support@yourapp.com
+                        </a>
+                      </span>
+                    </div>
+                  )}
                 </Field>
 
-                {/* Graduation year — current year and future only */}
+                {/* Graduation year */}
                 <Field label="سنة التخرج المتوقعة">
                   <select value={gradYear} onChange={e => setGradYear(e.target.value)} style={selectStyle}>
                     <option value="">اختر السنة</option>
@@ -813,7 +987,7 @@ export default function SignUpPage() {
                   </select>
                 </Field>
 
-                {/* Major — Arabic + English full + abbreviated */}
+                {/* Major */}
                 <Field label="التخصص">
                   <select value={major} onChange={e => setMajor(e.target.value)} style={selectStyle}>
                     <option value="">اختر التخصص</option>
@@ -836,12 +1010,8 @@ export default function SignUpPage() {
                   gap: "0.85rem",
                 }}>
                   <div style={{
-                    fontSize: "0.8rem",
-                    color: "var(--k-teal)",
-                    fontWeight: 600,
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "0.4rem",
+                    fontSize: "0.8rem", color: "var(--k-teal)", fontWeight: 600,
+                    display: "flex", alignItems: "center", gap: "0.4rem",
                   }}>
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
                       <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.8"/>
@@ -874,7 +1044,7 @@ export default function SignUpPage() {
                 {error && <ErrorBox msg={error} />}
 
                 <div style={{ display: "flex", gap: "0.75rem", marginTop: "0.15rem" }}>
-                  <button type="button" onClick={() => { setStep(2); setError(""); }}
+                  <button type="button" onClick={() => { setStep(2); setError(""); setSidError(""); }}
                     style={{
                       flex: "0 0 auto",
                       padding: "0.78rem 1.2rem",
@@ -888,16 +1058,18 @@ export default function SignUpPage() {
                     }}>
                     رجوع
                   </button>
-                  <button type="submit" disabled={loading}
+                  <button
+                    type="submit"
+                    disabled={loading || sidError === "exists" || checkingSid}
                     style={{
                       flex: 1,
                       padding: "0.78rem",
-                      background: loading ? "rgba(26,171,181,0.45)" : "var(--k-teal)",
+                      background: (loading || sidError === "exists" || checkingSid) ? "rgba(26,171,181,0.45)" : "var(--k-teal)",
                       color: "#fff", border: "none",
                       borderRadius: "0.65rem",
                       fontFamily: "'IBM Plex Sans Arabic', sans-serif",
                       fontSize: "0.97rem", fontWeight: 700,
-                      cursor: loading ? "default" : "pointer",
+                      cursor: (loading || sidError === "exists" || checkingSid) ? "default" : "pointer",
                     }}>
                     {loading ? "جارٍ الإنشاء…" : "إنشاء الحساب"}
                   </button>

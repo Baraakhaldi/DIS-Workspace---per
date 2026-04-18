@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, Fragment } from "react";
 import { useLocation } from "wouter";
+import { motion, AnimatePresence } from "framer-motion";
 import { fetchInitiatives, fetchAdminUsers, adminLogout, adminUpdateUser, adminUpdateInitiative, type ApiInitiative, type ApiUser } from "@/lib/api";
 import { isAdminAuthenticated } from "./admin-login";
 
@@ -21,6 +22,13 @@ const STATUS_PAL: Record<string, { bg: string; c: string; b: string }> = {
   "مرفوضة":      { bg: "var(--k-c-orange-bg)", c: "var(--k-c-orange)", b: "var(--k-c-orange-border)" },
 };
 
+const ROLE_PAL: Record<string, { bg: string; c: string; b: string }> = {
+  "بتروي":  { bg: "var(--k-c-teal-bg)",   c: "var(--k-c-teal)",   b: "var(--k-c-teal-border)"   },
+  "زائر":   { bg: "var(--k-c-blue-bg)",   c: "var(--k-c-blue)",   b: "var(--k-c-blue-border)"   },
+  "شريك":   { bg: "var(--k-c-purple-bg)", c: "var(--k-c-purple)", b: "var(--k-c-purple-border)" },
+  "راعي":   { bg: "var(--k-c-amber-bg)",  c: "var(--k-c-amber)",  b: "var(--k-c-amber-border)"  },
+};
+
 function StatusBadge({ status }: { status: string }) {
   const pal = STATUS_PAL[status] ?? STATUS_PAL["مقترحة"];
   return (
@@ -32,6 +40,21 @@ function StatusBadge({ status }: { status: string }) {
       fontSize: "0.75rem", fontWeight: 700,
       whiteSpace: "nowrap",
     }}>{status}</span>
+  );
+}
+
+function RoleBadge({ role }: { role: string | null }) {
+  if (!role) return <span style={{ color: "var(--k-fg-faint)", fontSize: "0.8rem" }}>—</span>;
+  const pal = ROLE_PAL[role] ?? { bg: "var(--k-bg-2)", c: "var(--k-fg-60)", b: "var(--k-border)" };
+  return (
+    <span style={{
+      padding: "0.15rem 0.6rem",
+      background: pal.bg, color: pal.c,
+      border: `1px solid ${pal.b}`,
+      borderRadius: "999px",
+      fontSize: "0.75rem", fontWeight: 700,
+      whiteSpace: "nowrap",
+    }}>{role}</span>
   );
 }
 
@@ -61,6 +84,7 @@ export default function AdminDashboardPage() {
   const [errorUsers, setErrorUsers] = useState("");
   const [searchInit, setSearchInit] = useState("");
   const [searchUsers, setSearchUsers] = useState("");
+  const [highlightedInitId, setHighlightedInitId] = useState<number | null>(null);
 
   useEffect(() => {
     if (!isAdminAuthenticated()) {
@@ -95,6 +119,11 @@ export default function AdminDashboardPage() {
     else if (s === "submissions") setLocation("/admin/dashboard/submit-form");
     else setLocation("/admin/dashboard/users");
   }, [setLocation]);
+
+  function navigateToInitiative(initId: number) {
+    setHighlightedInitId(initId);
+    navigate("submissions");
+  }
 
   const filteredInit = initiatives.filter(i =>
     i.name.toLowerCase().includes(searchInit.toLowerCase()) ||
@@ -152,7 +181,6 @@ export default function AdminDashboardPage() {
       display: "flex",
       flexDirection: "column",
     }}>
-
       {/* Top bar */}
       <div style={{
         position: "sticky", top: 0, zIndex: 50,
@@ -266,17 +294,21 @@ export default function AdminDashboardPage() {
               error={errorInit}
               search={searchInit}
               setSearch={setSearchInit}
+              highlightedId={highlightedInitId}
+              onHighlightClear={() => setHighlightedInitId(null)}
               onUpdate={(updated) => setInitiatives(prev => prev.map(i => i.id === updated.id ? updated : i))}
             />
           )}
           {section === "users" && (
             <UsersSection
               users={filteredUsers}
+              initiatives={initiatives}
               loading={loadingUsers}
               error={errorUsers}
               search={searchUsers}
               setSearch={setSearchUsers}
               onUpdate={(updated) => setUsers(prev => prev.map(u => u.id === updated.id ? updated : u))}
+              onNavigateToInitiative={navigateToInitiative}
             />
           )}
         </main>
@@ -397,7 +429,7 @@ function OverviewSection({
 const STATUS_OPTIONS = ["مقترحة", "قيد المراجعة", "مقبولة", "مرفوضة", "مؤجلة"];
 
 function SubmissionsSection({
-  initiatives, loading, error, search, setSearch, onUpdate,
+  initiatives, loading, error, search, setSearch, onUpdate, highlightedId, onHighlightClear,
 }: {
   initiatives: ApiInitiative[];
   loading: boolean;
@@ -405,8 +437,20 @@ function SubmissionsSection({
   search: string;
   setSearch: (v: string) => void;
   onUpdate: (updated: ApiInitiative) => void;
+  highlightedId: number | null;
+  onHighlightClear: () => void;
 }) {
   const [selected, setSelected] = useState<ApiInitiative | null>(null);
+
+  useEffect(() => {
+    if (highlightedId !== null) {
+      const found = initiatives.find(i => i.id === highlightedId);
+      if (found) setSelected(found);
+      const timer = setTimeout(onHighlightClear, 3000);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [highlightedId, initiatives, onHighlightClear]);
 
   const thStyle: React.CSSProperties = {
     padding: "0.65rem 0.85rem",
@@ -462,52 +506,56 @@ function SubmissionsSection({
               </tr>
             </thead>
             <tbody>
-              {initiatives.map((item, idx) => (
-                <tr
-                  key={item.id}
-                  onClick={() => setSelected(item)}
-                  style={{
-                    borderBottom: "1px solid var(--k-divider)",
-                    background: idx % 2 === 0 ? "transparent" : "rgba(0,0,0,0.02)",
-                    cursor: "pointer", transition: "background 0.12s ease",
-                  }}
-                  onMouseEnter={e => (e.currentTarget.style.background = "var(--k-teal-07)")}
-                  onMouseLeave={e => (e.currentTarget.style.background = idx % 2 === 0 ? "transparent" : "rgba(0,0,0,0.02)")}
-                >
-                  <td style={{ padding: "0.7rem 0.85rem", color: "var(--k-fg-faint)", fontSize: "0.8rem" }}>{idx + 1}</td>
-                  <td style={{
-                    padding: "0.7rem 0.85rem", fontFamily: "'KFUPM Display', sans-serif",
-                    fontWeight: 700, color: "var(--k-fg)", maxWidth: 200,
-                    overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-                  }}>{item.name || "—"}</td>
-                  <td style={{ padding: "0.7rem 0.85rem", color: "var(--k-fg-82)", fontSize: "0.85rem" }}>
-                    {item.submitterName || "—"}
-                  </td>
-                  <td style={{ padding: "0.7rem 0.85rem", color: "var(--k-fg-60)", fontSize: "0.85rem" }}>
-                    {CATEGORY_LABELS[item.category] ?? item.category}
-                  </td>
-                  <td style={{ padding: "0.7rem 0.85rem" }}><StatusBadge status={item.status} /></td>
-                  <td style={{ padding: "0.7rem 0.85rem", color: "var(--k-fg-60)", fontSize: "0.82rem", whiteSpace: "nowrap" }}>
-                    {formatDate(item.createdAt)}
-                  </td>
-                  <td style={{ padding: "0.7rem 0.85rem" }}>
-                    <button
-                      onClick={e => { e.stopPropagation(); setSelected(item); }}
-                      style={{
-                        background: "none", border: "1px solid var(--k-border)", borderRadius: "0.45rem",
-                        padding: "0.3rem 0.55rem", cursor: "pointer", color: "var(--k-teal)",
-                        display: "flex", alignItems: "center", gap: "0.3rem",
-                        fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.78rem", fontWeight: 600,
-                      }}
-                    >
-                      <svg width="12" height="12" viewBox="0 0 14 14" fill="none">
-                        <path d="M9.5 1.5l3 3L4 13H1v-3L9.5 1.5z" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
-                      </svg>
-                      تفاصيل
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {initiatives.map((item, idx) => {
+                const isHighlighted = item.id === highlightedId;
+                return (
+                  <tr
+                    key={item.id}
+                    onClick={() => setSelected(item)}
+                    style={{
+                      borderBottom: "1px solid var(--k-divider)",
+                      background: isHighlighted ? "var(--k-teal-10)" : idx % 2 === 0 ? "transparent" : "rgba(0,0,0,0.02)",
+                      cursor: "pointer", transition: "background 0.12s ease",
+                      outline: isHighlighted ? "2px solid var(--k-teal)" : "none",
+                    }}
+                    onMouseEnter={e => (e.currentTarget.style.background = "var(--k-teal-07)")}
+                    onMouseLeave={e => (e.currentTarget.style.background = isHighlighted ? "var(--k-teal-10)" : idx % 2 === 0 ? "transparent" : "rgba(0,0,0,0.02)")}
+                  >
+                    <td style={{ padding: "0.7rem 0.85rem", color: "var(--k-fg-faint)", fontSize: "0.8rem" }}>{idx + 1}</td>
+                    <td style={{
+                      padding: "0.7rem 0.85rem", fontFamily: "'KFUPM Display', sans-serif",
+                      fontWeight: 700, color: "var(--k-fg)", maxWidth: 200,
+                      overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                    }}>{item.name || "—"}</td>
+                    <td style={{ padding: "0.7rem 0.85rem", color: "var(--k-fg-82)", fontSize: "0.85rem" }}>
+                      {item.submitterName || "—"}
+                    </td>
+                    <td style={{ padding: "0.7rem 0.85rem", color: "var(--k-fg-60)", fontSize: "0.85rem" }}>
+                      {CATEGORY_LABELS[item.category] ?? item.category}
+                    </td>
+                    <td style={{ padding: "0.7rem 0.85rem" }}><StatusBadge status={item.status} /></td>
+                    <td style={{ padding: "0.7rem 0.85rem", color: "var(--k-fg-60)", fontSize: "0.82rem", whiteSpace: "nowrap" }}>
+                      {formatDate(item.createdAt)}
+                    </td>
+                    <td style={{ padding: "0.7rem 0.85rem" }}>
+                      <button
+                        onClick={e => { e.stopPropagation(); setSelected(item); }}
+                        style={{
+                          background: "none", border: "1px solid var(--k-border)", borderRadius: "0.45rem",
+                          padding: "0.3rem 0.55rem", cursor: "pointer", color: "var(--k-teal)",
+                          display: "flex", alignItems: "center", gap: "0.3rem",
+                          fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.78rem", fontWeight: 600,
+                        }}
+                      >
+                        <svg width="12" height="12" viewBox="0 0 14 14" fill="none">
+                          <path d="M9.5 1.5l3 3L4 13H1v-3L9.5 1.5z" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
+                        </svg>
+                        تفاصيل
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -612,7 +660,6 @@ function InitiativeDetailModal({ initiative, onClose, onSave }: {
           display: "flex", flexDirection: "column", gap: "1.25rem", direction: "rtl",
         }}
       >
-        {/* Header */}
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "1rem" }}>
           <div>
             <div style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800, fontSize: "1.15rem", color: "var(--k-fg)", lineHeight: 1.3 }}>
@@ -632,7 +679,6 @@ function InitiativeDetailModal({ initiative, onClose, onSave }: {
           </div>
         </div>
 
-        {/* Editable fields */}
         <div style={{ display: "flex", flexDirection: "column" }}>
           <Row label="اسم المبادرة" value={name} edit={<input value={name} onChange={e => setName(e.target.value)} style={inp} />} />
           <Row label="مقدّم الطلب" value={submitterName} edit={<input value={submitterName} onChange={e => setSubmitterName(e.target.value)} style={inp} />} />
@@ -656,7 +702,6 @@ function InitiativeDetailModal({ initiative, onClose, onSave }: {
           } />
         </div>
 
-        {/* All submitted answers */}
         {answerEntries.length > 0 && (
           <div>
             <div style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--k-teal)", letterSpacing: "0.04em", marginBottom: "0.75rem" }}>
@@ -679,7 +724,6 @@ function InitiativeDetailModal({ initiative, onClose, onSave }: {
           </div>
         )}
 
-        {/* Actions */}
         <div style={{ display: "flex", gap: "0.65rem", justifyContent: "flex-end" }}>
           {editing ? (
             <>
@@ -709,28 +753,17 @@ function InitiativeDetailModal({ initiative, onClose, onSave }: {
   );
 }
 
-function DetailField({ label, value, wide }: { label: string; value: string; wide?: boolean }) {
-  return (
-    <div style={{ gridColumn: wide ? "1 / -1" : undefined }}>
-      <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-teal)", marginBottom: "0.3rem", letterSpacing: "0.04em" }}>
-        {label}
-      </div>
-      <div style={{ fontSize: "0.9rem", color: "var(--k-fg-82)", lineHeight: 1.7 }}>
-        {value || "—"}
-      </div>
-    </div>
-  );
-}
-
 function UsersSection({
-  users, loading, error, search, setSearch, onUpdate,
+  users, initiatives, loading, error, search, setSearch, onUpdate, onNavigateToInitiative,
 }: {
   users: ApiUser[];
+  initiatives: ApiInitiative[];
   loading: boolean;
   error: string;
   search: string;
   setSearch: (v: string) => void;
   onUpdate: (updated: ApiUser) => void;
+  onNavigateToInitiative: (id: number) => void;
 }) {
   const [selectedUser, setSelectedUser] = useState<ApiUser | null>(null);
 
@@ -746,7 +779,7 @@ function UsersSection({
 
   return (
     <div>
-      <SectionHeading title="المستخدمون المسجلون" subtitle="اضغط على أي مستخدم لعرض تفاصيله وتعديلها" />
+      <SectionHeading title="المستخدمون المسجلون" subtitle="اضغط على اسم المستخدم لعرض ملفه الكامل" />
 
       <div style={{ marginBottom: "1.25rem" }}>
         <input
@@ -780,16 +813,11 @@ function UsersSection({
       )}
 
       {!loading && !error && users.length > 0 && (
-        <div style={{
-          overflowX: "auto",
-          border: "1px solid var(--k-divider)",
-          borderRadius: "0.85rem",
-          background: "var(--k-bg-2)",
-        }}>
+        <div style={{ overflowX: "auto", border: "1px solid var(--k-divider)", borderRadius: "0.85rem", background: "var(--k-bg-2)" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", direction: "rtl", fontSize: "0.88rem" }}>
             <thead>
               <tr>
-                {["#", "الاسم", "البريد الإلكتروني", "الجوال", "المنصب", "تاريخ التسجيل", ""].map(h => (
+                {["#", "الاسم", "البريد الإلكتروني", "الجوال", "الفئة", "تاريخ التسجيل", ""].map(h => (
                   <th key={h} style={thStyle}>{h}</th>
                 ))}
               </tr>
@@ -809,17 +837,12 @@ function UsersSection({
                   onMouseLeave={e => (e.currentTarget.style.background = idx % 2 === 0 ? "transparent" : "rgba(0,0,0,0.02)")}
                 >
                   <td style={{ padding: "0.7rem 0.85rem", color: "var(--k-fg-faint)", fontSize: "0.8rem" }}>{idx + 1}</td>
-                  <td style={{ padding: "0.7rem 0.85rem", fontWeight: 600, color: "var(--k-fg)" }}>
+                  <td style={{ padding: "0.7rem 0.85rem", fontWeight: 600, color: "var(--k-teal)", cursor: "pointer", textDecoration: "underline", textUnderlineOffset: "3px" }}>
                     {[u.firstName, u.lastName].filter(Boolean).join(" ") || "—"}
                   </td>
                   <td style={{ padding: "0.7rem 0.85rem", color: "var(--k-fg-82)", direction: "ltr", textAlign: "right" }}>{u.email}</td>
                   <td style={{ padding: "0.7rem 0.85rem", color: "var(--k-fg-82)", direction: "ltr", textAlign: "right" }}>{u.phone || "—"}</td>
-                  <td style={{ padding: "0.7rem 0.85rem" }}>
-                    {u.position
-                      ? <span style={{ padding: "0.15rem 0.6rem", background: "var(--k-teal-10)", color: "var(--k-teal)", border: "1px solid var(--k-teal-30)", borderRadius: "999px", fontSize: "0.75rem", fontWeight: 600 }}>{u.position}</span>
-                      : <span style={{ color: "var(--k-fg-faint)", fontSize: "0.8rem" }}>—</span>
-                    }
-                  </td>
+                  <td style={{ padding: "0.7rem 0.85rem" }}><RoleBadge role={u.role} /></td>
                   <td style={{ padding: "0.7rem 0.85rem", color: "var(--k-fg-60)", fontSize: "0.82rem", whiteSpace: "nowrap" }}>{formatDate(u.createdAt)}</td>
                   <td style={{ padding: "0.7rem 0.85rem" }}>
                     <button
@@ -832,9 +855,10 @@ function UsersSection({
                       }}
                     >
                       <svg width="12" height="12" viewBox="0 0 14 14" fill="none">
-                        <path d="M9.5 1.5l3 3L4 13H1v-3L9.5 1.5z" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
+                        <path d="M1 7s2.5-5 6-5 6 5 6 5-2.5 5-6 5-6-5-6-5z" stroke="currentColor" strokeWidth="1.3"/>
+                        <circle cx="7" cy="7" r="2" stroke="currentColor" strokeWidth="1.3"/>
                       </svg>
-                      تعديل
+                      عرض
                     </button>
                   </td>
                 </tr>
@@ -844,21 +868,27 @@ function UsersSection({
         </div>
       )}
 
-      {selectedUser && (
-        <UserDetailModal
-          user={selectedUser}
-          onClose={() => setSelectedUser(null)}
-          onSave={(updated) => { onUpdate(updated); setSelectedUser(updated); }}
-        />
-      )}
+      <AnimatePresence>
+        {selectedUser && (
+          <UserDetailModal
+            user={selectedUser}
+            initiatives={initiatives}
+            onClose={() => setSelectedUser(null)}
+            onSave={(updated) => { onUpdate(updated); setSelectedUser(updated); }}
+            onNavigateToInitiative={onNavigateToInitiative}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 
-function UserDetailModal({ user, onClose, onSave }: {
+function UserDetailModal({ user, initiatives, onClose, onSave, onNavigateToInitiative }: {
   user: ApiUser;
+  initiatives: ApiInitiative[];
   onClose: () => void;
   onSave: (u: ApiUser) => void;
+  onNavigateToInitiative: (id: number) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving]   = useState(false);
@@ -871,6 +901,11 @@ function UserDetailModal({ user, onClose, onSave }: {
   const [phone,     setPhone]     = useState(user.phone);
   const [position,  setPosition]  = useState(user.position ?? "");
   const [password,  setPassword]  = useState(user.password ?? "");
+
+  const matchedInitiative = initiatives.find(i =>
+    (user.phone && i.submitterPhone && i.submitterPhone === user.phone) ||
+    (user.studentId && i.submitterStudentId && i.submitterStudentId === user.studentId)
+  ) ?? null;
 
   async function handleSave() {
     setSaving(true); setSaveErr("");
@@ -915,15 +950,22 @@ function UserDetailModal({ user, onClose, onSave }: {
     direction: "rtl",
   };
 
-  const fieldRow = (label: string, value: string, setter: (v: string) => void, opts?: { dir?: "ltr"; type?: string }) => (
-    <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", padding: "0.5rem 0", borderBottom: "1px solid var(--k-divider)" }}>
-      <span style={{ width: 110, flexShrink: 0, fontSize: "0.78rem", fontWeight: 700, color: "var(--k-fg-faint)" }}>{label}</span>
+  const displayRow = (label: string, value: string | null | undefined, opts?: { dir?: "ltr" }) => (
+    <div style={{ display: "flex", alignItems: "flex-start", gap: "0.75rem", padding: "0.45rem 0", borderBottom: "1px solid var(--k-divider)" }}>
+      <span style={{ width: 120, flexShrink: 0, fontSize: "0.76rem", fontWeight: 700, color: "var(--k-fg-faint)", paddingTop: "0.1rem" }}>{label}</span>
+      <span style={{ fontSize: "0.88rem", color: value ? "var(--k-fg)" : "var(--k-fg-faint)", direction: opts?.dir, lineHeight: 1.5 }}>{value || "—"}</span>
+    </div>
+  );
+
+  const editRow = (label: string, value: string, setter: (v: string) => void, opts?: { dir?: "ltr"; type?: string }) => (
+    <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", padding: "0.45rem 0", borderBottom: "1px solid var(--k-divider)" }}>
+      <span style={{ width: 120, flexShrink: 0, fontSize: "0.76rem", fontWeight: 700, color: "var(--k-fg-faint)" }}>{label}</span>
       {editing ? (
         <input
           type={opts?.type ?? "text"}
           value={value}
           onChange={e => setter(e.target.value)}
-          style={{ ...inp, direction: opts?.dir ?? "rtl", textAlign: opts?.dir === "ltr" ? "right" : "right" }}
+          style={{ ...inp, direction: opts?.dir ?? "rtl" }}
         />
       ) : (
         <span style={{ fontSize: "0.88rem", color: value ? "var(--k-fg)" : "var(--k-fg-faint)", direction: opts?.dir }}>{value || "—"}</span>
@@ -931,8 +973,26 @@ function UserDetailModal({ user, onClose, onSave }: {
     </div>
   );
 
+  function SectionLabel({ label }: { label: string }) {
+    return (
+      <div style={{
+        fontSize: "0.7rem", fontWeight: 700, color: "var(--k-teal)",
+        letterSpacing: "0.06em", textTransform: "uppercase",
+        padding: "0.9rem 0 0.3rem", marginBottom: "0.1rem",
+      }}>
+        {label}
+      </div>
+    );
+  }
+
+  const avatarLetter = (user.firstName?.[0] ?? user.email[0] ?? "?").toUpperCase();
+
   return (
-    <div
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.18 }}
       style={{
         position: "fixed", inset: 0,
         background: "rgba(0,0,0,0.55)",
@@ -943,60 +1003,91 @@ function UserDetailModal({ user, onClose, onSave }: {
       }}
       onClick={onClose}
     >
-      <div
+      <motion.div
+        initial={{ scale: 0.92, opacity: 0, y: 12 }}
+        animate={{ scale: 1, opacity: 1, y: 0 }}
+        exit={{ scale: 0.92, opacity: 0, y: 12 }}
+        transition={{ type: "spring", stiffness: 340, damping: 28 }}
         onClick={e => e.stopPropagation()}
         style={{
           background: "var(--k-bg-2)",
           border: "1px solid var(--k-divider)",
-          borderRadius: "1.25rem",
+          borderRadius: "1.4rem",
           padding: "2rem",
-          width: "100%", maxWidth: 520,
+          width: "100%", maxWidth: 560,
           maxHeight: "90vh",
           overflowY: "auto",
-          display: "flex", flexDirection: "column", gap: "1.25rem",
+          display: "flex", flexDirection: "column", gap: "0",
           direction: "rtl",
         }}
       >
         {/* Header */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.85rem" }}>
-            <div style={{
-              width: 44, height: 44, borderRadius: "50%",
-              background: "var(--k-teal-18)", border: "1.5px solid var(--k-teal-30)",
-              display: "flex", alignItems: "center", justifyContent: "center",
-              fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800,
-              fontSize: "1rem", color: "var(--k-teal)",
-              flexShrink: 0,
-            }}>
-              {(user.firstName?.[0] ?? user.email[0]).toUpperCase()}
-            </div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1.5rem" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+            {user.avatarUrl ? (
+              <img
+                src={user.avatarUrl}
+                alt="avatar"
+                style={{ width: 52, height: 52, borderRadius: "50%", objectFit: "cover", border: "1.5px solid var(--k-teal-30)", flexShrink: 0 }}
+              />
+            ) : (
+              <div style={{
+                width: 52, height: 52, borderRadius: "50%",
+                background: "var(--k-teal-18)", border: "1.5px solid var(--k-teal-30)",
+                display: "flex", alignItems: "center", justifyContent: "center",
+                fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800,
+                fontSize: "1.2rem", color: "var(--k-teal)", flexShrink: 0,
+              }}>
+                {avatarLetter}
+              </div>
+            )}
             <div>
-              <div style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800, fontSize: "1.05rem", color: "var(--k-fg)" }}>
+              <div style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800, fontSize: "1.1rem", color: "var(--k-fg)" }}>
                 {[user.firstName, user.lastName].filter(Boolean).join(" ") || user.email}
               </div>
-              <div style={{ fontSize: "0.78rem", color: "var(--k-fg-faint)" }}>
-                #{user.id} · انضم {formatDate(user.createdAt)}
+              <div style={{ fontSize: "0.76rem", color: "var(--k-fg-faint)", marginTop: "0.2rem", display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+                <span>#{user.id} · انضم {formatDate(user.createdAt)}</span>
+                {user.role && <RoleBadge role={user.role} />}
               </div>
             </div>
           </div>
-          <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--k-fg-faint)", padding: "0.25rem" }}>
+          <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--k-fg-faint)", padding: "0.25rem", flexShrink: 0 }}>
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
               <path d="M4 4l10 10M14 4L4 14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
             </svg>
           </button>
         </div>
 
-        {/* Fields */}
+        {/* Basic Info */}
+        <SectionLabel label="المعلومات الأساسية" />
         <div style={{ display: "flex", flexDirection: "column" }}>
-          {fieldRow("الاسم الأول", firstName, setFirstName)}
-          {fieldRow("الاسم الأخير", lastName, setLastName)}
-          {fieldRow("البريد الإلكتروني", email, setEmail, { dir: "ltr" })}
-          {fieldRow("الجوال", phone, setPhone, { dir: "ltr" })}
-          {fieldRow("المنصب", position, setPosition)}
+          {editRow("الاسم الأول", firstName, setFirstName)}
+          {editRow("الاسم الأخير", lastName, setLastName)}
+          {editRow("البريد الإلكتروني", email, setEmail, { dir: "ltr" })}
+          {editRow("الجوال", phone, setPhone, { dir: "ltr" })}
+          {displayRow("الجنس", user.gender === "male" ? "ذكر" : user.gender === "female" ? "أنثى" : null)}
+          {editRow("المنصب", position, setPosition)}
+        </div>
 
-          {/* Password row — special */}
-          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", padding: "0.5rem 0", borderBottom: "1px solid var(--k-divider)" }}>
-            <span style={{ width: 110, flexShrink: 0, fontSize: "0.78rem", fontWeight: 700, color: "var(--k-fg-faint)" }}>كلمة المرور</span>
+        {/* Academic Info — only show if petroleum user */}
+        {(user.studentId || user.major || user.graduationYear) && (
+          <Fragment>
+            <SectionLabel label="البيانات الأكاديمية" />
+            <div style={{ display: "flex", flexDirection: "column" }}>
+              {displayRow("الايدي الجامعي", user.studentId, { dir: "ltr" })}
+              {displayRow("التخصص", user.major)}
+              {displayRow("سنة التخرج", user.graduationYear)}
+              {displayRow("ساعات ترم 261", user.hoursTerm261 ? `${user.hoursTerm261} ساعة` : null)}
+              {displayRow("ساعات ترم 262", user.hoursTerm262 === "خريج" ? "خريج" : user.hoursTerm262 ? `${user.hoursTerm262} ساعة` : null)}
+            </div>
+          </Fragment>
+        )}
+
+        {/* Password row */}
+        <SectionLabel label="الحساب" />
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", padding: "0.45rem 0", borderBottom: "1px solid var(--k-divider)" }}>
+            <span style={{ width: 120, flexShrink: 0, fontSize: "0.76rem", fontWeight: 700, color: "var(--k-fg-faint)" }}>كلمة المرور</span>
             {editing ? (
               <input
                 type="text"
@@ -1011,20 +1102,29 @@ function UserDetailModal({ user, onClose, onSave }: {
                   fontSize: "0.88rem",
                   color: password ? "var(--k-fg)" : "var(--k-fg-faint)",
                   fontFamily: password ? "monospace" : "inherit",
-                  letterSpacing: password && !showPass ? "0.15em" : "normal",
+                  letterSpacing: password ? "0.12em" : "normal",
                 }}>
-                  {password ? (showPass ? password : "•".repeat(Math.min(password.length, 10))) : "—"}
+                  {password ? (showPass ? password : "••••••••") : "—"}
                 </span>
                 {password && (
                   <button
                     onClick={() => setShowPass(p => !p)}
-                    style={{ background: "none", border: "none", cursor: "pointer", color: "var(--k-fg-faint)", padding: "0.1rem" }}
-                    title={showPass ? "إخفاء" : "إظهار"}
+                    style={{ background: "none", border: "none", cursor: "pointer", color: "var(--k-fg-50)", padding: 0, flexShrink: 0 }}
                   >
-                    {showPass
-                      ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19M1 1l22 22" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg>
-                      : <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" stroke="currentColor" strokeWidth="1.6"/><circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.6"/></svg>
-                    }
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                      {showPass ? (
+                        <>
+                          <path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
+                          <path d="M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
+                          <line x1="1" y1="1" x2="23" y2="23" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
+                        </>
+                      ) : (
+                        <>
+                          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
+                          <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.8"/>
+                        </>
+                      )}
+                    </svg>
                   </button>
                 )}
               </div>
@@ -1032,61 +1132,90 @@ function UserDetailModal({ user, onClose, onSave }: {
           </div>
         </div>
 
+        {/* Initiative application status */}
+        <SectionLabel label="حالة المبادرة" />
+        <div style={{
+          background: "var(--k-bg)",
+          border: "1px solid var(--k-divider)",
+          borderRadius: "0.85rem",
+          padding: "1rem 1.1rem",
+          marginBottom: "0.5rem",
+        }}>
+          {matchedInitiative ? (
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem", flexWrap: "wrap" }}>
+              <div>
+                <div style={{ fontSize: "0.76rem", color: "var(--k-fg-faint)", marginBottom: "0.2rem" }}>
+                  المبادرة المقدَّمة
+                </div>
+                <div style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 700, fontSize: "0.95rem", color: "var(--k-fg)" }}>
+                  {matchedInitiative.name}
+                </div>
+                <div style={{ marginTop: "0.35rem" }}>
+                  <StatusBadge status={matchedInitiative.status} />
+                </div>
+              </div>
+              <button
+                onClick={() => { onClose(); onNavigateToInitiative(matchedInitiative.id); }}
+                style={{
+                  display: "flex", alignItems: "center", gap: "0.4rem",
+                  padding: "0.55rem 1rem",
+                  background: "var(--k-teal)", color: "#fff",
+                  border: "none", borderRadius: "0.6rem",
+                  fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                  fontSize: "0.82rem", fontWeight: 700,
+                  cursor: "pointer", flexShrink: 0,
+                }}
+              >
+                <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
+                  <path d="M1 7s2.5-5 6-5 6 5 6 5-2.5 5-6 5-6-5-6-5z" stroke="currentColor" strokeWidth="1.3"/>
+                  <circle cx="7" cy="7" r="2" stroke="currentColor" strokeWidth="1.3"/>
+                </svg>
+                عرض تفاصيل المبادرة
+              </button>
+            </div>
+          ) : (
+            <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", color: "var(--k-fg-faint)" }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.6"/>
+                <path d="M12 8v4M12 16h.01" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+              </svg>
+              <span style={{ fontSize: "0.88rem" }}>لم يتم التقديم على أي مبادرة</span>
+            </div>
+          )}
+        </div>
+
         {saveErr && (
-          <div style={{
-            padding: "0.6rem 0.85rem",
-            background: "var(--k-c-orange-bg)", border: "1px solid var(--k-c-orange-border)",
-            borderRadius: "0.5rem", fontSize: "0.83rem", color: "var(--k-c-orange)",
-          }}>{saveErr}</div>
+          <div style={{ padding: "0.6rem 0.85rem", background: "var(--k-c-orange-bg)", border: "1px solid var(--k-c-orange-border)", borderRadius: "0.5rem", fontSize: "0.83rem", color: "var(--k-c-orange)", marginBottom: "0.5rem" }}>
+            {saveErr}
+          </div>
         )}
 
-        {/* Action buttons */}
-        <div style={{ display: "flex", gap: "0.65rem", justifyContent: "flex-end" }}>
+        {/* Actions */}
+        <div style={{ display: "flex", gap: "0.65rem", justifyContent: "flex-end", marginTop: "0.5rem" }}>
           {editing ? (
             <>
-              <button onClick={handleCancel} style={{
-                padding: "0.55rem 1.2rem", background: "none",
-                border: "1px solid var(--k-border)", borderRadius: "0.6rem",
-                fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem",
-                color: "var(--k-fg-60)", cursor: "pointer",
-              }}>
+              <button onClick={handleCancel} style={{ padding: "0.55rem 1.2rem", background: "none", border: "1px solid var(--k-border)", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", color: "var(--k-fg-60)", cursor: "pointer" }}>
                 إلغاء
               </button>
-              <button onClick={handleSave} disabled={saving} style={{
-                padding: "0.55rem 1.4rem",
-                background: saving ? "rgba(26,171,181,0.45)" : "var(--k-teal)",
-                color: "#fff", border: "none", borderRadius: "0.6rem",
-                fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", fontWeight: 700,
-                cursor: saving ? "default" : "pointer",
-              }}>
+              <button onClick={handleSave} disabled={saving} style={{ padding: "0.55rem 1.4rem", background: saving ? "rgba(26,171,181,0.45)" : "var(--k-teal)", color: "#fff", border: "none", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", fontWeight: 700, cursor: saving ? "default" : "pointer" }}>
                 {saving ? "جارٍ الحفظ…" : "حفظ التغييرات"}
               </button>
             </>
           ) : (
             <>
-              <button onClick={onClose} style={{
-                padding: "0.55rem 1.2rem", background: "none",
-                border: "1px solid var(--k-border)", borderRadius: "0.6rem",
-                fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem",
-                color: "var(--k-fg-60)", cursor: "pointer",
-              }}>
+              <button onClick={onClose} style={{ padding: "0.55rem 1.2rem", background: "none", border: "1px solid var(--k-border)", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", color: "var(--k-fg-60)", cursor: "pointer" }}>
                 إغلاق
               </button>
-              <button onClick={() => setEditing(true)} style={{
-                padding: "0.55rem 1.4rem",
-                background: "var(--k-teal)", color: "#fff", border: "none", borderRadius: "0.6rem",
-                fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", fontWeight: 700,
-                cursor: "pointer", display: "flex", alignItems: "center", gap: "0.45rem",
-              }}>
+              <button onClick={() => setEditing(true)} style={{ padding: "0.55rem 1.4rem", background: "var(--k-teal)", color: "#fff", border: "none", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", gap: "0.45rem" }}>
                 <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
                   <path d="M9.5 1.5l3 3L4 13H1v-3L9.5 1.5z" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
                 </svg>
-                تعديل البيانات
+                تعديل الملف
               </button>
             </>
           )}
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }

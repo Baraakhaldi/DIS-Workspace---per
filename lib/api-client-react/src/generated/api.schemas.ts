@@ -8,3 +8,89 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface ExistsResponse {
+  exists: boolean;
+}
+
+export interface User {
+  id: number;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone?: string | null;
+  position?: string | null;
+  password?: string | null;
+  role?: string | null;
+  gender?: string | null;
+  avatarUrl?: string | null;
+  studentId?: string | null;
+  graduationYear?: string | null;
+  major?: string | null;
+  hoursTerm261?: string | null;
+  hoursTerm262?: string | null;
+  createdAt: string;
+}
+
+export interface CreateUserPayload {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone?: string;
+  password?: string;
+  role?: string;
+  gender?: string;
+  avatarUrl?: string;
+  studentId?: string;
+  graduationYear?: string;
+  major?: string;
+  hoursTerm261?: string;
+  hoursTerm262?: string;
+}
+
+export interface NewsArticle {
+  id: number;
+  title: string;
+  summary: string;
+  category: string;
+  date: string;
+  imageUrl?: string | null;
+  content?: string | null;
+}
+
+export type ContactMessagePayloadPreferredChannel =
+  (typeof ContactMessagePayloadPreferredChannel)[keyof typeof ContactMessagePayloadPreferredChannel];
+
+export const ContactMessagePayloadPreferredChannel = {
+  whatsapp: "whatsapp",
+  telegram: "telegram",
+  either: "either",
+} as const;
+
+export interface ContactMessagePayload {
+  name: string;
+  email: string;
+  message: string;
+  preferredChannel: ContactMessagePayloadPreferredChannel;
+}
+
+export interface ContactMessage {
+  id: number;
+  name: string;
+  email: string;
+  message: string;
+  preferredChannel: string;
+  createdAt: string;
+}
+
+export type CheckEmailExistsParams = {
+  email: string;
+};
+
+export type CheckPhoneExistsParams = {
+  phone: string;
+};
+
+export type CheckStudentIdExistsParams = {
+  studentId: string;
+};

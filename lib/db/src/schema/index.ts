@@ -30,6 +30,14 @@ export const usersTable = pgTable("users", {
   phone: text("phone").notNull().default(""),
   position: text("position"),
   password: text("password"),
+  role: text("role"),
+  gender: text("gender"),
+  avatarUrl: text("avatar_url"),
+  studentId: text("student_id").unique(),
+  graduationYear: text("graduation_year"),
+  major: text("major"),
+  hoursTerm261: text("hours_term_261"),
+  hoursTerm262: text("hours_term_262"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
