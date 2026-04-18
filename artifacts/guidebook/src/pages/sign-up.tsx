@@ -13,7 +13,7 @@ const HOURS_OPTIONS = [
   "0", "3", "6", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21",
 ];
 
-const HOURS_261_OPTIONS = [...HOURS_OPTIONS, "خريج"];
+const HOURS_262_OPTIONS = [...HOURS_OPTIONS, "خريج"];
 
 const MAJORS = [
   { ar: "هندسة بترولية",   en: "Petroleum Engineering",     abbr: "PE"   },
@@ -850,14 +850,11 @@ export default function SignUpPage() {
                     عدد الساعات الدراسية (وفق السياسة الأكاديمية SEP)
                   </div>
 
-                  {/* Term 261 — includes خريج option */}
                   <Field label="ترم 261">
                     <select value={hours261} onChange={e => setHours261(e.target.value)} style={selectStyle}>
                       <option value="">اختر عدد الساعات</option>
-                      {HOURS_261_OPTIONS.map(h => (
-                        <option key={h} value={h}>
-                          {h === "خريج" ? "خريج" : `${h} ساعة`}
-                        </option>
+                      {HOURS_OPTIONS.map(h => (
+                        <option key={h} value={h}>{h} ساعة</option>
                       ))}
                     </select>
                   </Field>
@@ -865,8 +862,10 @@ export default function SignUpPage() {
                   <Field label="ترم 262">
                     <select value={hours262} onChange={e => setHours262(e.target.value)} style={selectStyle}>
                       <option value="">اختر عدد الساعات</option>
-                      {HOURS_OPTIONS.map(h => (
-                        <option key={h} value={h}>{h} ساعة</option>
+                      {HOURS_262_OPTIONS.map(h => (
+                        <option key={h} value={h}>
+                          {h === "خريج" ? "خريج" : `${h} ساعة`}
+                        </option>
                       ))}
                     </select>
                   </Field>
