@@ -14,9 +14,59 @@ function userRow(r: typeof usersTable.$inferSelect) {
     phone: r.phone,
     position: r.position ?? null,
     password: r.password ?? null,
+    role: r.role ?? null,
+    gender: r.gender ?? null,
+    avatarUrl: r.avatarUrl ?? null,
+    studentId: r.studentId ?? null,
+    graduationYear: r.graduationYear ?? null,
+    major: r.major ?? null,
+    hoursTerm261: r.hoursTerm261 ?? null,
+    hoursTerm262: r.hoursTerm262 ?? null,
     createdAt: r.createdAt.toISOString(),
   };
 }
+
+router.get("/users/check-email", async (req, res) => {
+  const email = req.query.email;
+  if (typeof email !== "string" || !email.includes("@")) {
+    res.status(400).json({ error: "Valid email query param required" });
+    return;
+  }
+  try {
+    const rows = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.email, email));
+    res.json({ exists: rows.length > 0 });
+  } catch {
+    res.status(500).json({ error: "Failed to check email" });
+  }
+});
+
+router.get("/users/check-phone", async (req, res) => {
+  const phone = req.query.phone;
+  if (typeof phone !== "string" || !phone.trim()) {
+    res.status(400).json({ error: "phone query param required" });
+    return;
+  }
+  try {
+    const rows = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.phone, phone));
+    res.json({ exists: rows.length > 0 });
+  } catch {
+    res.status(500).json({ error: "Failed to check phone" });
+  }
+});
+
+router.get("/users/check-student-id", async (req, res) => {
+  const studentId = req.query.studentId;
+  if (typeof studentId !== "string" || !studentId.trim()) {
+    res.status(400).json({ error: "studentId query param required" });
+    return;
+  }
+  try {
+    const rows = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.studentId, studentId));
+    res.json({ exists: rows.length > 0 });
+  } catch {
+    res.status(500).json({ error: "Failed to check studentId" });
+  }
+});
 
 router.post("/users", async (req, res) => {
   const body = req.body;
@@ -24,11 +74,45 @@ router.post("/users", async (req, res) => {
     res.status(400).json({ error: "Invalid request body" });
     return;
   }
-  const { firstName, lastName, email, phone } = body as Record<string, unknown>;
+  const {
+    firstName, lastName, email, phone,
+    role, gender, avatarUrl, studentId,
+    graduationYear, major, hoursTerm261, hoursTerm262,
+    password,
+  } = body as Record<string, unknown>;
+
   if (typeof email !== "string" || !email.includes("@")) {
     res.status(400).json({ error: "Valid email is required" });
     return;
   }
+
+  try {
+    const emailCheck = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.email, email));
+    if (emailCheck.length > 0) {
+      res.status(409).json({ error: "email_exists", field: "email" });
+      return;
+    }
+
+    if (typeof phone === "string" && phone.trim()) {
+      const phoneCheck = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.phone, phone));
+      if (phoneCheck.length > 0) {
+        res.status(409).json({ error: "phone_exists", field: "phone" });
+        return;
+      }
+    }
+
+    if (typeof studentId === "string" && studentId.trim()) {
+      const sidCheck = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.studentId, studentId));
+      if (sidCheck.length > 0) {
+        res.status(409).json({ error: "student_id_exists", field: "studentId" });
+        return;
+      }
+    }
+  } catch {
+    res.status(500).json({ error: "Failed to validate user data" });
+    return;
+  }
+
   try {
     const [inserted] = await db
       .insert(usersTable)
@@ -37,6 +121,15 @@ router.post("/users", async (req, res) => {
         lastName: typeof lastName === "string" ? lastName : "",
         email,
         phone: typeof phone === "string" ? phone : "",
+        password: typeof password === "string" && password ? password : null,
+        role: typeof role === "string" ? role : null,
+        gender: typeof gender === "string" ? gender : null,
+        avatarUrl: typeof avatarUrl === "string" ? avatarUrl : null,
+        studentId: typeof studentId === "string" && studentId ? studentId : null,
+        graduationYear: typeof graduationYear === "string" ? graduationYear : null,
+        major: typeof major === "string" ? major : null,
+        hoursTerm261: typeof hoursTerm261 === "string" ? hoursTerm261 : null,
+        hoursTerm262: typeof hoursTerm262 === "string" ? hoursTerm262 : null,
       })
       .returning();
     res.status(201).json(userRow(inserted));
@@ -87,6 +180,13 @@ router.patch("/admin/users/:id", requireAdminAuth, async (req, res) => {
   if ("phone"     in body && typeof body.phone     === "string") updates.phone     = body.phone;
   if ("position"  in body) updates.position = (typeof body.position === "string" ? body.position : null) ?? undefined;
   if ("password"  in body) updates.password = (typeof body.password === "string" && body.password ? body.password : null) ?? undefined;
+  if ("role"      in body) updates.role = (typeof body.role === "string" ? body.role : null) ?? undefined;
+  if ("gender"    in body) updates.gender = (typeof body.gender === "string" ? body.gender : null) ?? undefined;
+  if ("studentId" in body) updates.studentId = (typeof body.studentId === "string" ? body.studentId : null) ?? undefined;
+  if ("graduationYear" in body) updates.graduationYear = (typeof body.graduationYear === "string" ? body.graduationYear : null) ?? undefined;
+  if ("major"     in body) updates.major = (typeof body.major === "string" ? body.major : null) ?? undefined;
+  if ("hoursTerm261" in body) updates.hoursTerm261 = (typeof body.hoursTerm261 === "string" ? body.hoursTerm261 : null) ?? undefined;
+  if ("hoursTerm262" in body) updates.hoursTerm262 = (typeof body.hoursTerm262 === "string" ? body.hoursTerm262 : null) ?? undefined;
 
   if (Object.keys(updates).length === 0) {
     res.status(400).json({ error: "No valid fields to update" });

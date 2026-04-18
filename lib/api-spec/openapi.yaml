@@ -10,6 +10,12 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: users
+    description: User operations
+  - name: news
+    description: News operations
+  - name: contact
+    description: Contact operations
 paths:
   /healthz:
     get:
@@ -24,6 +30,124 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /users/check-email:
+    get:
+      operationId: checkEmailExists
+      tags: [users]
+      summary: Check if email is already registered
+      parameters:
+        - in: query
+          name: email
+          required: true
+          schema:
+            type: string
+            format: email
+      responses:
+        "200":
+          description: Email existence result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExistsResponse"
+
+  /users/check-phone:
+    get:
+      operationId: checkPhoneExists
+      tags: [users]
+      summary: Check if phone number is already registered
+      parameters:
+        - in: query
+          name: phone
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Phone existence result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExistsResponse"
+
+  /users/check-student-id:
+    get:
+      operationId: checkStudentIdExists
+      tags: [users]
+      summary: Check if student ID is already registered
+      parameters:
+        - in: query
+          name: studentId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Student ID existence result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExistsResponse"
+
+  /users:
+    post:
+      operationId: createUser
+      tags: [users]
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserPayload"
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          description: Invalid request
+        "409":
+          description: Duplicate email, phone, or student ID
+
+  /news:
+    get:
+      operationId: listNewsArticles
+      tags: [news]
+      summary: List news articles
+      responses:
+        "200":
+          description: List of news articles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/NewsArticle"
+
+  /contact-messages:
+    post:
+      operationId: sendContactMessage
+      tags: [contact]
+      summary: Send a contact message
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContactMessagePayload"
+      responses:
+        "201":
+          description: Message sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContactMessage"
+        "400":
+          description: Invalid request
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +158,169 @@ components:
       required:
         - status
 
+    ExistsResponse:
+      type: object
+      properties:
+        exists:
+          type: boolean
+      required:
+        - exists
+
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        firstName:
+          type: string
+        lastName:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+          nullable: true
+        position:
+          type: string
+          nullable: true
+        password:
+          type: string
+          nullable: true
+        role:
+          type: string
+          nullable: true
+        gender:
+          type: string
+          nullable: true
+        avatarUrl:
+          type: string
+          nullable: true
+        studentId:
+          type: string
+          nullable: true
+        graduationYear:
+          type: string
+          nullable: true
+        major:
+          type: string
+          nullable: true
+        hoursTerm261:
+          type: string
+          nullable: true
+        hoursTerm262:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - firstName
+        - lastName
+        - email
+        - createdAt
+
+    CreateUserPayload:
+      type: object
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        password:
+          type: string
+        role:
+          type: string
+        gender:
+          type: string
+        avatarUrl:
+          type: string
+        studentId:
+          type: string
+        graduationYear:
+          type: string
+        major:
+          type: string
+        hoursTerm261:
+          type: string
+        hoursTerm262:
+          type: string
+      required:
+        - firstName
+        - lastName
+        - email
+
+    NewsArticle:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        summary:
+          type: string
+        category:
+          type: string
+        date:
+          type: string
+        imageUrl:
+          type: string
+          nullable: true
+        content:
+          type: string
+          nullable: true
+      required:
+        - id
+        - title
+        - summary
+        - category
+        - date
+
+    ContactMessagePayload:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        message:
+          type: string
+        preferredChannel:
+          type: string
+          enum: [whatsapp, telegram, either]
+      required:
+        - name
+        - email
+        - message
+        - preferredChannel
+
+    ContactMessage:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        message:
+          type: string
+        preferredChannel:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - email
+        - message
+        - preferredChannel
+        - createdAt

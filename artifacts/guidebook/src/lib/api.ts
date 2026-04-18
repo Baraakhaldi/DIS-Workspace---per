@@ -108,6 +108,14 @@ export interface ApiUser {
   phone: string;
   position: string | null;
   password: string | null;
+  role: string | null;
+  gender: string | null;
+  avatarUrl: string | null;
+  studentId: string | null;
+  graduationYear: string | null;
+  major: string | null;
+  hoursTerm261: string | null;
+  hoursTerm262: string | null;
   createdAt: string;
 }
 
@@ -118,6 +126,13 @@ export interface AdminUpdateUserPayload {
   phone?: string;
   position?: string | null;
   password?: string | null;
+  role?: string | null;
+  gender?: string | null;
+  studentId?: string | null;
+  graduationYear?: string | null;
+  major?: string | null;
+  hoursTerm261?: string | null;
+  hoursTerm262?: string | null;
 }
 
 export async function adminUpdateUser(id: number, payload: AdminUpdateUserPayload): Promise<ApiUser> {
@@ -139,6 +154,15 @@ export interface CreateUserPayload {
   lastName: string;
   email: string;
   phone?: string;
+  password?: string;
+  role?: string;
+  gender?: string;
+  avatarUrl?: string;
+  studentId?: string;
+  graduationYear?: string;
+  major?: string;
+  hoursTerm261?: string;
+  hoursTerm262?: string;
 }
 
 export async function registerUser(payload: CreateUserPayload): Promise<ApiUser> {
@@ -149,6 +173,21 @@ export async function registerUser(payload: CreateUserPayload): Promise<ApiUser>
       body: JSON.stringify(payload),
     }),
   );
+}
+
+export async function checkEmail(email: string): Promise<{ exists: boolean }> {
+  const res = await fetch(`${BASE}/users/check-email?email=${encodeURIComponent(email)}`);
+  return res.json() as Promise<{ exists: boolean }>;
+}
+
+export async function checkPhone(phone: string): Promise<{ exists: boolean }> {
+  const res = await fetch(`${BASE}/users/check-phone?phone=${encodeURIComponent(phone)}`);
+  return res.json() as Promise<{ exists: boolean }>;
+}
+
+export async function checkStudentId(studentId: string): Promise<{ exists: boolean }> {
+  const res = await fetch(`${BASE}/users/check-student-id?studentId=${encodeURIComponent(studentId)}`);
+  return res.json() as Promise<{ exists: boolean }>;
 }
 
 export async function adminLogin(username: string, password: string): Promise<string> {

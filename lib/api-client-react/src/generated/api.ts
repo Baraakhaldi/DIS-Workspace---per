@@ -5,18 +5,32 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
+  MutationFunction,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { HealthStatus } from "./api.schemas";
+import type {
+  CheckEmailExistsParams,
+  CheckPhoneExistsParams,
+  CheckStudentIdExistsParams,
+  ContactMessage,
+  ContactMessagePayload,
+  CreateUserPayload,
+  ExistsResponse,
+  HealthStatus,
+  NewsArticle,
+  User,
+} from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
-import type { ErrorType } from "../custom-fetch";
+import type { ErrorType, BodyType } from "../custom-fetch";
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -99,3 +113,544 @@ export function useHealthCheck<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Check if email is already registered
+ */
+export const getCheckEmailExistsUrl = (params: CheckEmailExistsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/users/check-email?${stringifiedParams}`
+    : `/api/users/check-email`;
+};
+
+export const checkEmailExists = async (
+  params: CheckEmailExistsParams,
+  options?: RequestInit,
+): Promise<ExistsResponse> => {
+  return customFetch<ExistsResponse>(getCheckEmailExistsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getCheckEmailExistsQueryKey = (
+  params?: CheckEmailExistsParams,
+) => {
+  return [`/api/users/check-email`, ...(params ? [params] : [])] as const;
+};
+
+export const getCheckEmailExistsQueryOptions = <
+  TData = Awaited<ReturnType<typeof checkEmailExists>>,
+  TError = ErrorType<unknown>,
+>(
+  params: CheckEmailExistsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof checkEmailExists>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getCheckEmailExistsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof checkEmailExists>>
+  > = ({ signal }) => checkEmailExists(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof checkEmailExists>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type CheckEmailExistsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof checkEmailExists>>
+>;
+export type CheckEmailExistsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Check if email is already registered
+ */
+
+export function useCheckEmailExists<
+  TData = Awaited<ReturnType<typeof checkEmailExists>>,
+  TError = ErrorType<unknown>,
+>(
+  params: CheckEmailExistsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof checkEmailExists>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getCheckEmailExistsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Check if phone number is already registered
+ */
+export const getCheckPhoneExistsUrl = (params: CheckPhoneExistsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/users/check-phone?${stringifiedParams}`
+    : `/api/users/check-phone`;
+};
+
+export const checkPhoneExists = async (
+  params: CheckPhoneExistsParams,
+  options?: RequestInit,
+): Promise<ExistsResponse> => {
+  return customFetch<ExistsResponse>(getCheckPhoneExistsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getCheckPhoneExistsQueryKey = (
+  params?: CheckPhoneExistsParams,
+) => {
+  return [`/api/users/check-phone`, ...(params ? [params] : [])] as const;
+};
+
+export const getCheckPhoneExistsQueryOptions = <
+  TData = Awaited<ReturnType<typeof checkPhoneExists>>,
+  TError = ErrorType<unknown>,
+>(
+  params: CheckPhoneExistsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof checkPhoneExists>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getCheckPhoneExistsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof checkPhoneExists>>
+  > = ({ signal }) => checkPhoneExists(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof checkPhoneExists>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type CheckPhoneExistsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof checkPhoneExists>>
+>;
+export type CheckPhoneExistsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Check if phone number is already registered
+ */
+
+export function useCheckPhoneExists<
+  TData = Awaited<ReturnType<typeof checkPhoneExists>>,
+  TError = ErrorType<unknown>,
+>(
+  params: CheckPhoneExistsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof checkPhoneExists>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getCheckPhoneExistsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Check if student ID is already registered
+ */
+export const getCheckStudentIdExistsUrl = (
+  params: CheckStudentIdExistsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/users/check-student-id?${stringifiedParams}`
+    : `/api/users/check-student-id`;
+};
+
+export const checkStudentIdExists = async (
+  params: CheckStudentIdExistsParams,
+  options?: RequestInit,
+): Promise<ExistsResponse> => {
+  return customFetch<ExistsResponse>(getCheckStudentIdExistsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getCheckStudentIdExistsQueryKey = (
+  params?: CheckStudentIdExistsParams,
+) => {
+  return [`/api/users/check-student-id`, ...(params ? [params] : [])] as const;
+};
+
+export const getCheckStudentIdExistsQueryOptions = <
+  TData = Awaited<ReturnType<typeof checkStudentIdExists>>,
+  TError = ErrorType<unknown>,
+>(
+  params: CheckStudentIdExistsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof checkStudentIdExists>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getCheckStudentIdExistsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof checkStudentIdExists>>
+  > = ({ signal }) =>
+    checkStudentIdExists(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof checkStudentIdExists>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type CheckStudentIdExistsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof checkStudentIdExists>>
+>;
+export type CheckStudentIdExistsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Check if student ID is already registered
+ */
+
+export function useCheckStudentIdExists<
+  TData = Awaited<ReturnType<typeof checkStudentIdExists>>,
+  TError = ErrorType<unknown>,
+>(
+  params: CheckStudentIdExistsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof checkStudentIdExists>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getCheckStudentIdExistsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Register a new user
+ */
+export const getCreateUserUrl = () => {
+  return `/api/users`;
+};
+
+export const createUser = async (
+  createUserPayload: CreateUserPayload,
+  options?: RequestInit,
+): Promise<User> => {
+  return customFetch<User>(getCreateUserUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createUserPayload),
+  });
+};
+
+export const getCreateUserMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createUser>>,
+    TError,
+    { data: BodyType<CreateUserPayload> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createUser>>,
+  TError,
+  { data: BodyType<CreateUserPayload> },
+  TContext
+> => {
+  const mutationKey = ["createUser"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createUser>>,
+    { data: BodyType<CreateUserPayload> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createUser(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateUserMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createUser>>
+>;
+export type CreateUserMutationBody = BodyType<CreateUserPayload>;
+export type CreateUserMutationError = ErrorType<void>;
+
+/**
+ * @summary Register a new user
+ */
+export const useCreateUser = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createUser>>,
+    TError,
+    { data: BodyType<CreateUserPayload> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createUser>>,
+  TError,
+  { data: BodyType<CreateUserPayload> },
+  TContext
+> => {
+  return useMutation(getCreateUserMutationOptions(options));
+};
+
+/**
+ * @summary List news articles
+ */
+export const getListNewsArticlesUrl = () => {
+  return `/api/news`;
+};
+
+export const listNewsArticles = async (
+  options?: RequestInit,
+): Promise<NewsArticle[]> => {
+  return customFetch<NewsArticle[]>(getListNewsArticlesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListNewsArticlesQueryKey = () => {
+  return [`/api/news`] as const;
+};
+
+export const getListNewsArticlesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listNewsArticles>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listNewsArticles>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListNewsArticlesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listNewsArticles>>
+  > = ({ signal }) => listNewsArticles({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listNewsArticles>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListNewsArticlesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listNewsArticles>>
+>;
+export type ListNewsArticlesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List news articles
+ */
+
+export function useListNewsArticles<
+  TData = Awaited<ReturnType<typeof listNewsArticles>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listNewsArticles>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListNewsArticlesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Send a contact message
+ */
+export const getSendContactMessageUrl = () => {
+  return `/api/contact-messages`;
+};
+
+export const sendContactMessage = async (
+  contactMessagePayload: ContactMessagePayload,
+  options?: RequestInit,
+): Promise<ContactMessage> => {
+  return customFetch<ContactMessage>(getSendContactMessageUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(contactMessagePayload),
+  });
+};
+
+export const getSendContactMessageMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendContactMessage>>,
+    TError,
+    { data: BodyType<ContactMessagePayload> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendContactMessage>>,
+  TError,
+  { data: BodyType<ContactMessagePayload> },
+  TContext
+> => {
+  const mutationKey = ["sendContactMessage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendContactMessage>>,
+    { data: BodyType<ContactMessagePayload> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return sendContactMessage(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SendContactMessageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sendContactMessage>>
+>;
+export type SendContactMessageMutationBody = BodyType<ContactMessagePayload>;
+export type SendContactMessageMutationError = ErrorType<void>;
+
+/**
+ * @summary Send a contact message
+ */
+export const useSendContactMessage = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendContactMessage>>,
+    TError,
+    { data: BodyType<ContactMessagePayload> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof sendContactMessage>>,
+  TError,
+  { data: BodyType<ContactMessagePayload> },
+  TContext
+> => {
+  return useMutation(getSendContactMessageMutationOptions(options));
+};

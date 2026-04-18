@@ -70,10 +70,12 @@ export function ContactModal() {
 
   const onSubmit = (data: FormValues) => {
     sendMessage.mutate({
-      name: data.name,
-      email: data.email,
-      preferredChannel: data.preferredChannel,
-      message: data.message,
+      data: {
+        name: data.name,
+        email: data.email,
+        preferredChannel: data.preferredChannel,
+        message: data.message,
+      },
     });
   };
 

@@ -14,3 +14,79 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * @summary Check if email is already registered
+ */
+export const CheckEmailExistsQueryParams = zod.object({
+  email: zod.coerce.string().email(),
+});
+
+export const CheckEmailExistsResponse = zod.object({
+  exists: zod.boolean(),
+});
+
+/**
+ * @summary Check if phone number is already registered
+ */
+export const CheckPhoneExistsQueryParams = zod.object({
+  phone: zod.coerce.string(),
+});
+
+export const CheckPhoneExistsResponse = zod.object({
+  exists: zod.boolean(),
+});
+
+/**
+ * @summary Check if student ID is already registered
+ */
+export const CheckStudentIdExistsQueryParams = zod.object({
+  studentId: zod.coerce.string(),
+});
+
+export const CheckStudentIdExistsResponse = zod.object({
+  exists: zod.boolean(),
+});
+
+/**
+ * @summary Register a new user
+ */
+export const CreateUserBody = zod.object({
+  firstName: zod.string(),
+  lastName: zod.string(),
+  email: zod.string().email(),
+  phone: zod.string().optional(),
+  password: zod.string().optional(),
+  role: zod.string().optional(),
+  gender: zod.string().optional(),
+  avatarUrl: zod.string().optional(),
+  studentId: zod.string().optional(),
+  graduationYear: zod.string().optional(),
+  major: zod.string().optional(),
+  hoursTerm261: zod.string().optional(),
+  hoursTerm262: zod.string().optional(),
+});
+
+/**
+ * @summary List news articles
+ */
+export const ListNewsArticlesResponseItem = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  summary: zod.string(),
+  category: zod.string(),
+  date: zod.string(),
+  imageUrl: zod.string().nullish(),
+  content: zod.string().nullish(),
+});
+export const ListNewsArticlesResponse = zod.array(ListNewsArticlesResponseItem);
+
+/**
+ * @summary Send a contact message
+ */
+export const SendContactMessageBody = zod.object({
+  name: zod.string(),
+  email: zod.string().email(),
+  message: zod.string(),
+  preferredChannel: zod.enum(["whatsapp", "telegram", "either"]),
+});

@@ -6,5 +6,14 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./checkEmailExistsParams";
+export * from "./checkPhoneExistsParams";
+export * from "./checkStudentIdExistsParams";
+export * from "./contactMessage";
+export * from "./contactMessagePayload";
+export * from "./contactMessagePayloadPreferredChannel";
+export * from "./createUserPayload";
+export * from "./existsResponse";
 export * from "./healthStatus";
 export * from "./newsArticle";
+export * from "./user";
