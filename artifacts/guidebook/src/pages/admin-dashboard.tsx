@@ -595,8 +595,8 @@ function InitiativeDetailModal({ initiative, onClose, onSave }: {
 
   const submitterFullName = [initiative.submitterFirstName, initiative.submitterLastName].filter(Boolean).join(" ")
     || initiative.submitterName || "—";
-  const submitterPhone    = initiative.submitterUserPhone || initiative.submitterPhone || "—";
-  const submitterStudentId = initiative.submitterUserStudentId || initiative.submitterStudentId || "—";
+  const submitterPhone    = initiative.submitterPhone || "—";
+  const submitterStudentId = initiative.submitterStudentId || "—";
 
   let parsedAnswers: Record<string, { label: string; value: string }> = {};
   try { parsedAnswers = JSON.parse(initiative.answers); } catch { /* empty */ }
