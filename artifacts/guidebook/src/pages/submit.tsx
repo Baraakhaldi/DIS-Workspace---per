@@ -611,23 +611,36 @@ function QuestionIllustration({ questionId }: { questionId: string }) {
     q1: (
       <svg viewBox="0 0 200 160" width="100%" height="100%">
         <style>{`
-          @keyframes q1spin { 0%{transform:rotateY(0deg)} 100%{transform:rotateY(360deg)} }
-          .q1-cube { animation: q1spin 8s linear infinite; transform-origin: 100px 80px; transform-box: fill-box; }
-          @keyframes q1float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
-          .q1-wrap { animation: q1float 3s ease-in-out infinite; }
+          @keyframes q1float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-7px)} }
+          @keyframes q1pulse { 0%,100%{opacity:0.4} 50%{opacity:0.85} }
+          .q1-wrap { animation: q1float 3.5s ease-in-out infinite; }
+          .q1-dot  { animation: q1pulse 2s ease-in-out infinite; }
         `}</style>
         <g className="q1-wrap">
-          <g className="q1-cube">
-            <polygon points="100,20 160,50 160,110 100,140 40,110 40,50" fill="none" stroke="rgba(26,171,181,0.35)" strokeWidth="1.5"/>
-            <polygon points="100,20 160,50 100,80 40,50" fill="rgba(26,171,181,0.12)" stroke="rgba(26,171,181,0.4)" strokeWidth="1.2"/>
-            <polygon points="40,50 100,80 100,140 40,110" fill="rgba(26,171,181,0.07)" stroke="rgba(26,171,181,0.3)" strokeWidth="1.2"/>
-            <polygon points="160,50 100,80 100,140 160,110" fill="rgba(26,171,181,0.09)" stroke="rgba(26,171,181,0.35)" strokeWidth="1.2"/>
-            <text x="100" y="68" textAnchor="middle" fontSize="8" fill="rgba(26,171,181,0.9)" fontFamily="sans-serif">مستمرة</text>
-            <text x="68" y="100" textAnchor="middle" fontSize="7" fill="rgba(26,171,181,0.7)" fontFamily="sans-serif" transform="rotate(-15,68,100)">حدث</text>
-            <text x="132" y="100" textAnchor="middle" fontSize="7" fill="rgba(26,171,181,0.7)" fontFamily="sans-serif" transform="rotate(15,132,100)">شراكة</text>
-          </g>
+          {/* Top face */}
+          <polygon points="100,22 158,52 100,82 42,52"
+            fill="rgba(26,171,181,0.18)" stroke="rgba(26,171,181,0.55)" strokeWidth="1.4"/>
+          {/* Left face */}
+          <polygon points="42,52 100,82 100,142 42,112"
+            fill="rgba(26,171,181,0.08)" stroke="rgba(26,171,181,0.35)" strokeWidth="1.4"/>
+          {/* Right face */}
+          <polygon points="158,52 100,82 100,142 158,112"
+            fill="rgba(26,171,181,0.12)" stroke="rgba(26,171,181,0.45)" strokeWidth="1.4"/>
+          {/* Outer wireframe silhouette */}
+          <polygon points="100,22 158,52 158,112 100,142 42,112 42,52"
+            fill="none" stroke="rgba(26,171,181,0.25)" strokeWidth="1"/>
+          {/* Labels */}
+          <text x="100" y="62" textAnchor="middle" fontSize="8.5" fontWeight="600"
+            fill="rgba(26,171,181,0.95)" fontFamily="'IBM Plex Sans Arabic', sans-serif">مستمرة</text>
+          <text x="62" y="102" textAnchor="middle" fontSize="7.5"
+            fill="rgba(26,171,181,0.75)" fontFamily="'IBM Plex Sans Arabic', sans-serif"
+            transform="rotate(-28,62,102)">حدث</text>
+          <text x="138" y="102" textAnchor="middle" fontSize="7.5"
+            fill="rgba(26,171,181,0.75)" fontFamily="'IBM Plex Sans Arabic', sans-serif"
+            transform="rotate(28,138,102)">شراكة</text>
+          {/* Center dot */}
+          <circle cx="100" cy="82" r="4" fill="rgba(26,171,181,0.6)" className="q1-dot"/>
         </g>
-        <circle cx="100" cy="80" r="3" fill="rgba(26,171,181,0.5)"/>
       </svg>
     ),
     q2: (
