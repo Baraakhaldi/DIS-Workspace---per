@@ -4,6 +4,7 @@ import newsRouter from "./news";
 import initiativesRouter from "./initiatives";
 import usersRouter from "./users";
 import adminAuthRouter from "./adminAuth";
+import evaluationsRouter from "./evaluations";
 
 const router: IRouter = Router();
 
@@ -12,5 +13,6 @@ router.use(newsRouter);
 router.use(initiativesRouter);
 router.use(usersRouter);
 router.use(adminAuthRouter);
+router.use(evaluationsRouter);
 
 export default router;

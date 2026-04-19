@@ -3,14 +3,35 @@ import type { NewsArticle } from "@workspace/api-zod";
 
 const BASE = "/api";
 
-const ADMIN_TOKEN_KEY = "k_admin_token";
+const ADMIN_TOKEN_KEY   = "k_admin_token";
+const ADMIN_ROLE_KEY    = "k_admin_role";
+const ADMIN_NAME_KEY    = "k_admin_name";
+const ADMIN_USER_ID_KEY = "k_admin_user_id";
 
 export function getAdminToken(): string {
   return localStorage.getItem(ADMIN_TOKEN_KEY) ?? "";
 }
 
+export function getAdminRole(): string {
+  return localStorage.getItem(ADMIN_ROLE_KEY) ?? "";
+}
+
+export function getAdminName(): string {
+  return localStorage.getItem(ADMIN_NAME_KEY) ?? "";
+}
+
+export function getAdminUserId(): number | null {
+  const raw = localStorage.getItem(ADMIN_USER_ID_KEY);
+  if (!raw) return null;
+  const n = parseInt(raw, 10);
+  return Number.isFinite(n) ? n : null;
+}
+
 export function clearAdminToken(): void {
   localStorage.removeItem(ADMIN_TOKEN_KEY);
+  localStorage.removeItem(ADMIN_ROLE_KEY);
+  localStorage.removeItem(ADMIN_NAME_KEY);
+  localStorage.removeItem(ADMIN_USER_ID_KEY);
 }
 
 async function json<T>(res: Response): Promise<T> {
@@ -49,6 +70,7 @@ export interface ApiInitiative {
   submitterFirstName: string;
   submitterLastName: string;
   answers: string;
+  fileUrl?: string | null;
   createdAt: string;
 }
 
@@ -83,7 +105,22 @@ export async function checkUserSubmission(userId: number): Promise<{ hasSubmissi
 }
 
 export async function fetchInitiatives(): Promise<ApiInitiative[]> {
-  return json<ApiInitiative[]>(await fetch(`${BASE}/initiatives`));
+  return json<ApiInitiative[]>(await fetch(`${BASE}/initiatives`, {
+    headers: { "x-admin-token": getAdminToken() },
+  }));
+}
+
+export interface InitiativeScores {
+  avgScore: number | null;
+  evalCount: number;
+}
+
+export async function fetchInitiativeScores(): Promise<Record<number, InitiativeScores>> {
+  return json<Record<number, InitiativeScores>>(
+    await fetch(`${BASE}/admin/initiative-scores`, {
+      headers: { "x-admin-token": getAdminToken() },
+    }),
+  );
 }
 
 export async function submitInitiative(payload: CreateInitiativePayload): Promise<ApiInitiative> {
@@ -113,7 +150,6 @@ export interface ApiUser {
   email: string;
   phone: string;
   position: string | null;
-  password: string | null;
   role: string | null;
   gender: string | null;
   avatarUrl: string | null;
@@ -131,7 +167,6 @@ export interface AdminUpdateUserPayload {
   email?: string;
   phone?: string;
   position?: string | null;
-  password?: string | null;
   role?: string | null;
   gender?: string | null;
   studentId?: string | null;
@@ -196,8 +231,8 @@ export async function checkStudentId(studentId: string): Promise<{ exists: boole
   return res.json() as Promise<{ exists: boolean }>;
 }
 
-export async function adminLogin(username: string, password: string): Promise<string> {
-  const data = await json<{ token: string }>(
+export async function adminLogin(username: string, password: string): Promise<{ role: string; firstName: string }> {
+  const data = await json<{ token: string; role: string; firstName: string; userId: number }>(
     await fetch(`${BASE}/admin/auth`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -205,7 +240,10 @@ export async function adminLogin(username: string, password: string): Promise<st
     }),
   );
   localStorage.setItem(ADMIN_TOKEN_KEY, data.token);
-  return data.token;
+  localStorage.setItem(ADMIN_ROLE_KEY, data.role);
+  localStorage.setItem(ADMIN_NAME_KEY, data.firstName);
+  if (data.userId) localStorage.setItem(ADMIN_USER_ID_KEY, String(data.userId));
+  return { role: data.role, firstName: data.firstName };
 }
 
 export async function adminLogout(): Promise<void> {
@@ -240,6 +278,57 @@ export async function adminDeleteUser(id: number): Promise<void> {
   await json<{ ok: boolean }>(
     await fetch(`${BASE}/admin/users/${id}`, {
       method: "DELETE",
+      headers: { "x-admin-token": getAdminToken() },
+    }),
+  );
+}
+
+export interface ApiEvaluation {
+  id: number;
+  initiativeId: number;
+  evaluatorId: number;
+  evaluatorFirstName: string | null;
+  evaluatorLastName: string | null;
+  questionKey: string;
+  score: number;
+  comment: string;
+  createdAt: string | null;
+}
+
+export async function fetchEvaluations(initiativeId: number): Promise<ApiEvaluation[]> {
+  return json<ApiEvaluation[]>(
+    await fetch(`${BASE}/evaluations/${initiativeId}`, {
+      headers: { "x-admin-token": getAdminToken() },
+    }),
+  );
+}
+
+export async function submitEvaluation(payload: {
+  initiativeId: number;
+  questionKey: string;
+  score: number;
+  comment: string;
+}): Promise<ApiEvaluation> {
+  return json<ApiEvaluation>(
+    await fetch(`${BASE}/evaluations`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export interface AdminStats {
+  total: number;
+  byStatus: Record<string, number>;
+  evaluatorCount: number;
+  evaluatedCount: number;
+  remaining: number;
+}
+
+export async function fetchAdminStats(): Promise<AdminStats> {
+  return json<AdminStats>(
+    await fetch(`${BASE}/admin/stats`, {
       headers: { "x-admin-token": getAdminToken() },
     }),
   );

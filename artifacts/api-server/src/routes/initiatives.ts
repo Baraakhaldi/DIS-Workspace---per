@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db, initiativesTable, usersTable } from "@workspace/db";
 import { desc, eq } from "drizzle-orm";
-import { requireAdminAuth } from "./adminAuth";
+import { requireAdminAuth, requireRole } from "./adminAuth";
 
 const router: IRouter = Router();
 
@@ -40,6 +40,7 @@ function initiativeRow(r: InitiativeRow, user?: PartialUser | null) {
     submitterFirstName: user?.firstName ?? "",
     submitterLastName: user?.lastName ?? "",
     answers: r.answers,
+    fileUrl: r.fileUrl ?? null,
     createdAt: r.createdAt.toISOString(),
   };
 }
@@ -63,7 +64,7 @@ router.get("/initiatives/check-user", async (req, res) => {
   }
 });
 
-router.get("/initiatives", async (_req, res) => {
+router.get("/initiatives", requireRole("super_admin", "admin", "evaluator"), async (_req, res) => {
   try {
     const rows = await db
       .select({
@@ -124,7 +125,7 @@ router.post("/initiatives", async (req, res) => {
   }
 });
 
-router.patch("/admin/initiatives/:id", requireAdminAuth, async (req, res) => {
+router.patch("/admin/initiatives/:id", requireRole("super_admin", "admin"), async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) {
     res.status(400).json({ error: "Invalid initiative id" });
@@ -166,7 +167,7 @@ router.patch("/admin/initiatives/:id", requireAdminAuth, async (req, res) => {
   }
 });
 
-router.delete("/admin/initiatives/:id", requireAdminAuth, async (req, res) => {
+router.delete("/admin/initiatives/:id", requireRole("super_admin", "admin"), async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) {
     res.status(400).json({ error: "Invalid initiative id" });

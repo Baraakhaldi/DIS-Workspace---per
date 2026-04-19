@@ -47,6 +47,7 @@ function Router() {
       <Route path="/sections" component={NotFound} />
       <Route path="/admin" component={AdminLoginPage} />
       <Route path="/admin/dashboard" component={AdminDashboardPage} />
+      <Route path="/admin/dashboard/submit" component={AdminDashboardPage} />
       <Route path="/admin/dashboard/submit-form" component={AdminDashboardPage} />
       <Route path="/admin/dashboard/users" component={AdminDashboardPage} />
       <Route path="/:slug/:subpage" component={Home} />
