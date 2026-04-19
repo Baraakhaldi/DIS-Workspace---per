@@ -1,16 +1,20 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { adminLogin } from "@/lib/api";
+import { adminLogin, getAdminRole, getAdminToken } from "@/lib/api";
 
 const SESSION_KEY = "k_admin_auth";
 
 export function isAdminAuthenticated(): boolean {
-  return localStorage.getItem(SESSION_KEY) === "true";
+  return localStorage.getItem(SESSION_KEY) === "true" && !!getAdminToken();
+}
+
+export function getStoredAdminRole(): string {
+  return getAdminRole();
 }
 
 export default function AdminLoginPage() {
   const [, setLocation] = useLocation();
-  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -20,11 +24,16 @@ export default function AdminLoginPage() {
     setError("");
     setLoading(true);
     try {
-      await adminLogin(username, password);
+      await adminLogin(email.trim(), password);
       localStorage.setItem(SESSION_KEY, "true");
       setLocation("/admin/dashboard");
-    } catch {
-      setError("اسم المستخدم أو كلمة المرور غير صحيحة.");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      if (msg.toLowerCase().includes("insufficient role") || msg.toLowerCase().includes("forbidden")) {
+        setError("ليس لديك صلاحية الوصول للوحة الإدارة.");
+      } else {
+        setError("البريد الإلكتروني أو كلمة المرور غير صحيحة.");
+      }
       setLoading(false);
     }
   }
@@ -80,14 +89,14 @@ export default function AdminLoginPage() {
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
             <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-82)" }}>
-              اسم المستخدم
+              البريد الإلكتروني
             </label>
             <input
-              type="text"
-              value={username}
-              onChange={e => setUsername(e.target.value)}
-              placeholder="أدخل اسم المستخدم"
-              autoComplete="username"
+              type="email"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              placeholder="أدخل بريدك الإلكتروني"
+              autoComplete="email"
               style={{
                 padding: "0.7rem 0.9rem",
                 background: "var(--k-bg)",
@@ -97,7 +106,7 @@ export default function AdminLoginPage() {
                 fontSize: "0.92rem",
                 color: "var(--k-fg)",
                 outline: "none",
-                direction: "rtl",
+                direction: "ltr",
               }}
             />
           </div>
@@ -135,24 +144,30 @@ export default function AdminLoginPage() {
 
           <button
             type="submit"
-            disabled={loading || !username || !password}
+            disabled={loading || !email || !password}
             style={{
               marginTop: "0.25rem",
               padding: "0.75rem",
-              background: loading || !username || !password ? "rgba(26,171,181,0.4)" : "var(--k-teal)",
+              background: loading || !email || !password ? "rgba(26,171,181,0.4)" : "var(--k-teal)",
               color: "var(--k-bg)",
               border: "none",
               borderRadius: "0.6rem",
               fontFamily: "'IBM Plex Sans Arabic', sans-serif",
               fontSize: "0.95rem",
               fontWeight: 700,
-              cursor: loading || !username || !password ? "default" : "pointer",
+              cursor: loading || !email || !password ? "default" : "pointer",
               transition: "background 0.18s ease",
             }}
           >
             {loading ? "جارٍ التحقق…" : "دخول"}
           </button>
         </form>
+
+        <div style={{ padding: "0.75rem 1rem", background: "var(--k-bg)", border: "1px solid var(--k-divider)", borderRadius: "0.65rem", fontSize: "0.78rem", color: "var(--k-fg-faint)", lineHeight: 1.7 }}>
+          <div style={{ fontWeight: 700, color: "var(--k-fg-60)", marginBottom: "0.25rem" }}>حسابات الاختبار</div>
+          <div>المدير العام: <span style={{ direction: "ltr", display: "inline-block" }}>buraq@kfupm.edu.sa</span></div>
+          <div>مقيّم تجريبي: <span style={{ direction: "ltr", display: "inline-block" }}>evaluator_test@kfupm.edu.sa</span></div>
+        </div>
       </div>
     </div>
   );

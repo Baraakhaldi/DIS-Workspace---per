@@ -1,4 +1,4 @@
-import { pgTable, text, serial, timestamp, integer } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, integer, unique } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -39,9 +39,26 @@ export const initiativesTable = pgTable("initiatives", {
   submitterPhone: text("submitter_phone").notNull().default(""),
   submitterStudentId: text("submitter_student_id").notNull().default(""),
   answers: text("answers").notNull().default("{}"),
+  fileUrl: text("file_url"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
 export const insertInitiativeSchema = createInsertSchema(initiativesTable).omit({ id: true, createdAt: true });
 export type InsertInitiative = z.infer<typeof insertInitiativeSchema>;
 export type Initiative = typeof initiativesTable.$inferSelect;
+
+export const evaluationsTable = pgTable("evaluations", {
+  id: serial("id").primaryKey(),
+  initiativeId: integer("initiative_id").references(() => initiativesTable.id, { onDelete: "cascade" }).notNull(),
+  evaluatorId: integer("evaluator_id").references(() => usersTable.id, { onDelete: "cascade" }).notNull(),
+  questionKey: text("question_key").notNull(),
+  score: integer("score").notNull(),
+  comment: text("comment").notNull().default(""),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => [
+  unique("eval_uniq").on(t.initiativeId, t.evaluatorId, t.questionKey),
+]);
+
+export const insertEvaluationSchema = createInsertSchema(evaluationsTable).omit({ id: true, createdAt: true });
+export type InsertEvaluation = z.infer<typeof insertEvaluationSchema>;
+export type Evaluation = typeof evaluationsTable.$inferSelect;

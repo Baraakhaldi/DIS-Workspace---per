@@ -1,9 +1,12 @@
 import { Router, type IRouter } from "express";
 import { db, usersTable } from "@workspace/db";
 import { desc, eq } from "drizzle-orm";
-import { requireAdminAuth } from "./adminAuth";
+import bcrypt from "bcryptjs";
+import { requireAdminAuth, requireRole } from "./adminAuth";
 
 const router: IRouter = Router();
+
+const ALLOWED_ROLES = new Set(["super_admin", "admin", "evaluator", "user"]);
 
 function userRow(r: typeof usersTable.$inferSelect) {
   return {
@@ -13,7 +16,6 @@ function userRow(r: typeof usersTable.$inferSelect) {
     email: r.email,
     phone: r.phone,
     position: r.position ?? null,
-    password: r.password ?? null,
     role: r.role ?? null,
     gender: r.gender ?? null,
     avatarUrl: r.avatarUrl ?? null,
@@ -76,7 +78,7 @@ router.post("/users", async (req, res) => {
   }
   const {
     firstName, lastName, email, phone,
-    role, gender, avatarUrl, studentId,
+    gender, avatarUrl, studentId,
     graduationYear, major, hoursTerm261, hoursTerm262,
     password,
   } = body as Record<string, unknown>;
@@ -114,6 +116,10 @@ router.post("/users", async (req, res) => {
   }
 
   try {
+    const hashedPassword = typeof password === "string" && password
+      ? await bcrypt.hash(password, 10)
+      : null;
+
     const [inserted] = await db
       .insert(usersTable)
       .values({
@@ -121,8 +127,8 @@ router.post("/users", async (req, res) => {
         lastName: typeof lastName === "string" ? lastName : "",
         email,
         phone: typeof phone === "string" ? phone : "",
-        password: typeof password === "string" && password ? password : null,
-        role: typeof role === "string" ? role : null,
+        password: hashedPassword,
+        role: "user",
         gender: typeof gender === "string" ? gender : null,
         avatarUrl: typeof avatarUrl === "string" ? avatarUrl : null,
         studentId: typeof studentId === "string" && studentId ? studentId : null,
@@ -156,7 +162,7 @@ router.get("/users/by-email", async (req, res) => {
   }
 });
 
-router.get("/admin/users", requireAdminAuth, async (_req, res) => {
+router.get("/admin/users", requireRole("super_admin", "admin"), async (_req, res) => {
   try {
     const rows = await db.select().from(usersTable).orderBy(desc(usersTable.createdAt));
     res.json(rows.map(userRow));
@@ -165,7 +171,7 @@ router.get("/admin/users", requireAdminAuth, async (_req, res) => {
   }
 });
 
-router.patch("/admin/users/:id", requireAdminAuth, async (req, res) => {
+router.patch("/admin/users/:id", requireRole("super_admin", "admin"), async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) {
     res.status(400).json({ error: "Invalid user id" });
@@ -179,8 +185,14 @@ router.patch("/admin/users/:id", requireAdminAuth, async (req, res) => {
   if ("email"     in body && typeof body.email     === "string") updates.email     = body.email;
   if ("phone"     in body && typeof body.phone     === "string") updates.phone     = body.phone;
   if ("position"  in body) updates.position = (typeof body.position === "string" ? body.position : null) ?? undefined;
-  if ("password"  in body) updates.password = (typeof body.password === "string" && body.password ? body.password : null) ?? undefined;
-  if ("role"      in body) updates.role = (typeof body.role === "string" ? body.role : null) ?? undefined;
+  if ("role"      in body) {
+    const newRole = typeof body.role === "string" ? body.role : null;
+    if (newRole !== null && !ALLOWED_ROLES.has(newRole)) {
+      res.status(400).json({ error: `Invalid role. Must be one of: ${[...ALLOWED_ROLES].join(", ")}` });
+      return;
+    }
+    updates.role = newRole ?? undefined;
+  }
   if ("gender"    in body) updates.gender = (typeof body.gender === "string" ? body.gender : null) ?? undefined;
   if ("studentId" in body) updates.studentId = (typeof body.studentId === "string" ? body.studentId : null) ?? undefined;
   if ("graduationYear" in body) updates.graduationYear = (typeof body.graduationYear === "string" ? body.graduationYear : null) ?? undefined;
@@ -208,7 +220,7 @@ router.patch("/admin/users/:id", requireAdminAuth, async (req, res) => {
   }
 });
 
-router.delete("/admin/users/:id", requireAdminAuth, async (req, res) => {
+router.delete("/admin/users/:id", requireRole("super_admin", "admin"), async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) {
     res.status(400).json({ error: "Invalid user id" });
@@ -228,4 +240,3 @@ router.delete("/admin/users/:id", requireAdminAuth, async (req, res) => {
 });
 
 export default router;
-
