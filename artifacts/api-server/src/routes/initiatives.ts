@@ -166,4 +166,24 @@ router.patch("/admin/initiatives/:id", requireAdminAuth, async (req, res) => {
   }
 });
 
+router.delete("/admin/initiatives/:id", requireAdminAuth, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: "Invalid initiative id" });
+    return;
+  }
+  try {
+    const deleted = await db
+      .delete(initiativesTable)
+      .where(eq(initiativesTable.id, id))
+      .returning({ id: initiativesTable.id });
+    if (deleted.length === 0) { res.status(404).json({ error: "Initiative not found" }); return; }
+    res.json({ ok: true, id });
+  } catch (e) {
+    console.error("[initiatives DELETE]", e);
+    res.status(500).json({ error: "Failed to delete initiative" });
+  }
+});
+
 export default router;
+

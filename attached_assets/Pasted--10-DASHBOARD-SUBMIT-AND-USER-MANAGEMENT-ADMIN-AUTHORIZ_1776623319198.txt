@@ -1,0 +1,54 @@
+====================================
+10) DASHBOARD /SUBMIT AND /USER MANAGEMENT + ADMIN AUTHORIZATION
+====================================
+
+Update the dashboard pages:
+- /dashboard/submit
+- /dashboard/user
+
+Required changes:
+
+1. Add full admin management actions inside both dashboard pages so an authenticated admin user can manage records properly.
+
+2. In /dashboard/submit:
+- Add the ability to:
+  - delete a submission/request
+  - edit a submission/request
+  - update submission details
+- When opening initiative request details, the admin must be able to edit the existing information and save those changes successfully.
+
+3. In /dashboard/user:
+- Add the ability to:
+  - delete a user
+  - edit user information
+  - update names and other editable user data
+- Admins should be able to manage user records directly from the dashboard.
+
+4. Fix the current authorization issue:
+- Right now, when trying to submit changes from the dashboard details view, the system returns:
+  - "you are not authorized"
+- This must be fixed so that any properly authenticated admin user can open the dashboard, access details, and submit edits successfully.
+
+5. Authorization / role behavior:
+- Any user with admin-level access should be able to:
+  - access the dashboard
+  - edit submissions
+  - edit users
+  - delete submissions
+  - delete users
+  - update names and related records
+- Make sure the authorization logic is aligned across frontend, backend, API routes, and database permissions.
+
+6. Requirements:
+- Do not allow normal non-admin users to access these admin management actions
+- Ensure admin permission checks are implemented correctly
+- Fix broken permission logic causing false unauthorized errors
+- Keep delete actions safe, with confirmation before destructive actions if possible
+- Keep edits synchronized with the database immediately after save
+
+7. Expected result:
+- Admins can manage /dashboard/submit and /dashboard/user properly
+- Admins can edit and delete submissions
+- Admins can edit and delete users
+- Admins can save changes from the details page without getting "you are not authorized"
+- Dashboard management becomes fully functional for authorized admin users

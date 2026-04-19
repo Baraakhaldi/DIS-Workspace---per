@@ -1,8 +1,64 @@
 import { useState, useEffect, useCallback, Fragment } from "react";
 import { useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import { fetchInitiatives, fetchAdminUsers, adminLogout, adminUpdateUser, adminUpdateInitiative, type ApiInitiative, type ApiUser } from "@/lib/api";
+import * as XLSX from "xlsx";
+import {
+  fetchInitiatives, fetchAdminUsers, adminLogout,
+  adminUpdateUser, adminUpdateInitiative,
+  adminDeleteInitiative, adminDeleteUser,
+  type ApiInitiative, type ApiUser,
+} from "@/lib/api";
 import { isAdminAuthenticated } from "./admin-login";
+
+function exportSubmissionsExcel(initiatives: ApiInitiative[]) {
+  const rows = initiatives.map((i, idx) => {
+    let answers: Record<string, { label: string; value: string }> = {};
+    try { answers = JSON.parse(i.answers); } catch { /* empty */ }
+    const base: Record<string, unknown> = {
+      "#": idx + 1,
+      "اسم المبادرة": i.name,
+      "مقدم الطلب": [i.submitterFirstName, i.submitterLastName].filter(Boolean).join(" ") || i.submitterName,
+      "رقم جامعي": i.submitterStudentId,
+      "جوال مقدم الطلب": i.submitterPhone,
+      "التصنيف": CATEGORY_LABELS[i.category] ?? i.category,
+      "الحالة": i.status,
+      "حجم الفريق": i.teamSize,
+      "الميزانية": i.budget,
+      "تاريخ التقديم": i.createdAt ? new Date(i.createdAt).toLocaleDateString("ar-SA") : "",
+    };
+    for (const [, { label, value }] of Object.entries(answers)) {
+      if (value) base[label] = value;
+    }
+    return base;
+  });
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "الطلبات");
+  XLSX.writeFile(wb, "submissions_export.xlsx");
+}
+
+function exportUsersExcel(users: ApiUser[]) {
+  const rows = users.map((u, idx) => ({
+    "#": idx + 1,
+    "الاسم الأول": u.firstName,
+    "الاسم الأخير": u.lastName,
+    "البريد الإلكتروني": u.email,
+    "الجوال": u.phone,
+    "الفئة": u.role ?? "",
+    "الجنس": u.gender === "male" ? "ذكر" : u.gender === "female" ? "أنثى" : "",
+    "المنصب": u.position ?? "",
+    "الرقم الجامعي": u.studentId ?? "",
+    "التخصص": u.major ?? "",
+    "سنة التخرج": u.graduationYear ?? "",
+    "ساعات ترم 261": u.hoursTerm261 ?? "",
+    "ساعات ترم 262": u.hoursTerm262 ?? "",
+    "تاريخ التسجيل": u.createdAt ? new Date(u.createdAt).toLocaleDateString("ar-SA") : "",
+  }));
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "المستخدمون");
+  XLSX.writeFile(wb, "users_export.xlsx");
+}
 
 const SESSION_KEY = "k_admin_auth";
 
@@ -297,6 +353,7 @@ export default function AdminDashboardPage() {
           {section === "submissions" && (
             <SubmissionsSection
               initiatives={filteredInit}
+              allInitiatives={initiatives}
               loading={loadingInit}
               error={errorInit}
               search={searchInit}
@@ -304,17 +361,20 @@ export default function AdminDashboardPage() {
               highlightedId={highlightedInitId}
               onHighlightClear={() => setHighlightedInitId(null)}
               onUpdate={(updated) => setInitiatives(prev => prev.map(i => i.id === updated.id ? updated : i))}
+              onDelete={(id) => setInitiatives(prev => prev.filter(i => i.id !== id))}
             />
           )}
           {section === "users" && (
             <UsersSection
               users={filteredUsers}
+              allUsers={users}
               initiatives={initiatives}
               loading={loadingUsers}
               error={errorUsers}
               search={searchUsers}
               setSearch={setSearchUsers}
               onUpdate={(updated) => setUsers(prev => prev.map(u => u.id === updated.id ? updated : u))}
+              onDelete={(id) => setUsers(prev => prev.filter(u => u.id !== id))}
               onNavigateToInitiative={navigateToInitiative}
             />
           )}
@@ -436,14 +496,16 @@ function OverviewSection({
 const STATUS_OPTIONS = ["مقترحة", "قيد المراجعة", "مقبولة", "مرفوضة", "مؤجلة"];
 
 function SubmissionsSection({
-  initiatives, loading, error, search, setSearch, onUpdate, highlightedId, onHighlightClear,
+  initiatives, allInitiatives, loading, error, search, setSearch, onUpdate, onDelete, highlightedId, onHighlightClear,
 }: {
   initiatives: ApiInitiative[];
+  allInitiatives: ApiInitiative[];
   loading: boolean;
   error: string;
   search: string;
   setSearch: (v: string) => void;
   onUpdate: (updated: ApiInitiative) => void;
+  onDelete: (id: number) => void;
   highlightedId: number | null;
   onHighlightClear: () => void;
 }) {
@@ -471,7 +533,32 @@ function SubmissionsSection({
 
   return (
     <div>
-      <SectionHeading title="طلبات المبادرات" subtitle="اضغط على أي طلب لعرض تفاصيله الكاملة وتعديلها" />
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1.5rem" }}>
+        <SectionHeading title="طلبات المبادرات" subtitle="اضغط على أي طلب لعرض تفاصيله الكاملة وتعديلها" />
+        <button
+          onClick={() => exportSubmissionsExcel(allInitiatives)}
+          disabled={allInitiatives.length === 0}
+          style={{
+            display: "flex", alignItems: "center", gap: "0.5rem",
+            padding: "0.55rem 1.1rem",
+            background: "rgba(26,171,181,0.1)", color: "var(--k-teal)",
+            border: "1px solid var(--k-teal-30)", borderRadius: "0.6rem",
+            fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+            fontSize: "0.85rem", fontWeight: 700,
+            cursor: allInitiatives.length === 0 ? "default" : "pointer",
+            opacity: allInitiatives.length === 0 ? 0.5 : 1,
+            transition: "background 0.15s",
+            flexShrink: 0,
+          }}
+          onMouseEnter={e => { if (allInitiatives.length > 0) (e.currentTarget as HTMLButtonElement).style.background = "rgba(26,171,181,0.2)"; }}
+          onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(26,171,181,0.1)"; }}
+        >
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+            <path d="M7 1v8M4 6l3 3 3-3M2 11h10" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
+          </svg>
+          استخراج Excel
+        </button>
+      </div>
 
       <div style={{ marginBottom: "1.25rem" }}>
         <input
@@ -573,20 +660,24 @@ function SubmissionsSection({
           initiative={selected}
           onClose={() => setSelected(null)}
           onSave={(updated) => { onUpdate(updated); setSelected(updated); }}
+          onDelete={(id) => { onDelete(id); setSelected(null); }}
         />
       )}
     </div>
   );
 }
 
-function InitiativeDetailModal({ initiative, onClose, onSave }: {
+function InitiativeDetailModal({ initiative, onClose, onSave, onDelete }: {
   initiative: ApiInitiative;
   onClose: () => void;
   onSave: (i: ApiInitiative) => void;
+  onDelete: (id: number) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [saving,  setSaving]  = useState(false);
   const [saveErr, setSaveErr] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const [name,        setName]        = useState(initiative.name);
   const [description, setDescription] = useState(initiative.description);
@@ -620,6 +711,18 @@ function InitiativeDetailModal({ initiative, onClose, onSave }: {
       setSaveErr(e instanceof Error ? e.message : "تعذّر الحفظ");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleDelete() {
+    setDeleting(true);
+    try {
+      await adminDeleteInitiative(initiative.id);
+      onDelete(initiative.id);
+    } catch (e) {
+      setSaveErr(e instanceof Error ? e.message : "تعذّر الحذف");
+      setDeleting(false);
+      setConfirmDelete(false);
     }
   }
 
@@ -746,45 +849,76 @@ function InitiativeDetailModal({ initiative, onClose, onSave }: {
           </div>
         )}
 
-        <div style={{ display: "flex", gap: "0.65rem", justifyContent: "flex-end" }}>
-          {editing ? (
-            <>
-              <button onClick={handleCancel} style={{ padding: "0.55rem 1.2rem", background: "none", border: "1px solid var(--k-border)", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", color: "var(--k-fg-60)", cursor: "pointer" }}>
+        {confirmDelete ? (
+          <div style={{
+            padding: "1rem 1.1rem",
+            background: "var(--k-c-orange-bg)", border: "1px solid var(--k-c-orange-border)",
+            borderRadius: "0.75rem", display: "flex", alignItems: "center",
+            justifyContent: "space-between", gap: "0.75rem", flexWrap: "wrap",
+          }}>
+            <span style={{ fontSize: "0.88rem", color: "var(--k-c-orange)", fontWeight: 600 }}>
+              هل أنت متأكد من حذف هذا الطلب؟ لا يمكن التراجع.
+            </span>
+            <div style={{ display: "flex", gap: "0.5rem" }}>
+              <button onClick={() => setConfirmDelete(false)} style={{ padding: "0.45rem 1rem", background: "none", border: "1px solid var(--k-border)", borderRadius: "0.5rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.85rem", color: "var(--k-fg-60)", cursor: "pointer" }}>
                 إلغاء
               </button>
-              <button onClick={handleSave} disabled={saving} style={{ padding: "0.55rem 1.4rem", background: saving ? "rgba(26,171,181,0.45)" : "var(--k-teal)", color: "#fff", border: "none", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", fontWeight: 700, cursor: saving ? "default" : "pointer" }}>
-                {saving ? "جارٍ الحفظ…" : "حفظ التغييرات"}
+              <button onClick={handleDelete} disabled={deleting} style={{ padding: "0.45rem 1rem", background: "var(--k-c-orange)", color: "#fff", border: "none", borderRadius: "0.5rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.85rem", fontWeight: 700, cursor: deleting ? "default" : "pointer", opacity: deleting ? 0.7 : 1 }}>
+                {deleting ? "جارٍ الحذف…" : "نعم، احذف"}
               </button>
-            </>
-          ) : (
-            <>
-              <button onClick={onClose} style={{ padding: "0.55rem 1.2rem", background: "none", border: "1px solid var(--k-border)", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", color: "var(--k-fg-60)", cursor: "pointer" }}>
-                إغلاق
-              </button>
-              <button onClick={() => setEditing(true)} style={{ padding: "0.55rem 1.4rem", background: "var(--k-teal)", color: "#fff", border: "none", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", gap: "0.45rem" }}>
-                <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
-                  <path d="M9.5 1.5l3 3L4 13H1v-3L9.5 1.5z" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-                تعديل الطلب
-              </button>
-            </>
-          )}
-        </div>
+            </div>
+          </div>
+        ) : (
+          <div style={{ display: "flex", gap: "0.65rem", justifyContent: "space-between", alignItems: "center" }}>
+            <button onClick={() => setConfirmDelete(true)} style={{ padding: "0.5rem 1rem", background: "none", border: "1px solid var(--k-c-orange-border)", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.83rem", color: "var(--k-c-orange)", cursor: "pointer", display: "flex", alignItems: "center", gap: "0.4rem" }}>
+              <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
+                <path d="M2 4h10M5 4V2.5h4V4M6 7v4M8 7v4M3 4l.7 7.3a1 1 0 001 .7h4.6a1 1 0 001-.7L11 4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+              حذف
+            </button>
+            <div style={{ display: "flex", gap: "0.65rem" }}>
+              {editing ? (
+                <>
+                  <button onClick={handleCancel} style={{ padding: "0.55rem 1.2rem", background: "none", border: "1px solid var(--k-border)", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", color: "var(--k-fg-60)", cursor: "pointer" }}>
+                    إلغاء
+                  </button>
+                  <button onClick={handleSave} disabled={saving} style={{ padding: "0.55rem 1.4rem", background: saving ? "rgba(26,171,181,0.45)" : "var(--k-teal)", color: "#fff", border: "none", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", fontWeight: 700, cursor: saving ? "default" : "pointer" }}>
+                    {saving ? "جارٍ الحفظ…" : "حفظ التغييرات"}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button onClick={onClose} style={{ padding: "0.55rem 1.2rem", background: "none", border: "1px solid var(--k-border)", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", color: "var(--k-fg-60)", cursor: "pointer" }}>
+                    إغلاق
+                  </button>
+                  <button onClick={() => setEditing(true)} style={{ padding: "0.55rem 1.4rem", background: "var(--k-teal)", color: "#fff", border: "none", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", gap: "0.45rem" }}>
+                    <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
+                      <path d="M9.5 1.5l3 3L4 13H1v-3L9.5 1.5z" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
+                    </svg>
+                    تعديل الطلب
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
 function UsersSection({
-  users, initiatives, loading, error, search, setSearch, onUpdate, onNavigateToInitiative,
+  users, allUsers, initiatives, loading, error, search, setSearch, onUpdate, onDelete, onNavigateToInitiative,
 }: {
   users: ApiUser[];
+  allUsers: ApiUser[];
   initiatives: ApiInitiative[];
   loading: boolean;
   error: string;
   search: string;
   setSearch: (v: string) => void;
   onUpdate: (updated: ApiUser) => void;
+  onDelete: (id: number) => void;
   onNavigateToInitiative: (id: number) => void;
 }) {
   const [selectedUser, setSelectedUser] = useState<ApiUser | null>(null);
@@ -801,7 +935,32 @@ function UsersSection({
 
   return (
     <div>
-      <SectionHeading title="المستخدمون المسجلون" subtitle="اضغط على اسم المستخدم لعرض ملفه الكامل" />
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1.5rem" }}>
+        <SectionHeading title="المستخدمون المسجلون" subtitle="اضغط على اسم المستخدم لعرض ملفه الكامل" />
+        <button
+          onClick={() => exportUsersExcel(allUsers)}
+          disabled={allUsers.length === 0}
+          style={{
+            display: "flex", alignItems: "center", gap: "0.5rem",
+            padding: "0.55rem 1.1rem",
+            background: "rgba(26,171,181,0.1)", color: "var(--k-teal)",
+            border: "1px solid var(--k-teal-30)", borderRadius: "0.6rem",
+            fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+            fontSize: "0.85rem", fontWeight: 700,
+            cursor: allUsers.length === 0 ? "default" : "pointer",
+            opacity: allUsers.length === 0 ? 0.5 : 1,
+            transition: "background 0.15s",
+            flexShrink: 0,
+          }}
+          onMouseEnter={e => { if (allUsers.length > 0) (e.currentTarget as HTMLButtonElement).style.background = "rgba(26,171,181,0.2)"; }}
+          onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(26,171,181,0.1)"; }}
+        >
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+            <path d="M7 1v8M4 6l3 3 3-3M2 11h10" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
+          </svg>
+          استخراج Excel
+        </button>
+      </div>
 
       <div style={{ marginBottom: "1.25rem" }}>
         <input
@@ -897,6 +1056,7 @@ function UsersSection({
             initiatives={initiatives}
             onClose={() => setSelectedUser(null)}
             onSave={(updated) => { onUpdate(updated); setSelectedUser(updated); }}
+            onDelete={(id) => { onDelete(id); setSelectedUser(null); }}
             onNavigateToInitiative={onNavigateToInitiative}
           />
         )}
@@ -905,17 +1065,20 @@ function UsersSection({
   );
 }
 
-function UserDetailModal({ user, initiatives, onClose, onSave, onNavigateToInitiative }: {
+function UserDetailModal({ user, initiatives, onClose, onSave, onDelete, onNavigateToInitiative }: {
   user: ApiUser;
   initiatives: ApiInitiative[];
   onClose: () => void;
   onSave: (u: ApiUser) => void;
+  onDelete: (id: number) => void;
   onNavigateToInitiative: (id: number) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving]   = useState(false);
   const [saveErr, setSaveErr] = useState("");
   const [showPass, setShowPass] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const [firstName, setFirstName] = useState(user.firstName);
   const [lastName,  setLastName]  = useState(user.lastName);
@@ -943,6 +1106,18 @@ function UserDetailModal({ user, initiatives, onClose, onSave, onNavigateToIniti
       setSaveErr(e instanceof Error ? e.message : "تعذّر الحفظ");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleDelete() {
+    setDeleting(true);
+    try {
+      await adminDeleteUser(user.id);
+      onDelete(user.id);
+    } catch (e) {
+      setSaveErr(e instanceof Error ? e.message : "تعذّر الحذف");
+      setDeleting(false);
+      setConfirmDelete(false);
     }
   }
 
@@ -1213,30 +1388,59 @@ function UserDetailModal({ user, initiatives, onClose, onSave, onNavigateToIniti
         )}
 
         {/* Actions */}
-        <div style={{ display: "flex", gap: "0.65rem", justifyContent: "flex-end", marginTop: "0.5rem" }}>
-          {editing ? (
-            <>
-              <button onClick={handleCancel} style={{ padding: "0.55rem 1.2rem", background: "none", border: "1px solid var(--k-border)", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", color: "var(--k-fg-60)", cursor: "pointer" }}>
+        {confirmDelete ? (
+          <div style={{
+            padding: "1rem 1.1rem", marginTop: "0.5rem",
+            background: "var(--k-c-orange-bg)", border: "1px solid var(--k-c-orange-border)",
+            borderRadius: "0.75rem", display: "flex", alignItems: "center",
+            justifyContent: "space-between", gap: "0.75rem", flexWrap: "wrap",
+          }}>
+            <span style={{ fontSize: "0.88rem", color: "var(--k-c-orange)", fontWeight: 600 }}>
+              هل أنت متأكد من حذف هذا المستخدم؟ لا يمكن التراجع.
+            </span>
+            <div style={{ display: "flex", gap: "0.5rem" }}>
+              <button onClick={() => setConfirmDelete(false)} style={{ padding: "0.45rem 1rem", background: "none", border: "1px solid var(--k-border)", borderRadius: "0.5rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.85rem", color: "var(--k-fg-60)", cursor: "pointer" }}>
                 إلغاء
               </button>
-              <button onClick={handleSave} disabled={saving} style={{ padding: "0.55rem 1.4rem", background: saving ? "rgba(26,171,181,0.45)" : "var(--k-teal)", color: "#fff", border: "none", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", fontWeight: 700, cursor: saving ? "default" : "pointer" }}>
-                {saving ? "جارٍ الحفظ…" : "حفظ التغييرات"}
+              <button onClick={handleDelete} disabled={deleting} style={{ padding: "0.45rem 1rem", background: "var(--k-c-orange)", color: "#fff", border: "none", borderRadius: "0.5rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.85rem", fontWeight: 700, cursor: deleting ? "default" : "pointer", opacity: deleting ? 0.7 : 1 }}>
+                {deleting ? "جارٍ الحذف…" : "نعم، احذف"}
               </button>
-            </>
-          ) : (
-            <>
-              <button onClick={onClose} style={{ padding: "0.55rem 1.2rem", background: "none", border: "1px solid var(--k-border)", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", color: "var(--k-fg-60)", cursor: "pointer" }}>
-                إغلاق
-              </button>
-              <button onClick={() => setEditing(true)} style={{ padding: "0.55rem 1.4rem", background: "var(--k-teal)", color: "#fff", border: "none", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", gap: "0.45rem" }}>
-                <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
-                  <path d="M9.5 1.5l3 3L4 13H1v-3L9.5 1.5z" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-                تعديل الملف
-              </button>
-            </>
-          )}
-        </div>
+            </div>
+          </div>
+        ) : (
+          <div style={{ display: "flex", gap: "0.65rem", justifyContent: "space-between", alignItems: "center", marginTop: "0.5rem" }}>
+            <button onClick={() => setConfirmDelete(true)} style={{ padding: "0.5rem 1rem", background: "none", border: "1px solid var(--k-c-orange-border)", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.83rem", color: "var(--k-c-orange)", cursor: "pointer", display: "flex", alignItems: "center", gap: "0.4rem" }}>
+              <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
+                <path d="M2 4h10M5 4V2.5h4V4M6 7v4M8 7v4M3 4l.7 7.3a1 1 0 001 .7h4.6a1 1 0 001-.7L11 4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+              حذف المستخدم
+            </button>
+            <div style={{ display: "flex", gap: "0.65rem" }}>
+              {editing ? (
+                <>
+                  <button onClick={handleCancel} style={{ padding: "0.55rem 1.2rem", background: "none", border: "1px solid var(--k-border)", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", color: "var(--k-fg-60)", cursor: "pointer" }}>
+                    إلغاء
+                  </button>
+                  <button onClick={handleSave} disabled={saving} style={{ padding: "0.55rem 1.4rem", background: saving ? "rgba(26,171,181,0.45)" : "var(--k-teal)", color: "#fff", border: "none", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", fontWeight: 700, cursor: saving ? "default" : "pointer" }}>
+                    {saving ? "جارٍ الحفظ…" : "حفظ التغييرات"}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button onClick={onClose} style={{ padding: "0.55rem 1.2rem", background: "none", border: "1px solid var(--k-border)", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", color: "var(--k-fg-60)", cursor: "pointer" }}>
+                    إغلاق
+                  </button>
+                  <button onClick={() => setEditing(true)} style={{ padding: "0.55rem 1.4rem", background: "var(--k-teal)", color: "#fff", border: "none", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", gap: "0.45rem" }}>
+                    <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
+                      <path d="M9.5 1.5l3 3L4 13H1v-3L9.5 1.5z" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
+                    </svg>
+                    تعديل الملف
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
       </motion.div>
     </motion.div>
   );
