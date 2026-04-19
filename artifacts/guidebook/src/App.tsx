@@ -7,6 +7,7 @@ import Home from "@/pages/home";
 import StoryPage from "@/pages/story";
 import ApplyPage from "@/pages/apply";
 import SubmitPage from "@/pages/submit";
+import SubmitEditPage from "@/pages/submit-edit";
 import NewsPage from "@/pages/news";
 import GuidebookPage from "@/pages/guidebook";
 import RegulationsPage from "@/pages/regulations";
@@ -29,6 +30,7 @@ function Router() {
       <Route path="/apply" component={ApplyPage} />
       <Route path="/apply/intro-slides" component={ApplyPage} />
       <Route path="/submit" component={SubmitPage} />
+      <Route path="/submit/edit" component={SubmitEditPage} />
       <Route path="/sign-in" component={SignInUpPage} />
       <Route path="/sign-in-up" component={SignInUpPage} />
       <Route path="/sign-up" component={SignUpPage} />
