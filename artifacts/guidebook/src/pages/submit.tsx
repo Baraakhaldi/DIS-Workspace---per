@@ -33,6 +33,7 @@ interface Question {
   description?: string;
   answerType: AnswerType;
   placeholder?: string;
+  min?: number;
   options?: MCQOption[];
   hint: string;
   hintDetail: string;
@@ -108,11 +109,12 @@ const QUESTIONS: Question[] = [
     num: 5,
     section: "بيانات الفريق",
     question: "عدد فريق العمل - القادة",
-    description: "يجب ألا يقل عدد أعضاء الفريق عن 4 أعضاء على الأقل، بحيث يشمل قائدًا رئيسيًا وثلاثة قادة لجان أو فرق على الأقل.",
+    description: "يجب ألا يقل عدد أعضاء الفريق القيادي عن 10 أعضاء على الأقل، بحيث يشمل قائدًا رئيسيًا وتسعة قادة لجان أو فرق على الأقل.",
     answerType: "number",
-    placeholder: "مثال: 4",
+    placeholder: "مثال: 10",
+    min: 10,
     hint: "حجم الفريق القيادي",
-    hintDetail: "يجب أن يضمّ الفريق القيادي على الأقل ٤ أعضاء: قائد رئيسي + ٣ قادة لجان أو فرق.",
+    hintDetail: "يجب أن يضمّ الفريق القيادي على الأقل ١٠ أعضاء: قائد رئيسي + ٩ قادة لجان أو فرق.",
   },
   {
     id: "q9",
@@ -353,11 +355,11 @@ function CheckboxesInput({ value, onChange, options }: { value: string[]; onChan
 
 // ─── Number input ─────────────────────────────────────────────────────────────
 
-function NumberInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+function NumberInput({ value, onChange, placeholder, min = 1 }: { value: string; onChange: (v: string) => void; placeholder?: string; min?: number }) {
   return (
     <input
       type="number"
-      min={1}
+      min={min}
       value={value}
       onChange={e => onChange(e.target.value)}
       placeholder={placeholder ?? "0"}
@@ -1621,6 +1623,12 @@ export default function SubmitPage() {
       return;
     }
 
+    const teamSizeVal = parseInt((answers["q8"] as string) ?? "0", 10);
+    if (isNaN(teamSizeVal) || teamSizeVal < 10) {
+      setValidationModal([{ id: "q8", label: "عدد فريق العمل يجب أن يكون 10 أعضاء على الأقل" }]);
+      return;
+    }
+
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -1999,6 +2007,7 @@ export default function SubmitPage() {
                   value={getStringAnswer(currentQ.id)}
                   onChange={v => setAnswer(currentQ.id, v)}
                   placeholder={currentQ.placeholder}
+                  min={currentQ.min}
                 />
               )}
               {currentQ.answerType === "date" && (
