@@ -56,7 +56,7 @@ export function Navbar({ items }: NavbarProps) {
   const defaultItems: NavItem[] = (items ?? [
     { label: "كتيب مرشد", path: "/guidebook", action: () => setLocation("/guidebook") },
     { label: "قدم الآن", path: "/apply", action: () => setLocation("/apply"), primary: true },
-  ]).filter(item => !(item.path === "/apply" && location.startsWith("/apply")));
+  ]).filter(item => !(item.path === "/apply" && (location === "/apply" || location.startsWith("/apply/"))));
 
   const handleItemClick = (action: () => void) => {
     setOpen(false);
