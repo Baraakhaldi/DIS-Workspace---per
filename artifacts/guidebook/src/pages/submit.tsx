@@ -800,25 +800,42 @@ function QuestionIllustration({ questionId }: { questionId: string }) {
     q8: (
       <svg viewBox="0 0 200 160" width="100%" height="100%">
         <style>{`
-          @keyframes q8pop { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-5px)} }
-          .q8-p1{animation:q8pop 2.2s ease-in-out 0s infinite;}
-          .q8-p2{animation:q8pop 2.2s ease-in-out 0.3s infinite;}
-          .q8-p3{animation:q8pop 2.2s ease-in-out 0.6s infinite;}
-          .q8-p4{animation:q8pop 2.2s ease-in-out 0.9s infinite;}
+          @keyframes q8pop { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-4px)} }
+          .q8-p1 {animation:q8pop 2.4s ease-in-out 0.0s infinite;}
+          .q8-p2 {animation:q8pop 2.4s ease-in-out 0.2s infinite;}
+          .q8-p3 {animation:q8pop 2.4s ease-in-out 0.4s infinite;}
+          .q8-p4 {animation:q8pop 2.4s ease-in-out 0.6s infinite;}
+          .q8-p5 {animation:q8pop 2.4s ease-in-out 0.8s infinite;}
+          .q8-p6 {animation:q8pop 2.4s ease-in-out 1.0s infinite;}
+          .q8-p7 {animation:q8pop 2.4s ease-in-out 1.2s infinite;}
+          .q8-p8 {animation:q8pop 2.4s ease-in-out 1.4s infinite;}
+          .q8-p9 {animation:q8pop 2.4s ease-in-out 1.6s infinite;}
+          .q8-p10{animation:q8pop 2.4s ease-in-out 1.8s infinite;}
         `}</style>
         {[
-          { x: 38, cls: "q8-p1", c: "rgba(26,171,181,0.8)" },
-          { x: 72, cls: "q8-p2", c: "rgba(26,171,181,0.6)" },
-          { x: 106, cls: "q8-p3", c: "rgba(26,171,181,0.5)" },
-          { x: 140, cls: "q8-p4", c: "rgba(26,171,181,0.4)" },
-        ].map(p => (
-          <g key={p.x} className={p.cls}>
-            <circle cx={p.x+12} cy="62" r="13" fill={p.c}/>
-            <path d={`M${p.x} 82 Q${p.x+12} 75 ${p.x+24} 82 L${p.x+24} 105 Q${p.x+12} 110 ${p.x} 105 Z`} fill={p.c} opacity="0.7"/>
-          </g>
-        ))}
-        <rect x="25" y="115" width="150" height="3" rx="1.5" fill="rgba(26,171,181,0.18)"/>
-        <text x="100" y="140" textAnchor="middle" fontSize="9" fill="rgba(26,171,181,0.5)" fontFamily="sans-serif">٤ أعضاء على الأقل</text>
+          { cx: 54, cls: "q8-p1", c: "rgba(26,171,181,0.85)", row: 1 },
+          { cx: 77, cls: "q8-p2", c: "rgba(26,171,181,0.72)", row: 1 },
+          { cx: 100, cls: "q8-p3", c: "rgba(26,171,181,0.60)", row: 1 },
+          { cx: 123, cls: "q8-p4", c: "rgba(26,171,181,0.50)", row: 1 },
+          { cx: 146, cls: "q8-p5", c: "rgba(26,171,181,0.42)", row: 1 },
+          { cx: 54, cls: "q8-p6", c: "rgba(26,171,181,0.38)", row: 2 },
+          { cx: 77, cls: "q8-p7", c: "rgba(26,171,181,0.34)", row: 2 },
+          { cx: 100, cls: "q8-p8", c: "rgba(26,171,181,0.30)", row: 2 },
+          { cx: 123, cls: "q8-p9", c: "rgba(26,171,181,0.27)", row: 2 },
+          { cx: 146, cls: "q8-p10", c: "rgba(26,171,181,0.24)", row: 2 },
+        ].map(p => {
+          const headY = p.row === 1 ? 34 : 84;
+          const bodyTop = headY + 12;
+          const bodyBot = bodyTop + 18;
+          return (
+            <g key={`${p.cls}`} className={p.cls}>
+              <circle cx={p.cx} cy={headY} r={8} fill={p.c}/>
+              <path d={`M${p.cx-9} ${bodyTop} Q${p.cx} ${bodyTop-5} ${p.cx+9} ${bodyTop} L${p.cx+9} ${bodyBot} Q${p.cx} ${bodyBot+4} ${p.cx-9} ${bodyBot} Z`} fill={p.c} opacity="0.75"/>
+            </g>
+          );
+        })}
+        <rect x="30" y="122" width="140" height="2" rx="1" fill="rgba(26,171,181,0.18)"/>
+        <text x="100" y="143" textAnchor="middle" fontSize="11" fill="rgba(26,171,181,0.65)" fontFamily="'KFUPM Display', sans-serif">١٠ أعضاء على الأقل</text>
       </svg>
     ),
     q9: (
@@ -1591,6 +1608,7 @@ export default function SubmitPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [validationModal, setValidationModal] = useState<{ id: string; label: string }[] | null>(null);
+  const [stepError, setStepError] = useState<string | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
 
   const REQUIRED_QUESTIONS: { id: string; label: string }[] = [
@@ -1691,12 +1709,24 @@ export default function SubmitPage() {
 
   const goTo = (idx: number, dir: "next" | "prev") => {
     if (animating) return;
+    setStepError(null);
     setDirection(dir);
     setAnimating(true);
     setTimeout(() => {
       setQIdx(idx);
       setAnimating(false);
     }, 200);
+  };
+
+  const validateAndNext = () => {
+    if (currentQ.id === "q8") {
+      const val = parseInt((answers["q8"] as string) ?? "", 10);
+      if (isNaN(val) || val < 10) {
+        setStepError("يجب أن يكون عدد أعضاء الفريق القيادي 10 أو أكثر");
+        return;
+      }
+    }
+    if (!isLast) goTo(qIdx + 1, "next");
   };
 
   useEffect(() => {
@@ -1707,15 +1737,16 @@ export default function SubmitPage() {
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "ArrowLeft") { if (!isLast) goTo(qIdx + 1, "next"); }
+      if (e.key === "ArrowLeft") { if (!isLast) validateAndNext(); }
       if (e.key === "ArrowRight") { if (qIdx > 0) goTo(qIdx - 1, "prev"); }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [qIdx, isLast, animating]);
+  }, [qIdx, isLast, animating, answers]);
 
   const setAnswer = (id: string, val: string | string[]) => {
     setAnswers(prev => ({ ...prev, [id]: val }));
+    if (id === "q8") setStepError(null);
   };
 
   const getStringAnswer = (id: string): string => (answers[id] as string) ?? "";
@@ -2003,12 +2034,24 @@ export default function SubmitPage() {
                 />
               )}
               {currentQ.answerType === "number" && (
-                <NumberInput
-                  value={getStringAnswer(currentQ.id)}
-                  onChange={v => setAnswer(currentQ.id, v)}
-                  placeholder={currentQ.placeholder}
-                  min={currentQ.min}
-                />
+                <>
+                  <NumberInput
+                    value={getStringAnswer(currentQ.id)}
+                    onChange={v => setAnswer(currentQ.id, v)}
+                    placeholder={currentQ.placeholder}
+                    min={currentQ.min}
+                  />
+                  {stepError && currentQ.id === "q8" && (
+                    <p style={{
+                      margin: "0.55rem 0 0", fontSize: "0.84rem",
+                      color: "var(--k-c-orange)", fontWeight: 600,
+                      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                      direction: "rtl",
+                    }}>
+                      ⚠ {stepError}
+                    </p>
+                  )}
+                </>
               )}
               {currentQ.answerType === "date" && (
                 <DateInput
@@ -2164,7 +2207,7 @@ export default function SubmitPage() {
             </div>
           ) : (
             <button
-              onClick={() => goTo(qIdx + 1, "next")}
+              onClick={validateAndNext}
               style={{
                 display: "flex", alignItems: "center", gap: "0.4rem",
                 background: "var(--k-fg)", color: "var(--k-bg)",
