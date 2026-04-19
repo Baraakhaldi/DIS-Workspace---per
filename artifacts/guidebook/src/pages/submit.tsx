@@ -496,13 +496,22 @@ function ContactInput({ value, onChange }: { value: string; onChange: (v: string
 function FileInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const [filename, setFilename] = useState(value || "");
   const [dragOver, setDragOver] = useState(false);
+  const [sizeError, setSizeError] = useState("");
+
+  const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
   const handleFile = (file: File) => {
+    if (file.size > MAX_FILE_BYTES) {
+      setSizeError("حجم الملف يجب ألا يتجاوز 10 ميجابايت");
+      return;
+    }
+    setSizeError("");
     setFilename(file.name);
     onChange(file.name);
   };
 
   return (
+    <>
     <div
       onDragOver={e => { e.preventDefault(); setDragOver(true); }}
       onDragLeave={() => setDragOver(false)}
@@ -553,10 +562,16 @@ function FileInput({ value, onChange }: { value: string; onChange: (v: string) =
           <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--k-fg-muted)" }}>
             <span style={{ color: "var(--k-teal)", fontWeight: 600 }}>Choose file</span> or drag here
           </p>
-          <p style={{ margin: 0, fontSize: "0.73rem", color: "var(--k-fg-faint)" }}>Size limit: 10MB</p>
+          <p style={{ margin: 0, fontSize: "0.73rem", color: "var(--k-fg-faint)" }}>الحد الأقصى للملف: 10 ميجابايت</p>
         </>
       )}
     </div>
+    {sizeError && (
+      <p style={{ margin: "0.5rem 0 0", fontSize: "0.82rem", color: "var(--k-c-orange)", fontWeight: 600 }}>
+        ⚠ {sizeError}
+      </p>
+    )}
+  </>
   );
 }
 
@@ -1573,7 +1588,7 @@ export default function SubmitPage() {
   const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [validationModal, setValidationModal] = useState<string[] | null>(null);
+  const [validationModal, setValidationModal] = useState<{ id: string; label: string }[] | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
 
   const REQUIRED_QUESTIONS: { id: string; label: string }[] = [
@@ -1589,16 +1604,17 @@ export default function SubmitPage() {
     { id: "q13", label: "التمايز عن المبادرات السابقة" },
     { id: "q14", label: "أهداف المُبادرة" },
     { id: "q15", label: "تاريخ إطلاق المُبادرة" },
+    { id: "q16", label: "ملف المُبادرة (رفع الملف مطلوب)" },
   ];
 
   const handleSubmit = async () => {
     if (submitting) return;
 
-    const missing: string[] = [];
+    const missing: { id: string; label: string }[] = [];
     for (const { id, label } of REQUIRED_QUESTIONS) {
       const val = answers[id];
       const isEmpty = !val || (Array.isArray(val) ? val.length === 0 : (val as string).trim() === "");
-      if (isEmpty) missing.push(label);
+      if (isEmpty) missing.push({ id, label });
     }
     if (missing.length > 0) {
       setValidationModal(missing);
@@ -1667,14 +1683,6 @@ export default function SubmitPage() {
 
   const goTo = (idx: number, dir: "next" | "prev") => {
     if (animating) return;
-    if (idx === lastIdx && missingRequired.length > 0) {
-      const firstMissingId = missingRequired[0].id;
-      const firstMissingIdx = qIdxById[firstMissingId] ?? 0;
-      setDirection("next");
-      setAnimating(true);
-      setTimeout(() => { setQIdx(firstMissingIdx); setAnimating(false); }, 200);
-      return;
-    }
     setDirection(dir);
     setAnimating(true);
     setTimeout(() => {
@@ -1706,6 +1714,13 @@ export default function SubmitPage() {
   const getArrayAnswer = (id: string): string[] => (answers[id] as string[]) ?? [];
 
   if (step === "success") {
+    const answerLabels: Record<string, string> = {
+      q0: "نوع المبادرة", q1: "التقديم لتسجيل", q2: "أصالة المُبادرة",
+      q4: "اسم المُبادرة", q8: "عدد فريق العمل", q9: "وصف المُبادرة",
+      q10: "القضية التي تعالجها المبادرة", q11: "البيانات الداعمة",
+      q12: "عنصر الابتكار", q13: "التمايز عن المبادرات السابقة",
+      q14: "أهداف المُبادرة", q15: "تاريخ الإطلاق", q16: "ملف المُبادرة",
+    };
     return (
       <div style={{
         minHeight: "100vh", background: "var(--k-bg)",
@@ -1715,64 +1730,123 @@ export default function SubmitPage() {
         <Navbar />
         <div style={{
           flex: 1, display: "flex", flexDirection: "column",
-          alignItems: "center", justifyContent: "center",
-          padding: "3rem 1.5rem", direction: "rtl",
+          alignItems: "center", padding: "2.5rem 1.5rem 4rem",
+          direction: "rtl",
         }}>
-          <div className="glass-card" style={{
-            maxWidth: 520, width: "100%",
-            borderRadius: "1.5rem", padding: "3rem 2.5rem",
-            textAlign: "center", display: "flex", flexDirection: "column",
-            alignItems: "center", gap: "1.25rem",
+          {/* Header */}
+          <div style={{
+            width: "100%", maxWidth: 760,
+            display: "flex", flexDirection: "column", alignItems: "center",
+            gap: "0.75rem", marginBottom: "2rem", textAlign: "center",
           }}>
             <div style={{
-              width: 72, height: 72, borderRadius: "50%",
-              background: "var(--k-c-teal-bg)",
-              border: "2px solid var(--k-c-teal-border)",
-              display: "flex", alignItems: "center", justifyContent: "center",
-              fontSize: "2rem",
-            }}>
-              ✅
-            </div>
+              width: 64, height: 64, borderRadius: "50%",
+              background: "var(--k-c-teal-bg)", border: "2px solid var(--k-c-teal-border)",
+              display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.8rem",
+            }}>✅</div>
             <h2 style={{
-              fontFamily: "'KFUPM Display', sans-serif",
-              fontWeight: 700, fontSize: "1.5rem",
-              color: "var(--k-fg)", margin: 0,
-            }}>
-              تم إرسال مبادرتك بنجاح!
-            </h2>
-            <p style={{ fontSize: "0.95rem", color: "var(--k-fg-muted)", lineHeight: 1.75, margin: 0 }}>
-              شكرًا لتقديمك. ستظهر مبادرتك في قائمة المبادرات الطلابية.
+              fontFamily: "'KFUPM Display', sans-serif", fontWeight: 700,
+              fontSize: "1.6rem", color: "var(--k-fg)", margin: 0,
+            }}>تم إرسال مبادرتك بنجاح!</h2>
+            <p style={{ fontSize: "0.92rem", color: "var(--k-fg-muted)", lineHeight: 1.75, margin: 0 }}>
+              شكرًا لتقديمك. فيما يلي ملخص كامل لإجاباتك.
             </p>
-            <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", justifyContent: "center", marginTop: "0.5rem" }}>
-              <button
-                onClick={() => setLocation("/")}
-                style={{
-                  padding: "0.65rem 1.5rem",
-                  background: "var(--k-teal)", color: "var(--k-bg)",
-                  border: "none", borderRadius: "999px",
-                  fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-                  fontSize: "0.9rem", fontWeight: 700, cursor: "pointer",
-                }}
-              >
-                الصفحة الرئيسية
-              </button>
-              <button
-                onClick={() => {
-                  setAnswers({});
-                  setQIdx(0);
-                  setStep("form");
-                }}
-                style={{
-                  padding: "0.65rem 1.5rem",
-                  background: "transparent", color: "var(--k-teal)",
-                  border: "1px solid var(--k-teal-45)", borderRadius: "999px",
-                  fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-                  fontSize: "0.9rem", fontWeight: 600, cursor: "pointer",
-                }}
-              >
-                تقديم مبادرة أخرى
-              </button>
+          </div>
+
+          {/* Summary sheet */}
+          <div style={{
+            width: "100%", maxWidth: 760,
+            background: "var(--k-bg-card)", border: "1px solid var(--k-border)",
+            borderRadius: "1.25rem", overflow: "hidden",
+            boxShadow: "0 4px 40px rgba(0,0,0,0.18)",
+          }}>
+            <div style={{
+              padding: "1rem 1.5rem",
+              background: "linear-gradient(90deg, rgba(26,171,181,0.12), rgba(26,171,181,0.04))",
+              borderBottom: "1px solid var(--k-border)",
+              fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.06em",
+              color: "var(--k-teal)", textTransform: "uppercase",
+            }}>
+              ملخص الطلب — {QUESTIONS.length} سؤال
             </div>
+            {QUESTIONS.map((q, idx) => {
+              const raw = answers[q.id];
+              const val = raw
+                ? (Array.isArray(raw) ? raw.join("، ") : raw)
+                : "—";
+              const pal = PAL[idx % PAL.length];
+              return (
+                <div key={q.id} style={{
+                  display: "flex", alignItems: "flex-start", gap: "1rem",
+                  padding: "0.9rem 1.5rem",
+                  borderBottom: idx < QUESTIONS.length - 1 ? "1px solid var(--k-divider)" : "none",
+                }}>
+                  <span style={{
+                    flexShrink: 0, width: 28, height: 28, borderRadius: "50%",
+                    background: pal.bg, border: `1.5px solid ${pal.b}`,
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    fontSize: "0.72rem", fontWeight: 700, color: pal.c, marginTop: "0.1rem",
+                  }}>
+                    {String(q.num).padStart(2, "0")}
+                  </span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: "0.74rem", fontWeight: 700, color: "var(--k-fg-faint)", marginBottom: "0.2rem" }}>
+                      {answerLabels[q.id] ?? q.section}
+                    </div>
+                    <div style={{
+                      fontSize: "0.9rem", color: val === "—" ? "var(--k-fg-25)" : "var(--k-fg)",
+                      lineHeight: 1.6, wordBreak: "break-word",
+                      fontStyle: val === "—" ? "italic" : "normal",
+                    }}>
+                      {val}
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => { setStep("form"); setQIdx(idx); }}
+                    title="تعديل هذا السؤال"
+                    style={{
+                      flexShrink: 0, padding: "0.3rem 0.75rem",
+                      background: "transparent", border: `1px solid ${pal.b}`,
+                      borderRadius: "0.45rem", color: pal.c,
+                      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                      fontSize: "0.74rem", fontWeight: 600, cursor: "pointer",
+                      transition: "background 0.15s",
+                      marginTop: "0.1rem",
+                    }}
+                    onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = pal.bg; }}
+                    onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = "transparent"; }}
+                  >
+                    تعديل
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Footer actions */}
+          <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", justifyContent: "center", marginTop: "2rem" }}>
+            <button
+              onClick={() => setLocation("/")}
+              style={{
+                padding: "0.65rem 1.5rem", background: "var(--k-teal)", color: "var(--k-bg)",
+                border: "none", borderRadius: "999px",
+                fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                fontSize: "0.9rem", fontWeight: 700, cursor: "pointer",
+              }}
+            >
+              الصفحة الرئيسية
+            </button>
+            <button
+              onClick={() => { setAnswers({}); setQIdx(0); setStep("form"); }}
+              style={{
+                padding: "0.65rem 1.5rem", background: "transparent", color: "var(--k-teal)",
+                border: "1px solid var(--k-teal-45)", borderRadius: "999px",
+                fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                fontSize: "0.9rem", fontWeight: 600, cursor: "pointer",
+              }}
+            >
+              تقديم مبادرة أخرى
+            </button>
           </div>
         </div>
       </div>
@@ -2150,13 +2224,13 @@ export default function SubmitPage() {
 
             <div style={{ fontSize: "0.83rem", color: "var(--k-fg-60)", lineHeight: 1.5 }}>
               {validationModal.length === 1
-                ? `يرجى الإجابة على السؤال التالي:`
-                : `يرجى الإجابة على الأسئلة التالية:`}
+                ? "يرجى استكمال السؤال التالي قبل الإرسال:"
+                : "يرجى استكمال الأسئلة المطلوبة التالية:"}
             </div>
 
-            <ul style={{ margin: 0, padding: "0 1.1rem", display: "flex", flexDirection: "column", gap: "0.35rem" }}>
-              {validationModal.map(label => (
-                <li key={label} style={{
+            <ul style={{ margin: 0, padding: "0 1.1rem", display: "flex", flexDirection: "column", gap: "0.45rem" }}>
+              {validationModal.map(({ id, label }) => (
+                <li key={id} style={{
                   fontSize: "0.87rem", color: "var(--k-c-orange)",
                   fontWeight: 600, lineHeight: 1.55,
                 }}>
@@ -2165,19 +2239,37 @@ export default function SubmitPage() {
               ))}
             </ul>
 
-            <button
-              onClick={() => setValidationModal(null)}
-              style={{
-                alignSelf: "flex-end",
-                padding: "0.55rem 1.5rem",
-                background: "var(--k-c-orange)", color: "#fff",
-                border: "none", borderRadius: "0.65rem",
-                fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-                fontSize: "0.88rem", fontWeight: 700, cursor: "pointer",
-              }}
-            >
-              حسنًا، سأكمل الإجابات
-            </button>
+            <div style={{ display: "flex", gap: "0.65rem", justifyContent: "flex-end", flexWrap: "wrap" }}>
+              <button
+                onClick={() => setValidationModal(null)}
+                style={{
+                  padding: "0.55rem 1.1rem",
+                  background: "transparent", color: "var(--k-fg-60)",
+                  border: "1px solid var(--k-border)", borderRadius: "0.65rem",
+                  fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                  fontSize: "0.85rem", fontWeight: 600, cursor: "pointer",
+                }}
+              >
+                إغلاق
+              </button>
+              <button
+                onClick={() => {
+                  const firstMissing = validationModal[0];
+                  const idx = qIdxById[firstMissing.id] ?? 0;
+                  setValidationModal(null);
+                  goTo(idx, idx > qIdx ? "next" : "prev");
+                }}
+                style={{
+                  padding: "0.55rem 1.3rem",
+                  background: "var(--k-c-orange)", color: "#fff",
+                  border: "none", borderRadius: "0.65rem",
+                  fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                  fontSize: "0.88rem", fontWeight: 700, cursor: "pointer",
+                }}
+              >
+                انتقل إلى السؤال الناقص
+              </button>
+            </div>
           </div>
         </div>
       )}
