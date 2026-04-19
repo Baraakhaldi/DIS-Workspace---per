@@ -226,3 +226,21 @@ export async function fetchAdminUsers(): Promise<ApiUser[]> {
     }),
   );
 }
+
+export async function adminDeleteInitiative(id: number): Promise<void> {
+  await json<{ ok: boolean }>(
+    await fetch(`${BASE}/admin/initiatives/${id}`, {
+      method: "DELETE",
+      headers: { "x-admin-token": getAdminToken() },
+    }),
+  );
+}
+
+export async function adminDeleteUser(id: number): Promise<void> {
+  await json<{ ok: boolean }>(
+    await fetch(`${BASE}/admin/users/${id}`, {
+      method: "DELETE",
+      headers: { "x-admin-token": getAdminToken() },
+    }),
+  );
+}

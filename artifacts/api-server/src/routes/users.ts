@@ -208,4 +208,24 @@ router.patch("/admin/users/:id", requireAdminAuth, async (req, res) => {
   }
 });
 
+router.delete("/admin/users/:id", requireAdminAuth, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: "Invalid user id" });
+    return;
+  }
+  try {
+    const deleted = await db
+      .delete(usersTable)
+      .where(eq(usersTable.id, id))
+      .returning({ id: usersTable.id });
+    if (deleted.length === 0) { res.status(404).json({ error: "User not found" }); return; }
+    res.json({ ok: true, id });
+  } catch (e) {
+    console.error("[users DELETE]", e);
+    res.status(500).json({ error: "Failed to delete user" });
+  }
+});
+
 export default router;
+
