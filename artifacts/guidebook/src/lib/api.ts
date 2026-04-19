@@ -77,6 +77,11 @@ export interface AdminUpdateInitiativePayload {
   answers?: string;
 }
 
+export async function checkUserSubmission(userId: number): Promise<{ hasSubmission: boolean; initiativeId: number | null }> {
+  const res = await fetch(`${BASE}/initiatives/check-user?userId=${userId}`);
+  return res.json() as Promise<{ hasSubmission: boolean; initiativeId: number | null }>;
+}
+
 export async function fetchInitiatives(): Promise<ApiInitiative[]> {
   return json<ApiInitiative[]>(await fetch(`${BASE}/initiatives`));
 }

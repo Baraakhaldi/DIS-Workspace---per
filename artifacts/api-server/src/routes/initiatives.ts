@@ -44,6 +44,25 @@ function initiativeRow(r: InitiativeRow, user?: PartialUser | null) {
   };
 }
 
+router.get("/initiatives/check-user", async (req, res) => {
+  const userId = parseInt(String(req.query.userId ?? ""), 10);
+  if (!Number.isInteger(userId) || userId <= 0) {
+    res.json({ hasSubmission: false });
+    return;
+  }
+  try {
+    const rows = await db
+      .select({ id: initiativesTable.id })
+      .from(initiativesTable)
+      .where(eq(initiativesTable.userId, userId))
+      .limit(1);
+    res.json({ hasSubmission: rows.length > 0, initiativeId: rows[0]?.id ?? null });
+  } catch (e) {
+    console.error("[initiatives check-user]", e);
+    res.json({ hasSubmission: false });
+  }
+});
+
 router.get("/initiatives", async (_req, res) => {
   try {
     const rows = await db

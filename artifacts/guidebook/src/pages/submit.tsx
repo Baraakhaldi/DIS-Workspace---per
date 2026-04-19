@@ -1,8 +1,9 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useLocation } from "wouter";
 import { Navbar } from "@/components/Navbar";
-import { submitInitiative } from "@/lib/api";
+import { submitInitiative, checkUserSubmission } from "@/lib/api";
 import { getUserSession } from "@/pages/sign-in-up";
+import { DRAFT_KEY } from "@/pages/submit-edit";
 
 // ─── 7-colour palette (matches index.css variables) ──────────────────────────
 
@@ -1600,15 +1601,13 @@ function ProgressStepper({
 
 export default function SubmitPage() {
   const [, setLocation] = useLocation();
-  const [step, setStep] = useState<"form" | "success">("form");
   const [qIdx, setQIdx] = useState(0);
   const [animating, setAnimating] = useState(false);
   const [direction, setDirection] = useState<"next" | "prev">("next");
   const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
-  const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
   const [validationModal, setValidationModal] = useState<{ id: string; label: string }[] | null>(null);
   const [stepError, setStepError] = useState<string | null>(null);
+  const [alreadySubmitted, setAlreadySubmitted] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
   const REQUIRED_QUESTIONS: { id: string; label: string }[] = [
@@ -1627,9 +1626,7 @@ export default function SubmitPage() {
     { id: "q16", label: "ملف المُبادرة (رفع الملف مطلوب)" },
   ];
 
-  const handleSubmit = async () => {
-    if (submitting) return;
-
+  const handleSubmit = () => {
     const missing: { id: string; label: string }[] = [];
     for (const { id, label } of REQUIRED_QUESTIONS) {
       const val = answers[id];
@@ -1647,53 +1644,12 @@ export default function SubmitPage() {
       return;
     }
 
-    setSubmitting(true);
-    setSubmitError(null);
     try {
-      const getStr = (id: string) => (answers[id] as string) ?? "";
-
-      const name        = getStr("q4") || "بدون اسم";
-      const description = getStr("q9");
-      const category    = getStr("q0") || getStr("q1") || "other";
-      const teamSize    = getStr("q8") || "غير محدد";
-      const budget      = getStr("q10") || "غير محدد";
-
-      const answerLabels: Record<string, string> = {
-        q0: "نوع المبادرة",
-        q1: "التقديم لتسجيل", q2: "أصالة المُبادرة",
-        q4: "اسم المُبادرة", q8: "عدد فريق العمل",
-        q9: "وصف المُبادرة", q10: "القضية التي تعالجها المبادرة",
-        q11: "البيانات الداعمة", q12: "عنصر الابتكار",
-        q13: "التمايز عن المبادرات السابقة", q14: "أهداف المُبادرة",
-        q15: "تاريخ الإطلاق", q16: "ملف المُبادرة",
-      };
-      const answersJson: Record<string, { label: string; value: string }> = {};
-      for (const [k, v] of Object.entries(answers)) {
-        answersJson[k] = {
-          label: answerLabels[k] ?? k,
-          value: Array.isArray(v) ? (v as string[]).join(", ") : (v as string),
-        };
-      }
-
-      const session = getUserSession();
-      const userId = session?.id ?? null;
-
-      await submitInitiative({
-        userId,
-        name, description, category,
-        audience: "", budget, teamSize,
-        submitterName: session?.name ?? "",
-        submitterPhone: "",
-        submitterStudentId: "",
-        answers: JSON.stringify(answersJson),
-      });
-      setStep("success");
-    } catch (err) {
-      console.error("[submit] error:", err);
-      setSubmitError("حدث خطأ أثناء إرسال الطلب. يرجى المحاولة مرة أخرى.");
-    } finally {
-      setSubmitting(false);
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ answers }));
+    } catch (e) {
+      console.warn("[submit] could not save draft:", e);
     }
+    setLocation("/submit/edit");
   };
 
   const missingRequired = REQUIRED_QUESTIONS.filter(({ id }) => {
@@ -1732,6 +1688,31 @@ export default function SubmitPage() {
   useEffect(() => {
     if (!localStorage.getItem("k_user_auth")) {
       setLocation("/sign-in?returnTo=/submit");
+      return;
+    }
+
+    const session = getUserSession();
+
+    if (session?.id) {
+      checkUserSubmission(session.id).then(({ hasSubmission }) => {
+        if (hasSubmission) setAlreadySubmitted(true);
+      }).catch(() => {});
+    }
+
+    try {
+      const raw = sessionStorage.getItem(DRAFT_KEY);
+      if (raw) {
+        const { answers: saved } = JSON.parse(raw) as { answers: Record<string, string | string[]> };
+        if (saved && typeof saved === "object") {
+          setAnswers(saved);
+        }
+      }
+    } catch {}
+
+    const params = new URLSearchParams(window.location.search);
+    const editQ = parseInt(params.get("editQ") ?? "", 10);
+    if (!isNaN(editQ) && editQ >= 0 && editQ < QUESTIONS.length) {
+      setQIdx(editQ);
     }
   }, []);
 
@@ -1752,145 +1733,6 @@ export default function SubmitPage() {
   const getStringAnswer = (id: string): string => (answers[id] as string) ?? "";
   const getArrayAnswer = (id: string): string[] => (answers[id] as string[]) ?? [];
 
-  if (step === "success") {
-    const answerLabels: Record<string, string> = {
-      q0: "نوع المبادرة", q1: "التقديم لتسجيل", q2: "أصالة المُبادرة",
-      q4: "اسم المُبادرة", q8: "عدد فريق العمل", q9: "وصف المُبادرة",
-      q10: "القضية التي تعالجها المبادرة", q11: "البيانات الداعمة",
-      q12: "عنصر الابتكار", q13: "التمايز عن المبادرات السابقة",
-      q14: "أهداف المُبادرة", q15: "تاريخ الإطلاق", q16: "ملف المُبادرة",
-    };
-    return (
-      <div style={{
-        minHeight: "100vh", background: "var(--k-bg)",
-        fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-        display: "flex", flexDirection: "column",
-      }}>
-        <Navbar />
-        <div style={{
-          flex: 1, display: "flex", flexDirection: "column",
-          alignItems: "center", padding: "2.5rem 1.5rem 4rem",
-          direction: "rtl",
-        }}>
-          {/* Header */}
-          <div style={{
-            width: "100%", maxWidth: 760,
-            display: "flex", flexDirection: "column", alignItems: "center",
-            gap: "0.75rem", marginBottom: "2rem", textAlign: "center",
-          }}>
-            <div style={{
-              width: 64, height: 64, borderRadius: "50%",
-              background: "var(--k-c-teal-bg)", border: "2px solid var(--k-c-teal-border)",
-              display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.8rem",
-            }}>✅</div>
-            <h2 style={{
-              fontFamily: "'KFUPM Display', sans-serif", fontWeight: 700,
-              fontSize: "1.6rem", color: "var(--k-fg)", margin: 0,
-            }}>تم إرسال مبادرتك بنجاح!</h2>
-            <p style={{ fontSize: "0.92rem", color: "var(--k-fg-muted)", lineHeight: 1.75, margin: 0 }}>
-              شكرًا لتقديمك. فيما يلي ملخص كامل لإجاباتك.
-            </p>
-          </div>
-
-          {/* Summary sheet */}
-          <div style={{
-            width: "100%", maxWidth: 760,
-            background: "var(--k-bg-card)", border: "1px solid var(--k-border)",
-            borderRadius: "1.25rem", overflow: "hidden",
-            boxShadow: "0 4px 40px rgba(0,0,0,0.18)",
-          }}>
-            <div style={{
-              padding: "1rem 1.5rem",
-              background: "linear-gradient(90deg, rgba(26,171,181,0.12), rgba(26,171,181,0.04))",
-              borderBottom: "1px solid var(--k-border)",
-              fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.06em",
-              color: "var(--k-teal)", textTransform: "uppercase",
-            }}>
-              ملخص الطلب — {QUESTIONS.length} سؤال
-            </div>
-            {QUESTIONS.map((q, idx) => {
-              const raw = answers[q.id];
-              const val = raw
-                ? (Array.isArray(raw) ? raw.join("، ") : raw)
-                : "—";
-              const pal = PAL[idx % PAL.length];
-              return (
-                <div key={q.id} style={{
-                  display: "flex", alignItems: "flex-start", gap: "1rem",
-                  padding: "0.9rem 1.5rem",
-                  borderBottom: idx < QUESTIONS.length - 1 ? "1px solid var(--k-divider)" : "none",
-                }}>
-                  <span style={{
-                    flexShrink: 0, width: 28, height: 28, borderRadius: "50%",
-                    background: pal.bg, border: `1.5px solid ${pal.b}`,
-                    display: "flex", alignItems: "center", justifyContent: "center",
-                    fontSize: "0.72rem", fontWeight: 700, color: pal.c, marginTop: "0.1rem",
-                  }}>
-                    {String(q.num).padStart(2, "0")}
-                  </span>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: "0.74rem", fontWeight: 700, color: "var(--k-fg-faint)", marginBottom: "0.2rem" }}>
-                      {answerLabels[q.id] ?? q.section}
-                    </div>
-                    <div style={{
-                      fontSize: "0.9rem", color: val === "—" ? "var(--k-fg-25)" : "var(--k-fg)",
-                      lineHeight: 1.6, wordBreak: "break-word",
-                      fontStyle: val === "—" ? "italic" : "normal",
-                    }}>
-                      {val}
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => { setStep("form"); setQIdx(idx); }}
-                    title="تعديل هذا السؤال"
-                    style={{
-                      flexShrink: 0, padding: "0.3rem 0.75rem",
-                      background: "transparent", border: `1px solid ${pal.b}`,
-                      borderRadius: "0.45rem", color: pal.c,
-                      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-                      fontSize: "0.74rem", fontWeight: 600, cursor: "pointer",
-                      transition: "background 0.15s",
-                      marginTop: "0.1rem",
-                    }}
-                    onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = pal.bg; }}
-                    onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = "transparent"; }}
-                  >
-                    تعديل
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Footer actions */}
-          <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", justifyContent: "center", marginTop: "2rem" }}>
-            <button
-              onClick={() => setLocation("/")}
-              style={{
-                padding: "0.65rem 1.5rem", background: "var(--k-teal)", color: "var(--k-bg)",
-                border: "none", borderRadius: "999px",
-                fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-                fontSize: "0.9rem", fontWeight: 700, cursor: "pointer",
-              }}
-            >
-              الصفحة الرئيسية
-            </button>
-            <button
-              onClick={() => { setAnswers({}); setQIdx(0); setStep("form"); }}
-              style={{
-                padding: "0.65rem 1.5rem", background: "transparent", color: "var(--k-teal)",
-                border: "1px solid var(--k-teal-45)", borderRadius: "999px",
-                fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-                fontSize: "0.9rem", fontWeight: 600, cursor: "pointer",
-              }}
-            >
-              تقديم مبادرة أخرى
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div
@@ -1904,6 +1746,49 @@ export default function SubmitPage() {
     >
       {/* ── Shared Navbar ── */}
       <Navbar />
+
+      {/* ── Already-submitted modal ── */}
+      {alreadySubmitted && (
+        <div style={{
+          position: "fixed", inset: 0, zIndex: 9999,
+          background: "rgba(0,0,0,0.72)", backdropFilter: "blur(4px)",
+          display: "flex", alignItems: "center", justifyContent: "center",
+          padding: "1.5rem",
+        }}>
+          <div style={{
+            background: "var(--k-bg-card)", border: "1px solid var(--k-border)",
+            borderRadius: "1.25rem", padding: "2.5rem 2rem",
+            maxWidth: 420, width: "100%", textAlign: "center",
+            direction: "rtl", boxShadow: "0 8px 60px rgba(0,0,0,0.5)",
+          }}>
+            <div style={{
+              width: 56, height: 56, borderRadius: "50%", margin: "0 auto 1.25rem",
+              background: "var(--k-c-amber-bg)", border: "1.5px solid var(--k-c-amber-border)",
+              display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.5rem",
+            }}>⚠️</div>
+            <h3 style={{
+              fontFamily: "'KFUPM Display', sans-serif", fontWeight: 700,
+              fontSize: "1.25rem", color: "var(--k-fg)", margin: "0 0 0.65rem",
+            }}>لقد قمت بتقديم طلب مسبقًا</h3>
+            <p style={{
+              fontSize: "0.9rem", color: "var(--k-fg-muted)", lineHeight: 1.75, margin: "0 0 2rem",
+            }}>
+              لقد قمت بتقديم طلب مبادرة مسبقًا، ولا يمكن تقديم طلب جديد في الوقت الحالي.
+            </p>
+            <button
+              onClick={() => setLocation("/")}
+              style={{
+                padding: "0.7rem 2rem", background: "var(--k-teal)", color: "var(--k-bg)",
+                border: "none", borderRadius: "999px",
+                fontFamily: "'KFUPM Display', sans-serif",
+                fontSize: "0.95rem", fontWeight: 700, cursor: "pointer",
+              }}
+            >
+              العودة للصفحة الرئيسية
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ── Content ── */}
       <div style={{
@@ -2177,32 +2062,25 @@ export default function SubmitPage() {
                   {`يتبقى ${missingRequired.length} ${missingRequired.length === 1 ? "سؤال مطلوب" : "أسئلة مطلوبة"} — ارجع وأكمل الإجابات`}
                 </p>
               )}
-              {submitError && (
-                <p style={{ fontSize: "0.82rem", color: "var(--k-c-amber)", margin: 0 }}>{submitError}</p>
-              )}
               <button
                 onClick={handleSubmit}
-                disabled={submitting}
                 style={{
                   display: "flex", alignItems: "center", gap: "0.5rem",
-                  background: submitting ? "rgba(26,171,181,0.5)" : "var(--k-teal)",
+                  background: "var(--k-teal)",
                   color: "var(--k-bg)",
                   fontFamily: "'IBM Plex Sans Arabic', sans-serif",
                   fontSize: "0.92rem", fontWeight: 700,
                   padding: "0.65rem 1.4rem", borderRadius: "0.6rem",
-                  border: "none",
-                  cursor: submitting ? "default" : "pointer",
+                  border: "none", cursor: "pointer",
                   transition: "background 0.18s ease",
                 }}
-                onMouseEnter={e => { if (!submitting) (e.currentTarget as HTMLButtonElement).style.background = "rgba(26,171,181,0.8)"; }}
-                onMouseLeave={e => { if (!submitting) (e.currentTarget as HTMLButtonElement).style.background = "var(--k-teal)"; }}
+                onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(26,171,181,0.8)"; }}
+                onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = "var(--k-teal)"; }}
               >
-                {submitting ? "جارٍ الإرسال…" : "إرسال الطلب"}
-                {!submitting && (
-                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                    <path d="M5 3l4 4-4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                )}
+                مراجعة وإرسال الطلب
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                  <path d="M5 3l4 4-4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
               </button>
             </div>
           ) : (
