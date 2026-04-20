@@ -162,6 +162,26 @@ router.post("/users", async (req, res) => {
     return;
   }
 
+  const AR_RE = /^[\u0600-\u06FF\s]+$/;
+  const EN_RE = /^[A-Za-z\s]+$/;
+
+  if (typeof firstName !== "string" || !firstName.trim() || !AR_RE.test(firstName.trim())) {
+    res.status(400).json({ error: "firstNameAr must be non-empty and contain Arabic characters only", field: "firstName" });
+    return;
+  }
+  if (typeof lastName !== "string" || !lastName.trim() || !AR_RE.test(lastName.trim())) {
+    res.status(400).json({ error: "lastNameAr must be non-empty and contain Arabic characters only", field: "lastName" });
+    return;
+  }
+  if (typeof firstNameEn !== "string" || !firstNameEn.trim() || !EN_RE.test(firstNameEn.trim())) {
+    res.status(400).json({ error: "firstNameEn must be non-empty and contain Latin characters only", field: "firstNameEn" });
+    return;
+  }
+  if (typeof lastNameEn !== "string" || !lastNameEn.trim() || !EN_RE.test(lastNameEn.trim())) {
+    res.status(400).json({ error: "lastNameEn must be non-empty and contain Latin characters only", field: "lastNameEn" });
+    return;
+  }
+
   try {
     const emailCheck = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.email, email));
     if (emailCheck.length > 0) {
@@ -330,10 +350,37 @@ router.patch("/users/:id", requireUserAuth, async (req, res) => {
   const body = req.body as Record<string, unknown>;
   const updates: Partial<typeof usersTable.$inferInsert> = {};
 
-  if ("firstName"      in body && typeof body.firstName      === "string") updates.firstName      = body.firstName;
-  if ("lastName"       in body && typeof body.lastName       === "string") updates.lastName       = body.lastName;
-  if ("firstNameEn"    in body && typeof body.firstNameEn    === "string") updates.firstNameEn    = body.firstNameEn;
-  if ("lastNameEn"     in body && typeof body.lastNameEn     === "string") updates.lastNameEn     = body.lastNameEn;
+  const PATCH_AR_RE = /^[\u0600-\u06FF\s]+$/;
+  const PATCH_EN_RE = /^[A-Za-z\s]+$/;
+
+  if ("firstName" in body && typeof body.firstName === "string") {
+    if (!body.firstName.trim() || !PATCH_AR_RE.test(body.firstName.trim())) {
+      res.status(400).json({ error: "firstName must contain Arabic characters only", field: "firstName" });
+      return;
+    }
+    updates.firstName = body.firstName;
+  }
+  if ("lastName" in body && typeof body.lastName === "string") {
+    if (!body.lastName.trim() || !PATCH_AR_RE.test(body.lastName.trim())) {
+      res.status(400).json({ error: "lastName must contain Arabic characters only", field: "lastName" });
+      return;
+    }
+    updates.lastName = body.lastName;
+  }
+  if ("firstNameEn" in body && typeof body.firstNameEn === "string") {
+    if (!body.firstNameEn.trim() || !PATCH_EN_RE.test(body.firstNameEn.trim())) {
+      res.status(400).json({ error: "firstNameEn must contain Latin characters only", field: "firstNameEn" });
+      return;
+    }
+    updates.firstNameEn = body.firstNameEn;
+  }
+  if ("lastNameEn" in body && typeof body.lastNameEn === "string") {
+    if (!body.lastNameEn.trim() || !PATCH_EN_RE.test(body.lastNameEn.trim())) {
+      res.status(400).json({ error: "lastNameEn must contain Latin characters only", field: "lastNameEn" });
+      return;
+    }
+    updates.lastNameEn = body.lastNameEn;
+  }
   if ("phone"          in body && typeof body.phone          === "string") updates.phone          = body.phone;
   if ("gender"         in body) updates.gender         = (typeof body.gender         === "string" ? body.gender         : null) ?? undefined;
   if ("studentId"      in body) updates.studentId      = (typeof body.studentId      === "string" ? body.studentId      : null) ?? undefined;
