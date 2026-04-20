@@ -57,8 +57,14 @@ export default function SignUpPage() {
   const [category, setCategory]   = useState<Category>(null);
   const [showPopup, setShowPopup] = useState(false);
 
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName]   = useState("");
+  const [firstName, setFirstName]       = useState("");
+  const [lastName, setLastName]         = useState("");
+  const [firstNameEn, setFirstNameEn]   = useState("");
+  const [lastNameEn, setLastNameEn]     = useState("");
+  const [firstNameErr, setFirstNameErr]     = useState("");
+  const [lastNameErr, setLastNameErr]       = useState("");
+  const [firstNameEnErr, setFirstNameEnErr] = useState("");
+  const [lastNameEnErr, setLastNameEnErr]   = useState("");
   const [email, setEmail]         = useState("");
   const [phone, setPhone]         = useState("");
   const [password, setPassword]   = useState("");
@@ -154,8 +160,14 @@ export default function SignUpPage() {
     e.preventDefault();
     setError("");
 
-    if (!firstName.trim()) { setError(t("signup.errFirstName")); return; }
-    if (!lastName.trim())  { setError(t("signup.errLastName")); return; }
+    const AR_RE = /^[\u0600-\u06FF\s]+$/;
+    const EN_RE = /^[A-Za-z\s]+$/;
+    let nameOk = true;
+    if (!firstName.trim()) { setFirstNameErr(t("signup.errFirstName")); nameOk = false; } else if (!AR_RE.test(firstName.trim())) { setFirstNameErr(t("signup.errFirstNameArOnly")); nameOk = false; } else { setFirstNameErr(""); }
+    if (!lastName.trim())  { setLastNameErr(t("signup.errLastName")); nameOk = false; }  else if (!AR_RE.test(lastName.trim()))  { setLastNameErr(t("signup.errLastNameArOnly")); nameOk = false; }  else { setLastNameErr(""); }
+    if (!firstNameEn.trim()) { setFirstNameEnErr(t("signup.errFirstNameEn")); nameOk = false; } else if (!EN_RE.test(firstNameEn.trim())) { setFirstNameEnErr(t("signup.errFirstNameEnOnly")); nameOk = false; } else { setFirstNameEnErr(""); }
+    if (!lastNameEn.trim())  { setLastNameEnErr(t("signup.errLastNameEn")); nameOk = false; }  else if (!EN_RE.test(lastNameEn.trim()))  { setLastNameEnErr(t("signup.errLastNameEnOnly")); nameOk = false; }  else { setLastNameEnErr(""); }
+    if (!nameOk) return;
     if (!gender)           { setError(t("signup.errGender")); return; }
     if (!isValidEmail(email)) { setError(t("signup.errEmail")); return; }
 
@@ -238,6 +250,8 @@ export default function SignUpPage() {
       const user = await registerUser({
         firstName: firstName.trim(),
         lastName: lastName.trim(),
+        firstNameEn: firstNameEn.trim(),
+        lastNameEn: lastNameEn.trim(),
         email,
         phone: `+966${phone.trim()}`,
         password,
@@ -711,16 +725,68 @@ export default function SignUpPage() {
                   </span>
                 </div>
 
-                {/* Name — two fields */}
+                {/* Name — Arabic row */}
                 <div style={{ display: "flex", gap: "0.75rem" }}>
-                  <Field label={t("signup.firstName")} style={{ flex: 1 }}>
-                    <input type="text" value={firstName} onChange={e => setFirstName(e.target.value)}
-                      placeholder={t("signup.firstNamePh")} style={inputStyle} />
-                  </Field>
-                  <Field label={t("signup.lastName")} style={{ flex: 1 }}>
-                    <input type="text" value={lastName} onChange={e => setLastName(e.target.value)}
-                      placeholder={t("signup.lastNamePh")} style={inputStyle} />
-                  </Field>
+                  <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+                    <Field label={t("signup.firstName")} style={{ flex: 1 }}>
+                      <input type="text" value={firstName}
+                        onChange={e => { setFirstName(e.target.value); setFirstNameErr(""); }}
+                        onBlur={() => {
+                          const AR_RE = /^[\u0600-\u06FF\s]+$/;
+                          if (!firstName.trim()) setFirstNameErr(t("signup.errFirstName"));
+                          else if (!AR_RE.test(firstName.trim())) setFirstNameErr(t("signup.errFirstNameArOnly"));
+                          else setFirstNameErr("");
+                        }}
+                        placeholder={t("signup.firstNamePh")} style={{ ...inputStyle, borderColor: firstNameErr ? "rgba(239,68,68,0.6)" : undefined }} />
+                    </Field>
+                    {firstNameErr && <span style={{ fontSize: "0.78rem", color: "var(--k-c-orange)", marginTop: "-0.2rem" }}>{firstNameErr}</span>}
+                  </div>
+                  <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+                    <Field label={t("signup.lastName")} style={{ flex: 1 }}>
+                      <input type="text" value={lastName}
+                        onChange={e => { setLastName(e.target.value); setLastNameErr(""); }}
+                        onBlur={() => {
+                          const AR_RE = /^[\u0600-\u06FF\s]+$/;
+                          if (!lastName.trim()) setLastNameErr(t("signup.errLastName"));
+                          else if (!AR_RE.test(lastName.trim())) setLastNameErr(t("signup.errLastNameArOnly"));
+                          else setLastNameErr("");
+                        }}
+                        placeholder={t("signup.lastNamePh")} style={{ ...inputStyle, borderColor: lastNameErr ? "rgba(239,68,68,0.6)" : undefined }} />
+                    </Field>
+                    {lastNameErr && <span style={{ fontSize: "0.78rem", color: "var(--k-c-orange)", marginTop: "-0.2rem" }}>{lastNameErr}</span>}
+                  </div>
+                </div>
+
+                {/* Name — English row */}
+                <div style={{ display: "flex", gap: "0.75rem" }}>
+                  <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+                    <Field label={t("signup.firstNameEn")} style={{ flex: 1 }}>
+                      <input type="text" value={firstNameEn}
+                        onChange={e => { setFirstNameEn(e.target.value); setFirstNameEnErr(""); }}
+                        onBlur={() => {
+                          const EN_RE = /^[A-Za-z\s]+$/;
+                          if (!firstNameEn.trim()) setFirstNameEnErr(t("signup.errFirstNameEn"));
+                          else if (!EN_RE.test(firstNameEn.trim())) setFirstNameEnErr(t("signup.errFirstNameEnOnly"));
+                          else setFirstNameEnErr("");
+                        }}
+                        placeholder={t("signup.firstNameEnPh")} style={{ ...inputStyle, direction: "ltr", textAlign: dir === "rtl" ? "right" : "left", borderColor: firstNameEnErr ? "rgba(239,68,68,0.6)" : undefined }} />
+                    </Field>
+                    {firstNameEnErr && <span style={{ fontSize: "0.78rem", color: "var(--k-c-orange)", marginTop: "-0.2rem" }}>{firstNameEnErr}</span>}
+                  </div>
+                  <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+                    <Field label={t("signup.lastNameEn")} style={{ flex: 1 }}>
+                      <input type="text" value={lastNameEn}
+                        onChange={e => { setLastNameEn(e.target.value); setLastNameEnErr(""); }}
+                        onBlur={() => {
+                          const EN_RE = /^[A-Za-z\s]+$/;
+                          if (!lastNameEn.trim()) setLastNameEnErr(t("signup.errLastNameEn"));
+                          else if (!EN_RE.test(lastNameEn.trim())) setLastNameEnErr(t("signup.errLastNameEnOnly"));
+                          else setLastNameEnErr("");
+                        }}
+                        placeholder={t("signup.lastNameEnPh")} style={{ ...inputStyle, direction: "ltr", textAlign: dir === "rtl" ? "right" : "left", borderColor: lastNameEnErr ? "rgba(239,68,68,0.6)" : undefined }} />
+                    </Field>
+                    {lastNameEnErr && <span style={{ fontSize: "0.78rem", color: "var(--k-c-orange)", marginTop: "-0.2rem" }}>{lastNameEnErr}</span>}
+                  </div>
                 </div>
 
                 {/* Gender */}
