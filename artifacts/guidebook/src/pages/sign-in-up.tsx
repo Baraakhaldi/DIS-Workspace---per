@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { loginUser } from "@/lib/api";
+import { useLanguage } from "@/lib/i18n";
 
 const USER_KEY = "k_user_auth";
 
@@ -50,6 +51,8 @@ export function signOut() {
 
 export default function SignInPage() {
   const [, setLocation] = useLocation();
+  const { t, dir } = useLanguage();
+
   const returnTo = (() => {
     try {
       const u = new URL(window.location.href);
@@ -67,8 +70,8 @@ export default function SignInPage() {
     e.preventDefault();
     setError("");
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) { setError("الرجاء إدخال بريد إلكتروني صحيح."); return; }
-    if (!password)               { setError("الرجاء إدخال كلمة المرور."); return; }
+    if (!emailRegex.test(email)) { setError(t("signIn.error.invalid")); return; }
+    if (!password)               { setError(t("signIn.error.invalid")); return; }
     setLoading(true);
 
     try {
@@ -84,7 +87,7 @@ export default function SignInPage() {
       dispatchAuthChange();
       setLocation(returnTo);
     } catch {
-      setError("البريد الإلكتروني أو كلمة المرور غير صحيحة. إذا لم يكن لديك حساب، يرجى إنشاء حساب جديد.");
+      setError(t("signIn.error.invalid"));
       setLoading(false);
     }
   }
@@ -99,14 +102,14 @@ export default function SignInPage() {
     color: "var(--k-fg)",
     outline: "none",
     direction: "ltr",
-    textAlign: "right" as const,
+    textAlign: dir === "rtl" ? "right" : "left",
     width: "100%",
     boxSizing: "border-box" as const,
   };
 
   return (
     <div
-      dir="rtl"
+      dir={dir}
       style={{
         minHeight: "100vh",
         background: "var(--k-bg)",
@@ -147,37 +150,37 @@ export default function SignInPage() {
             fontSize: "1.4rem", fontWeight: 800,
             color: "var(--k-fg)", margin: 0,
           }}>
-            تسجيل الدخول
+            {t("signIn.title")}
           </h1>
           <p style={{ fontSize: "0.84rem", color: "var(--k-fg-60)", margin: "0.4rem 0 0" }}>
-            أدخل بياناتك للمتابعة
+            {t("signIn.subtitle")}
           </p>
         </div>
 
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
             <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-82)" }}>
-              البريد الإلكتروني
+              {t("signIn.email")}
             </label>
             <input
               type="email"
               value={email}
               onChange={e => setEmail(e.target.value)}
-              placeholder="example@kfupm.edu.sa"
+              placeholder={t("signIn.emailPlaceholder")}
               style={inputStyle}
             />
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
             <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-82)" }}>
-              كلمة المرور
+              {t("signIn.password")}
             </label>
             <div style={{ position: "relative" }}>
               <input
                 type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={e => setPassword(e.target.value)}
-                placeholder="أدخل كلمة المرور"
+                placeholder={t("signIn.passwordPlaceholder")}
                 style={{ ...inputStyle, paddingLeft: "2.8rem" }}
               />
               <button
@@ -243,7 +246,7 @@ export default function SignInPage() {
               transition: "background 0.18s ease",
             }}
           >
-            {loading ? "جارٍ التحقق…" : "تسجيل الدخول"}
+            {loading ? t("signIn.loading") : t("signIn.submit")}
           </button>
         </form>
 
@@ -253,7 +256,7 @@ export default function SignInPage() {
           color: "var(--k-fg-60)",
           margin: 0,
         }}>
-          ليس لديك حساب؟{" "}
+          {t("signIn.noAccount")}{" "}
           <button
             onClick={() => setLocation(`/sign-up${returnTo !== "/apply" ? `?returnTo=${encodeURIComponent(returnTo)}` : ""}`)}
             style={{
@@ -269,7 +272,7 @@ export default function SignInPage() {
               textUnderlineOffset: "3px",
             }}
           >
-            أنشئ حسابك
+            {t("signIn.createAccount")}
           </button>
         </p>
       </div>

@@ -4,6 +4,7 @@ import { Navbar } from "@/components/Navbar";
 import { submitInitiative, userUpdateInitiative } from "@/lib/api";
 import { getUserSession } from "@/pages/sign-in-up";
 import { useUserInitiativeContext } from "@/contexts/UserInitiativeContext";
+import { useLanguage } from "@/lib/i18n";
 
 const EDIT_ID_KEY = "k_submit_edit_id";
 
@@ -20,29 +21,21 @@ const PAL = [
 ] as const;
 
 const REVIEW_QUESTIONS = [
-  { id: "q0",  num: 1,  label: "نوع المبادرة بشكل عام",              section: "التصنيف" },
-  { id: "q1",  num: 2,  label: "التقديم لتسجيل",                      section: "التصنيف" },
-  { id: "q2",  num: 3,  label: "أصالة المُبادرة",                      section: "التصنيف" },
-  { id: "q4",  num: 4,  label: "اسم المُبادرة",                        section: "بيانات المُبادرة" },
-  { id: "q8",  num: 5,  label: "عدد فريق العمل - القادة",               section: "بيانات الفريق" },
-  { id: "q9",  num: 6,  label: "وصف عن المُبادرة",                      section: "تفاصيل المبادرة" },
-  { id: "q10", num: 7,  label: "القضية التي تعالجها المُبادرة",          section: "تفاصيل المبادرة" },
-  { id: "q11", num: 8,  label: "البيانات الداعمة",                      section: "تفاصيل المبادرة" },
-  { id: "q12", num: 9,  label: "عنصر الابتكار في المُبادرة",             section: "تفاصيل المبادرة" },
-  { id: "q13", num: 10, label: "التمايز عن المبادرات السابقة",           section: "تفاصيل المبادرة" },
-  { id: "q14", num: 11, label: "أهداف المُبادرة",                        section: "تفاصيل المبادرة" },
-  { id: "q15", num: 12, label: "تاريخ إطلاق المُبادرة",                  section: "الجدول الزمني" },
-  { id: "q16", num: 13, label: "ملف المُبادرة",                          section: "الملفات المرفقة" },
+  { id: "q0",  num: 1,  labelKey: "submitEdit.rl.q0"  },
+  { id: "q1",  num: 2,  labelKey: "submitEdit.rl.q1"  },
+  { id: "q2",  num: 3,  labelKey: "submitEdit.rl.q2"  },
+  { id: "q4",  num: 4,  labelKey: "submitEdit.rl.q4"  },
+  { id: "q8",  num: 5,  labelKey: "submitEdit.rl.q8"  },
+  { id: "q9",  num: 6,  labelKey: "submitEdit.rl.q9"  },
+  { id: "q10", num: 7,  labelKey: "submitEdit.rl.q10" },
+  { id: "q11", num: 8,  labelKey: "submitEdit.rl.q11" },
+  { id: "q12", num: 9,  labelKey: "submitEdit.rl.q12" },
+  { id: "q13", num: 10, labelKey: "submitEdit.rl.q13" },
+  { id: "q14", num: 11, labelKey: "submitEdit.rl.q14" },
+  { id: "q15", num: 12, labelKey: "submitEdit.rl.q15" },
+  { id: "q16", num: 13, labelKey: "submitEdit.rl.q16" },
 ];
 
-const ANSWER_LABELS: Record<string, string> = {
-  q0: "نوع المبادرة", q1: "التقديم لتسجيل", q2: "أصالة المُبادرة",
-  q4: "اسم المُبادرة", q8: "عدد فريق العمل",
-  q9: "وصف المُبادرة", q10: "القضية التي تعالجها المبادرة",
-  q11: "البيانات الداعمة", q12: "عنصر الابتكار",
-  q13: "التمايز عن المبادرات السابقة", q14: "أهداف المُبادرة",
-  q15: "تاريخ الإطلاق", q16: "ملف المُبادرة",
-};
 
 export default function SubmitEditPage() {
   const [, setLocation] = useLocation();
@@ -53,6 +46,7 @@ export default function SubmitEditPage() {
   const [done, setDone] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const { reload: reloadInitiative } = useUserInitiativeContext();
+  const { t, dir, lang } = useLanguage();
 
   useEffect(() => {
     if (!localStorage.getItem("k_user_auth")) {
@@ -78,22 +72,21 @@ export default function SubmitEditPage() {
     setConfirmError(null);
     try {
       const getStr = (id: string) => (answers[id] as string) ?? "";
-      const name        = getStr("q4") || "بدون اسم";
+      const name        = getStr("q4") || (lang === "ar" ? "بدون اسم" : "Untitled");
       const description = getStr("q9");
       const category    = getStr("q0") || getStr("q1") || "other";
-      const teamSize    = getStr("q8") || "غير محدد";
-      const budget      = getStr("q10") || "غير محدد";
+      const teamSize    = getStr("q8") || (lang === "ar" ? "غير محدد" : "Unspecified");
+      const budget      = getStr("q10") || (lang === "ar" ? "غير محدد" : "Unspecified");
 
       const answersJson: Record<string, { label: string; value: string }> = {};
       for (const [k, v] of Object.entries(answers)) {
         answersJson[k] = {
-          label: ANSWER_LABELS[k] ?? k,
+          label: k,
           value: Array.isArray(v) ? (v as string[]).join(", ") : (v as string),
         };
       }
 
       const session = getUserSession();
-
       const editId = sessionStorage.getItem(EDIT_ID_KEY);
       if (editMode && editId) {
         await userUpdateInitiative(Number(editId), {
@@ -119,7 +112,7 @@ export default function SubmitEditPage() {
       setDone(true);
     } catch (err) {
       console.error("[submit-edit confirm]", err);
-      setConfirmError("حدث خطأ أثناء إرسال الطلب. يرجى المحاولة مرة أخرى.");
+      setConfirmError(t("submitEdit.error"));
     } finally {
       setConfirming(false);
     }
@@ -136,7 +129,7 @@ export default function SubmitEditPage() {
         <div style={{
           flex: 1, display: "flex", flexDirection: "column",
           alignItems: "center", justifyContent: "center",
-          padding: "3rem 1.5rem", direction: "rtl", textAlign: "center",
+          padding: "3rem 1.5rem", direction: dir, textAlign: "center",
           gap: "0",
         }}>
           <div style={{
@@ -148,14 +141,12 @@ export default function SubmitEditPage() {
           <h2 style={{
             fontFamily: "'KFUPM Display', sans-serif", fontWeight: 700,
             fontSize: "1.75rem", color: "var(--k-fg)", margin: "0 0 1rem",
-          }}>{editMode ? "تم تحديث مبادرتك بنجاح" : "تم إرسال مبادرتك بنجاح"}</h2>
+          }}>{editMode ? t("submitEdit.successTitleEdit") : t("submitEdit.successTitle")}</h2>
           <p style={{
             fontSize: "0.95rem", color: "var(--k-fg-muted)", lineHeight: 1.85,
             margin: "0 0 2.5rem", maxWidth: 540,
           }}>
-            {editMode
-              ? "تم حفظ تعديلاتك. يمكنك الاطلاع على تفاصيل مبادرتك من صفحة المبادرة."
-              : "شكرًا لتقديمك. سيتم مراجعة طلبك من قبل مسؤولي المبادرة، وخلال هذه الفترة يمكنك الاطلاع على كتيب جدير سيساعدك في إدارة المبادرة بإذن الله في حال تم قبولك."}
+            {editMode ? t("submitEdit.successDescEdit") : t("submitEdit.successDesc")}
           </p>
           <button
             onClick={() => setLocation(editMode ? "/user/initiative" : "/guidebook")}
@@ -168,7 +159,7 @@ export default function SubmitEditPage() {
               boxShadow: "0 4px 20px rgba(26,171,181,0.3)",
             }}
           >
-            {editMode ? "عرض المبادرة" : "كتيب جدير"}
+            {editMode ? t("submitEdit.viewInitiative") : t("submitEdit.goGuidebook")}
           </button>
         </div>
       </div>
@@ -187,7 +178,7 @@ export default function SubmitEditPage() {
       <div style={{
         flex: 1, display: "flex", flexDirection: "column",
         alignItems: "center", padding: "2.5rem 1.5rem 5rem",
-        direction: "rtl",
+        direction: dir,
       }}>
         {/* Header */}
         <div style={{ width: "100%", maxWidth: 760, marginBottom: "2rem", textAlign: "center" }}>
@@ -197,14 +188,14 @@ export default function SubmitEditPage() {
             borderRadius: "999px", fontSize: "0.74rem", fontWeight: 700,
             color: "var(--k-c-amber)", letterSpacing: "0.06em", marginBottom: "1rem",
           }}>
-            مراجعة الطلب — الخطوة الأخيرة
+            {t("submitEdit.badge")}
           </span>
           <h1 style={{
             fontFamily: "'KFUPM Display', sans-serif", fontWeight: 700,
             fontSize: "1.75rem", color: "var(--k-fg)", margin: "0 0 0.65rem",
-          }}>راجع إجاباتك قبل الإرسال</h1>
+          }}>{t("submitEdit.title")}</h1>
           <p style={{ fontSize: "0.9rem", color: "var(--k-fg-muted)", margin: 0, lineHeight: 1.75 }}>
-            اقرأ جميع إجاباتك بعناية. يمكنك تعديل أي سؤال ثم العودة هنا للتأكيد النهائي.
+            {t("submitEdit.desc")}
           </p>
         </div>
 
@@ -223,7 +214,7 @@ export default function SubmitEditPage() {
             fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.06em",
             color: "var(--k-teal)", textTransform: "uppercase" as const,
           }}>
-            ملخص الطلب — {REVIEW_QUESTIONS.length} سؤال
+            {t("submitEdit.summary")} — {REVIEW_QUESTIONS.length} {t("submitEdit.question")}
           </div>
 
           {REVIEW_QUESTIONS.map((q, idx) => {
@@ -256,7 +247,7 @@ export default function SubmitEditPage() {
                     fontSize: "0.72rem", fontWeight: 700, marginBottom: "0.25rem",
                     color: isEmpty ? "rgba(239,68,68,0.7)" : "var(--k-fg-faint)",
                   }}>
-                    {q.label}{isEmpty ? " — ناقص ⚠" : ""}
+                    {t(q.labelKey)}{isEmpty ? ` — ${t("submitEdit.missing")}` : ""}
                   </div>
                   <div style={{
                     fontSize: "0.9rem",
@@ -282,27 +273,25 @@ export default function SubmitEditPage() {
                   onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = isEmpty ? "rgba(239,68,68,0.08)" : pal.bg; }}
                   onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = "transparent"; }}
                 >
-                  تعديل
+                  {t("submitEdit.edit")}
                 </button>
               </div>
             );
           })}
         </div>
 
-        {/* Error */}
         {confirmError && (
           <div style={{
             width: "100%", maxWidth: 760, marginBottom: "1.25rem",
             padding: "0.75rem 1.25rem", background: "var(--k-c-orange-bg)",
             border: "1px solid var(--k-c-orange-border)", borderRadius: "0.75rem",
             color: "var(--k-c-orange)", fontSize: "0.88rem", fontWeight: 600,
-            direction: "rtl",
+            direction: dir,
           }}>
             ⚠ {confirmError}
           </div>
         )}
 
-        {/* Confirm button */}
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.75rem" }}>
           <button
             onClick={handleConfirm}
@@ -318,7 +307,7 @@ export default function SubmitEditPage() {
               boxShadow: confirming ? "none" : "0 4px 20px rgba(26,171,181,0.35)",
             }}
           >
-            {confirming ? "جارٍ الإرسال…" : "تأكيد طلب الإرسال"}
+            {confirming ? t("submitEdit.confirming") : t("submitEdit.confirm")}
           </button>
           <button
             onClick={() => setLocation("/submit")}
@@ -329,7 +318,7 @@ export default function SubmitEditPage() {
               fontSize: "0.84rem", fontWeight: 500, cursor: "pointer",
             }}
           >
-            ← العودة للتعديل
+            {t("submitEdit.backToEdit")}
           </button>
         </div>
       </div>

@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { registerUser, checkEmail, checkPhone, checkStudentId, loginUser } from "@/lib/api";
 import { type UserSession, dispatchAuthChange } from "@/pages/sign-in-up";
 import { useTheme } from "@/lib/theme-context";
+import { useLanguage } from "@/lib/i18n";
 
 const USER_KEY = "k_user_auth";
 
@@ -43,6 +44,7 @@ function isValidEmail(email: string): boolean {
 
 export default function SignUpPage() {
   const { isDark } = useTheme();
+  const { t, lang, dir } = useLanguage();
   const [, setLocation] = useLocation();
   const returnTo = (() => {
     try {
@@ -97,7 +99,7 @@ export default function SignUpPage() {
     try {
       const res = await checkEmail(email);
       if (res.exists) {
-        setEmailError("هذا البريد الإلكتروني مستخدم بالفعل");
+        setEmailError(t("signup.errEmailUsed"));
       } else {
         setEmailError("");
       }
@@ -114,7 +116,7 @@ export default function SignUpPage() {
     try {
       const res = await checkPhone(`+966${phone.trim()}`);
       if (res.exists) {
-        setPhoneError("رقم الجوال مستخدم بالفعل");
+        setPhoneError(t("signup.errPhoneUsed"));
       } else {
         setPhoneError("");
       }
@@ -152,17 +154,17 @@ export default function SignUpPage() {
     e.preventDefault();
     setError("");
 
-    if (!firstName.trim()) { setError("الرجاء إدخال الاسم الأول."); return; }
-    if (!lastName.trim())  { setError("الرجاء إدخال اسم العائلة."); return; }
-    if (!gender)           { setError("الرجاء تحديد الجنس."); return; }
-    if (!isValidEmail(email)) { setError("الرجاء إدخال بريد إلكتروني صحيح (مثال: name@domain.com)."); return; }
+    if (!firstName.trim()) { setError(t("signup.errFirstName")); return; }
+    if (!lastName.trim())  { setError(t("signup.errLastName")); return; }
+    if (!gender)           { setError(t("signup.errGender")); return; }
+    if (!isValidEmail(email)) { setError(t("signup.errEmail")); return; }
 
     let resolvedEmailError = emailError;
     if (!resolvedEmailError && !checkingEmail) {
       try {
         const res = await checkEmail(email);
         if (res.exists) {
-          resolvedEmailError = "هذا البريد الإلكتروني مستخدم بالفعل";
+          resolvedEmailError = t("signup.errEmailUsed");
           setEmailError(resolvedEmailError);
         }
       } catch { /* ignore */ }
@@ -170,10 +172,10 @@ export default function SignUpPage() {
     if (resolvedEmailError) { setError(resolvedEmailError); return; }
 
     if (!phone.trim()) {
-      setError("رقم الجوال مطلوب."); return;
+      setError(t("signup.errPhoneRequired")); return;
     }
     if (!/^\d{9}$/.test(phone.trim())) {
-      setError("رقم الجوال يجب أن يكون 9 أرقام فقط بدون مفتاح الدولة."); return;
+      setError(t("signup.errPhone9")); return;
     }
 
     let resolvedPhoneError = phoneError;
@@ -181,15 +183,15 @@ export default function SignUpPage() {
       try {
         const res = await checkPhone(`+966${phone.trim()}`);
         if (res.exists) {
-          resolvedPhoneError = "رقم الجوال مستخدم بالفعل";
+          resolvedPhoneError = t("signup.errPhoneUsed");
           setPhoneError(resolvedPhoneError);
         }
       } catch { /* ignore */ }
     }
     if (resolvedPhoneError) { setError(resolvedPhoneError); return; }
 
-    if (password.length < 6) { setError("كلمة المرور يجب أن تكون 6 أحرف على الأقل."); return; }
-    if (password !== confirm) { setError("كلمتا المرور غير متطابقتين."); return; }
+    if (password.length < 6) { setError(t("signup.errPassword6")); return; }
+    if (password !== confirm) { setError(t("signup.errPasswordMatch")); return; }
 
     if (category === "petroleum") {
       setStep(3);
@@ -202,8 +204,8 @@ export default function SignUpPage() {
     e?.preventDefault();
     setError("");
     if (category === "petroleum") {
-      if (!studentId.trim())          { setError("الرجاء إدخال الايدي الجامعي."); return; }
-      if (!/^\d{9}$/.test(studentId.trim())) { setError("الايدي الجامعي يجب أن يتكون من 9 أرقام فقط."); return; }
+      if (!studentId.trim())          { setError(t("signup.errSidRequired")); return; }
+      if (!/^\d{9}$/.test(studentId.trim())) { setError(t("signup.errSid9")); return; }
 
       let resolvedSidError = sidError;
       if (resolvedSidError !== "exists" && !checkingSid) {
@@ -215,12 +217,12 @@ export default function SignUpPage() {
           }
         } catch { /* ignore */ }
       }
-      if (resolvedSidError === "exists") { setError("معرف المستخدم مستخدم بالفعل"); return; }
+      if (resolvedSidError === "exists") { setError(t("signup.errSidUsed")); return; }
 
-      if (!gradYear)                  { setError("الرجاء اختيار سنة التخرج."); return; }
-      if (!major)                     { setError("الرجاء اختيار التخصص."); return; }
-      if (!hours261)                  { setError("الرجاء إدخال عدد ساعات ترم 261."); return; }
-      if (!hours262)                  { setError("الرجاء إدخال عدد ساعات ترم 262."); return; }
+      if (!gradYear)                  { setError(t("signup.errGradYear")); return; }
+      if (!major)                     { setError(t("signup.errMajor")); return; }
+      if (!hours261)                  { setError(t("signup.errHours261")); return; }
+      if (!hours262)                  { setError(t("signup.errHours262")); return; }
     }
     await doSubmit();
   }
@@ -267,18 +269,18 @@ export default function SignUpPage() {
     } catch (err) {
       const msg = err instanceof Error ? err.message : "";
       if (msg === "email_exists") {
-        setEmailError("هذا البريد الإلكتروني مستخدم بالفعل");
+        setEmailError(t("signup.errEmailUsed"));
         setStep(2);
-        setError("هذا البريد الإلكتروني مستخدم بالفعل");
+        setError(t("signup.errEmailUsed"));
       } else if (msg === "phone_exists") {
-        setPhoneError("رقم الجوال مستخدم بالفعل");
+        setPhoneError(t("signup.errPhoneUsed"));
         setStep(2);
-        setError("رقم الجوال مستخدم بالفعل");
+        setError(t("signup.errPhoneUsed"));
       } else if (msg === "student_id_exists") {
         setSidError("exists");
-        setError("معرف المستخدم مستخدم بالفعل");
+        setError(t("signup.errSidUsed"));
       } else {
-        setError("تعذّر إنشاء الحساب. تأكد من الاتصال بالشبكة وحاول مجدداً.");
+        setError(t("signup.errNetwork"));
       }
       setLoading(false);
     }
@@ -293,7 +295,7 @@ export default function SignUpPage() {
     fontSize: "0.92rem",
     color: "var(--k-fg)",
     outline: "none",
-    direction: "rtl",
+    direction: dir,
     width: "100%",
     boxSizing: "border-box" as const,
   };
@@ -343,7 +345,7 @@ export default function SignUpPage() {
 
   return (
     <div
-      dir="rtl"
+      dir={dir}
       style={{
         minHeight: "100vh",
         background: "var(--k-bg)",
@@ -412,10 +414,10 @@ export default function SignUpPage() {
                   fontSize: "1.2rem", fontWeight: 800,
                   color: "var(--k-fg)", margin: "0 0 0.5rem",
                 }}>
-                  هذا الخيار غير متاح حاليًا
+                  {t("signup.partnerUnavailTitle")}
                 </h2>
                 <p style={{ fontSize: "0.88rem", color: "var(--k-fg-60)", margin: 0 }}>
-                  التسجيل كشريك أو راعٍ غير مفعّل في الوقت الحالي. يرجى التواصل معنا مباشرةً للمزيد من المعلومات.
+                  {t("signup.partnerUnavailDesc")}
                 </p>
               </div>
               <button
@@ -432,7 +434,7 @@ export default function SignUpPage() {
                   cursor: "pointer",
                 }}
               >
-                حسنًا
+                {t("signup.ok")}
               </button>
             </motion.div>
           </motion.div>
@@ -489,17 +491,17 @@ export default function SignUpPage() {
                   marginBottom: "1rem",
                 }}>
                   <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--k-teal)", display: "block" }} />
-                  <span style={{ fontSize: "0.78rem", color: "var(--k-teal)", fontWeight: 600 }}>الخطوة ١ من ٣</span>
+                  <span style={{ fontSize: "0.78rem", color: "var(--k-teal)", fontWeight: 600 }}>{t("signup.step1of3")}</span>
                 </div>
                 <h1 style={{
                   fontFamily: "'KFUPM Display', sans-serif",
                   fontSize: "1.7rem", fontWeight: 800,
                   color: "var(--k-fg)", margin: "0 0 0.5rem",
                 }}>
-                  من أي فئة؟
+                  {t("signup.whichCategory")}
                 </h1>
                 <p style={{ fontSize: "0.88rem", color: "var(--k-fg-60)", margin: 0 }}>
-                  اختر الفئة التي تنتمي إليها لتحديد نوع حسابك
+                  {t("signup.categoryDesc")}
                 </p>
               </div>
 
@@ -507,8 +509,8 @@ export default function SignUpPage() {
                 {[
                   {
                     key: "petroleum" as Category,
-                    label: "بتروليـ/ـة",
-                    desc: "طالب أو طالبة في جامعة الملك فهد للبترول والمعادن",
+                    label: t("signup.catPetrolLabel"),
+                    desc: t("signup.catPetrolDesc"),
                     color: "var(--k-c-teal)",
                     bg: "var(--k-c-teal-bg)",
                     border: "var(--k-c-teal-border)",
@@ -520,8 +522,8 @@ export default function SignUpPage() {
                   },
                   {
                     key: "partner" as Category,
-                    label: "شريك / راعي",
-                    desc: "جهة شريكة أو راعية للفعاليات والمبادرات",
+                    label: t("signup.catPartnerLabel"),
+                    desc: t("signup.catPartnerDesc"),
                     color: "var(--k-c-purple)",
                     bg: "var(--k-c-purple-bg)",
                     border: "var(--k-c-purple-border)",
@@ -533,8 +535,8 @@ export default function SignUpPage() {
                   },
                   {
                     key: "visitor" as Category,
-                    label: "زائر",
-                    desc: "زائر أو حضور من خارج الجامعة",
+                    label: t("signup.catVisitorLabel"),
+                    desc: t("signup.catVisitorDesc"),
                     color: "var(--k-c-blue)",
                     bg: "var(--k-c-blue-bg)",
                     border: "var(--k-c-blue-border)",
@@ -558,8 +560,8 @@ export default function SignUpPage() {
                       border: "1px solid var(--k-border)",
                       borderRadius: "1rem",
                       cursor: "pointer",
-                      textAlign: "right",
-                      direction: "rtl",
+                      textAlign: dir === "rtl" ? "right" : "left",
+                      direction: dir,
                       transition: "all 0.18s ease",
                       width: "100%",
                     }}
@@ -604,7 +606,7 @@ export default function SignUpPage() {
               </div>
 
               <p style={{ textAlign: "center", fontSize: "0.88rem", color: "var(--k-fg-60)", margin: 0 }}>
-                لديك حساب؟{" "}
+                {t("signup.haveAccount")}{" "}
                 <button
                   onClick={() => setLocation("/sign-in")}
                   style={{
@@ -617,7 +619,7 @@ export default function SignUpPage() {
                     textUnderlineOffset: "3px",
                   }}
                 >
-                  سجّل الدخول
+                  {t("signup.signIn")}
                 </button>
               </p>
             </motion.div>
@@ -653,7 +655,7 @@ export default function SignUpPage() {
                 }}>
                   <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--k-teal)", display: "block" }} />
                   <span style={{ fontSize: "0.78rem", color: "var(--k-teal)", fontWeight: 600 }}>
-                    {category === "petroleum" ? "الخطوة ٢ من ٣" : "الخطوة ٢ من ٢"}
+                    {category === "petroleum" ? t("signup.step2of3") : t("signup.step2of2")}
                   </span>
                 </div>
                 <h1 style={{
@@ -661,10 +663,10 @@ export default function SignUpPage() {
                   fontSize: "1.4rem", fontWeight: 800,
                   color: "var(--k-fg)", margin: "0 0 0.3rem",
                 }}>
-                  المعلومات الشخصية
+                  {t("signup.personalTitle")}
                 </h1>
                 <p style={{ fontSize: "0.84rem", color: "var(--k-fg-60)", margin: 0 }}>
-                  {category === "petroleum" ? "بيانات حسابك كطالب/ة" : "بيانات حسابك كزائر"}
+                  {category === "petroleum" ? t("signup.asStudent") : t("signup.asVisitor")}
                 </p>
               </div>
 
@@ -705,31 +707,31 @@ export default function SignUpPage() {
                   <input ref={avatarInputRef} type="file" accept="image/*"
                     onChange={handleAvatarChange} style={{ display: "none" }} />
                   <span style={{ fontSize: "0.76rem", color: "var(--k-fg-50)" }}>
-                    {avatarPreview ? "اضغط لتغيير الصورة" : "إضافة صورة (اختياري)"}
+                    {avatarPreview ? t("signup.changePhoto") : t("signup.addPhoto")}
                   </span>
                 </div>
 
                 {/* Name — two fields */}
                 <div style={{ display: "flex", gap: "0.75rem" }}>
-                  <Field label="الاسم الأول" style={{ flex: 1 }}>
+                  <Field label={t("signup.firstName")} style={{ flex: 1 }}>
                     <input type="text" value={firstName} onChange={e => setFirstName(e.target.value)}
-                      placeholder="محمد" style={inputStyle} />
+                      placeholder={t("signup.firstNamePh")} style={inputStyle} />
                   </Field>
-                  <Field label="اسم العائلة" style={{ flex: 1 }}>
+                  <Field label={t("signup.lastName")} style={{ flex: 1 }}>
                     <input type="text" value={lastName} onChange={e => setLastName(e.target.value)}
-                      placeholder="العمري" style={inputStyle} />
+                      placeholder={t("signup.lastNamePh")} style={inputStyle} />
                   </Field>
                 </div>
 
                 {/* Gender */}
                 <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
                   <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-82)" }}>
-                    الجنس
+                    {t("signup.gender")}
                   </label>
                   <div style={{ display: "flex", gap: "0.6rem" }}>
                     {([
-                      { val: "male",   label: "ذكر",  icon: "♂" },
-                      { val: "female", label: "أنثى", icon: "♀" },
+                      { val: "male",   label: t("signup.male"),   icon: "♂" },
+                      { val: "female", label: t("signup.female"), icon: "♀" },
                     ] as const).map(opt => (
                       <button
                         key={opt.val}
@@ -758,7 +760,7 @@ export default function SignUpPage() {
                 </div>
 
                 {/* Email */}
-                <Field label="البريد الإلكتروني">
+                <Field label={t("signup.email")}>
                   <input
                     type="email"
                     value={email}
@@ -766,13 +768,13 @@ export default function SignUpPage() {
                     onBlur={handleEmailBlur}
                     placeholder="example@kfupm.edu.sa"
                     style={{
-                      ...inputStyle, direction: "ltr", textAlign: "right",
+                      ...inputStyle, direction: "ltr", textAlign: dir === "rtl" ? "right" : "left",
                       borderColor: emailError ? "var(--k-c-orange)" : "var(--k-border)",
                     }}
                   />
                   {checkingEmail && (
                     <span style={{ fontSize: "0.74rem", color: "var(--k-fg-50)", marginTop: "0.15rem" }}>
-                      جارٍ التحقق…
+                      {t("signup.checking")}
                     </span>
                   )}
                   {emailError && !checkingEmail && (
@@ -785,7 +787,7 @@ export default function SignUpPage() {
                 {/* Phone */}
                 <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
                   <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-82)" }}>
-                    رقم الجوال
+                    {t("signup.phoneLabel")}
                   </label>
                   <div style={{
                     display: "flex", gap: "0", borderRadius: "0.65rem", overflow: "hidden",
@@ -825,7 +827,7 @@ export default function SignUpPage() {
                     />
                   </div>
                   {checkingPhone && (
-                    <span style={{ fontSize: "0.74rem", color: "var(--k-fg-50)" }}>جارٍ التحقق…</span>
+                    <span style={{ fontSize: "0.74rem", color: "var(--k-fg-50)" }}>{t("signup.checking")}</span>
                   )}
                   {phoneError && !checkingPhone && (
                     <span style={{ fontSize: "0.78rem", color: "var(--k-c-orange)" }}>{phoneError}</span>
@@ -833,28 +835,28 @@ export default function SignUpPage() {
                 </div>
 
                 {/* Password */}
-                <Field label="كلمة المرور">
+                <Field label={t("signup.passwordLabel")}>
                   <div style={{ position: "relative" }}>
                     <input
                       type={showPw ? "text" : "password"}
                       value={password}
                       onChange={e => setPassword(e.target.value)}
-                      placeholder="6 أحرف على الأقل"
-                      style={{ ...inputStyle, direction: "ltr", textAlign: "right", paddingLeft: "2.8rem" }}
+                      placeholder={t("signup.passwordPh")}
+                      style={{ ...inputStyle, direction: "ltr", textAlign: dir === "rtl" ? "right" : "left", paddingLeft: "2.8rem" }}
                     />
                     <EyeToggle show={showPw} onToggle={() => setShowPw(p => !p)} />
                   </div>
                 </Field>
 
                 {/* Confirm password */}
-                <Field label="تأكيد كلمة المرور">
+                <Field label={t("signup.confirmPassword")}>
                   <div style={{ position: "relative" }}>
                     <input
                       type={showConfirm ? "text" : "password"}
                       value={confirm}
                       onChange={e => setConfirm(e.target.value)}
-                      placeholder="أعد كتابة كلمة المرور"
-                      style={{ ...inputStyle, direction: "ltr", textAlign: "right", paddingLeft: "2.8rem" }}
+                      placeholder={t("signup.confirmPasswordPh")}
+                      style={{ ...inputStyle, direction: "ltr", textAlign: dir === "rtl" ? "right" : "left", paddingLeft: "2.8rem" }}
                     />
                     <EyeToggle show={showConfirm} onToggle={() => setShowConfirm(p => !p)} />
                   </div>
@@ -875,7 +877,7 @@ export default function SignUpPage() {
                       color: "var(--k-fg-60)",
                       cursor: "pointer",
                     }}>
-                    رجوع
+                    {t("signup.back")}
                   </button>
                   <button
                     type="submit"
@@ -891,7 +893,7 @@ export default function SignUpPage() {
                       fontSize: "0.97rem", fontWeight: 700,
                       cursor: (loading || !!emailError || !!phoneError || checkingEmail || checkingPhone) ? "default" : "pointer",
                     }}>
-                    {loading ? "جارٍ الإنشاء…" : category === "petroleum" ? "التالي" : "إنشاء الحساب"}
+                    {loading ? t("signup.creating") : category === "petroleum" ? t("signup.nextBtn") : t("signup.createAccount")}
                   </button>
                 </div>
               </form>
@@ -927,24 +929,24 @@ export default function SignUpPage() {
                   marginBottom: "1rem",
                 }}>
                   <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--k-teal)", display: "block" }} />
-                  <span style={{ fontSize: "0.78rem", color: "var(--k-teal)", fontWeight: 600 }}>الخطوة ٣ من ٣</span>
+                  <span style={{ fontSize: "0.78rem", color: "var(--k-teal)", fontWeight: 600 }}>{t("signup.step3of3")}</span>
                 </div>
                 <h1 style={{
                   fontFamily: "'KFUPM Display', sans-serif",
                   fontSize: "1.4rem", fontWeight: 800,
                   color: "var(--k-fg)", margin: "0 0 0.3rem",
                 }}>
-                  البيانات الأكاديمية
+                  {t("signup.academicTitle")}
                 </h1>
                 <p style={{ fontSize: "0.84rem", color: "var(--k-fg-60)", margin: 0 }}>
-                  معلومات دراستك في جامعة الملك فهد
+                  {t("signup.academicDesc")}
                 </p>
               </div>
 
               <form onSubmit={handleFinalSubmit} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
 
                 {/* University ID — 9 digits only */}
-                <Field label="الايدي الجامعي">
+                <Field label={t("signup.universityId")}>
                   <input
                     type="text"
                     inputMode="numeric"
@@ -955,25 +957,25 @@ export default function SignUpPage() {
                       setSidError("");
                     }}
                     onBlur={handleStudentIdBlur}
-                    placeholder="مثال: 202153010"
+                    placeholder={t("signup.universityIdPh")}
                     style={{
-                      ...inputStyle, direction: "ltr", textAlign: "right", letterSpacing: "0.06em",
+                      ...inputStyle, direction: "ltr", textAlign: dir === "rtl" ? "right" : "left", letterSpacing: "0.06em",
                       borderColor: sidError ? "var(--k-c-orange)" : "var(--k-border)",
                     }}
                   />
                   <span style={{ fontSize: "0.74rem", color: "var(--k-fg-50)", marginTop: "0.15rem" }}>
-                    9 أرقام فقط · {studentId.length}/9
+                    {t("signup.digits9")} · {studentId.length}/9
                   </span>
                   {checkingSid && (
-                    <span style={{ fontSize: "0.74rem", color: "var(--k-fg-50)" }}>جارٍ التحقق…</span>
+                    <span style={{ fontSize: "0.74rem", color: "var(--k-fg-50)" }}>{t("signup.checking")}</span>
                   )}
                   {sidError === "exists" && !checkingSid && (
                     <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
                       <span style={{ fontSize: "0.78rem", color: "var(--k-c-orange)" }}>
-                        معرف المستخدم مستخدم بالفعل
+                        {t("signup.sidUsed")}
                       </span>
                       <span style={{ fontSize: "0.76rem", color: "var(--k-fg-60)" }}>
-                        إذا كنت تواجه مشكلة، يرجى التواصل معنا{" "}
+                        {t("signup.sidContactMsg")}{" "}
                         <a
                           href="mailto:support@yourapp.com"
                           style={{ color: "var(--k-teal)", textDecoration: "underline" }}
@@ -986,9 +988,9 @@ export default function SignUpPage() {
                 </Field>
 
                 {/* Graduation year */}
-                <Field label="سنة التخرج المتوقعة">
+                <Field label={t("signup.gradYear")}>
                   <select value={gradYear} onChange={e => setGradYear(e.target.value)} style={selectStyle}>
-                    <option value="">اختر السنة</option>
+                    <option value="">{t("signup.selectYear")}</option>
                     {getGradYears().map(y => (
                       <option key={y} value={y}>{y}</option>
                     ))}
@@ -996,12 +998,12 @@ export default function SignUpPage() {
                 </Field>
 
                 {/* Major */}
-                <Field label="التخصص">
+                <Field label={t("signup.majorLabel")}>
                   <select value={major} onChange={e => setMajor(e.target.value)} style={selectStyle}>
-                    <option value="">اختر التخصص</option>
+                    <option value="">{t("signup.selectMajor")}</option>
                     {MAJORS.map(m => (
                       <option key={m.ar} value={m.ar}>
-                        {m.ar}{m.abbr ? ` — ${m.en} (${m.abbr})` : ` — ${m.en}`}
+                        {lang === "ar" ? m.ar : m.en}{m.abbr ? ` (${m.abbr})` : ""}
                       </option>
                     ))}
                   </select>
@@ -1025,24 +1027,24 @@ export default function SignUpPage() {
                       <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.8"/>
                       <path d="M12 8v4l3 3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
                     </svg>
-                    عدد الساعات الدراسية (وفق السياسة الأكاديمية SEP)
+                    {t("signup.hoursTitle")}
                   </div>
 
-                  <Field label="ترم 261">
+                  <Field label={t("signup.term261")}>
                     <select value={hours261} onChange={e => setHours261(e.target.value)} style={selectStyle}>
-                      <option value="">اختر عدد الساعات</option>
+                      <option value="">{t("signup.selectHours")}</option>
                       {HOURS_OPTIONS.map(h => (
-                        <option key={h} value={h}>{h} ساعة</option>
+                        <option key={h} value={h}>{t("signup.hours", { n: h })}</option>
                       ))}
                     </select>
                   </Field>
 
-                  <Field label="ترم 262">
+                  <Field label={t("signup.term262")}>
                     <select value={hours262} onChange={e => setHours262(e.target.value)} style={selectStyle}>
-                      <option value="">اختر عدد الساعات</option>
+                      <option value="">{t("signup.selectHours")}</option>
                       {HOURS_262_OPTIONS.map(h => (
                         <option key={h} value={h}>
-                          {h === "خريج" ? "خريج" : `${h} ساعة`}
+                          {h === "خريج" ? t("signup.graduate") : t("signup.hours", { n: h })}
                         </option>
                       ))}
                     </select>
@@ -1064,7 +1066,7 @@ export default function SignUpPage() {
                       color: "var(--k-fg-60)",
                       cursor: "pointer",
                     }}>
-                    رجوع
+                    {t("signup.back")}
                   </button>
                   <button
                     type="submit"
@@ -1079,7 +1081,7 @@ export default function SignUpPage() {
                       fontSize: "0.97rem", fontWeight: 700,
                       cursor: (loading || sidError === "exists" || checkingSid) ? "default" : "pointer",
                     }}>
-                    {loading ? "جارٍ الإنشاء…" : "إنشاء الحساب"}
+                    {loading ? t("signup.creating") : t("signup.createAccount")}
                   </button>
                 </div>
               </form>

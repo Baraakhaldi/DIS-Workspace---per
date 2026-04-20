@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useLocation } from "wouter";
 import { Navbar } from "@/components/Navbar";
+import { useLanguage } from "@/lib/i18n";
 
 // ─── 7-colour rotating palette ────────────────────────────────────────────────
 
@@ -30,103 +31,120 @@ type Slide = {
   classify?: ClassifyItem[];
 };
 
-// ─── Slides data (17 slides — every word from the source document) ─────────────
+// ─── Slides data (19 slides — bilingual) ──────────────────────────────────────
 
-const SLIDES: Slide[] = [
-  // ── 01 ──────────────────────────────────────────────────────────────────────
+function getSlides(lang: string): Slide[] {
+  const ar = lang === "ar";
+  return [
   {
     num: 1,
-    title: "المقدمة — أول مهمة كقائد للمبادرة",
-    paragraphs: [
+    title: ar ? "المقدمة — أول مهمة كقائد للمبادرة" : "Introduction — Your First Task as Initiative Leader",
+    paragraphs: ar ? [
       "يُعدّ تجهيز الميزانية أول وأحد أهم المراحل في دورة المبادرات والفعاليات الطلابية، فهو الأساس الذي يُبنى عليه نجاح التنفيذ وجودة المخرجات.",
       "ميزانية واضحة ومخطط لها بعناية تساعد على:",
+    ] : [
+      "Budget preparation is the first and most important phase in the student initiative and event lifecycle — it is the foundation upon which execution success and output quality are built.",
+      "A clear, carefully planned budget helps you:",
     ],
     visual: "budget-benefits-detailed",
   },
-  // ── 02 ──────────────────────────────────────────────────────────────────────
   {
     num: 2,
-    title: "استلام القالب — خريطة الطريق",
-    paragraphs: [
+    title: ar ? "استلام القالب — خريطة الطريق" : "Receiving the Template — Your Roadmap",
+    paragraphs: ar ? [
       "يركّز هذا القسم على توضيح منهجية إعداد الميزانية للمبادرات التابعة للعمادة، ابتداءً من حصر الاحتياجات الفعلية للمبادرة، مروراً بتقدير التكاليف المباشرة وغير المباشرة، ووصولاً إلى إعداد نماذج مالية يمكن مشاركتها في اجتماع مع عمادة شؤون الطلاب لاعتماد الميزانية أو دعمها جزئياً أو كلياً.",
       "الخط الزمني للبدء من القالب وصولاً إلى اجتماع الميزانية:",
+    ] : [
+      "This section explains the methodology for preparing budgets for Deanship-affiliated initiatives — from identifying actual needs, estimating direct and indirect costs, to preparing financial models to share in a budget meeting with Student Affairs for full or partial approval.",
+      "Timeline from template to budget meeting:",
     ],
     visual: "budget-timeline",
   },
-  // ── 03 ──────────────────────────────────────────────────────────────────────
   {
     num: 3,
-    title: "تحديد المستلزمات — البداية الحقيقية",
-    paragraphs: [
+    title: ar ? "تحديد المستلزمات — البداية الحقيقية" : "Identifying Requirements — The Real Starting Point",
+    paragraphs: ar ? [
       "تبدأ أول عملية في تجهيز ميزانية المبادرة في تحديد المستلزمات. هذه الخطوة هي الأساس الذي تُبنى عليه جميع القرارات المالية اللاحقة، وهي التي تُمكّنك من فهم ما تحتاجه فعلياً، وما يمكن الاستغناء عنه عند الحاجة.",
+    ] : [
+      "The first step in initiative budget preparation is identifying requirements. This step is the foundation for all subsequent financial decisions — it helps you understand what you genuinely need and what can be cut when necessary.",
     ],
     visual: "needs-intro",
   },
-  // ── 04 ──────────────────────────────────────────────────────────────────────
   {
     num: 4,
-    title: "فهم قالب الميزانية الخاص بالعمادة",
-    paragraphs: [
+    title: ar ? "فهم قالب الميزانية الخاص بالعمادة" : "Understanding the Deanship Budget Template",
+    paragraphs: ar ? [
       "توفر العمادة قالباً موحداً (ملف إكسل) يحتوي على مجموعة من البنود التي تُعتبر من وجهة نظر العمادة بنوداً ضرورية لتنفيذ الفعاليات، مثل: بروشورات ونشرات تعريفية، أدوات مكتبية (أقلام، أوراق، ملفات…)، بوسترات ولوحات، وبعض المواد التنظيمية الأساسية.",
       "يُعامل هذا القالب على أنه الحد الأدنى المقبول لدعم الفعالية، وبالتالي:",
+    ] : [
+      "The Deanship provides a standardized template (Excel file) containing items considered necessary for events — such as printed brochures, office supplies (pens, paper, folders…), posters, and basic organizational materials.",
+      "This template is treated as the minimum acceptable standard for event support, therefore:",
     ],
     visual: "template-min-rules",
   },
-  // ── 05 ──────────────────────────────────────────────────────────────────────
   {
     num: 5,
-    title: "دورك كمدير المشروع | مسؤول عن المبادرة | قائد الفعالية",
-    paragraphs: [
+    title: ar ? "دورك كمدير المشروع | مسؤول عن المبادرة | قائد الفعالية" : "Your Role as Project Manager | Initiative Lead | Event Coordinator",
+    paragraphs: ar ? [
       "مهمتك عند تعبئة قالب الميزانية لا تقتصر على الأرقام — بل تشمل تقديم تبريرات منطقية مقنعة. اتبع هذه الخطوات:",
+    ] : [
+      "Your task when filling the budget template goes beyond numbers — it includes providing logical, convincing justifications. Follow these steps:",
     ],
     visual: "role-stepper-full",
   },
-  // ── 06 ──────────────────────────────────────────────────────────────────────
   {
     num: 6,
-    title: "الملف الداخلي لمسؤول الفعالية",
-    paragraphs: [
+    title: ar ? "الملف الداخلي لمسؤول الفعالية" : "The Internal File for the Event Coordinator",
+    paragraphs: ar ? [
       "إلى جانب القالب الرسمي، تحتاج إلى إعداد ملف إكسل داخلي خاص بك (يُراجع لاحقاً من قبل العمادة)، هدفه أن يعطيك صورة كاملة عن احتياجات الفعالية، سواء كانت معتمدة في قالب العمادة أو غير موجودة فيه.",
       "في هذا الملف، تقوم بـ:",
+    ] : [
+      "In addition to the official template, you need to prepare your own internal Excel file (reviewed later by the Deanship) to give you a complete picture of event needs — whether or not they are in the Deanship template.",
+      "In this file, you will:",
     ],
     visual: "internal-file-tasks",
   },
-  // ── 07 ──────────────────────────────────────────────────────────────────────
   {
     num: 7,
-    title: "ربط كل بند بمبلغ تقديري",
-    paragraphs: [
+    title: ar ? "ربط كل بند بمبلغ تقديري" : "Linking Each Item to an Estimated Cost",
+    paragraphs: ar ? [
       "ضمن الملف الداخلي، يجب ربط كل بند بثلاثة عناصر مالية واضحة:",
+    ] : [
+      "In your internal file, each item must be linked to three clear financial elements:",
     ],
     visual: "cost-breakdown",
   },
-  // ── 08 ──────────────────────────────────────────────────────────────────────
   {
     num: 8,
-    title: "كيف تميّز بين الضروري والكمالي؟",
-    paragraphs: [
+    title: ar ? "كيف تميّز بين الضروري والكمالي؟" : "How to Distinguish Between Essential and Non-Essential?",
+    paragraphs: ar ? [
       "عند إضافة أي بند في ملفك الداخلي، استخدم الأسئلة التالية لتحديد نوعه:",
+    ] : [
+      "When adding any item in your internal file, use the following questions to determine its type:",
     ],
     visual: "classify-questions",
   },
-  // ── 09 ──────────────────────────────────────────────────────────────────────
   {
     num: 9,
-    title: "الخلاصة — أنت الآن على بُعد خطوات",
-    paragraphs: [
+    title: ar ? "الخلاصة — أنت الآن على بُعد خطوات" : "Summary — You Are Now Just Steps Away",
+    paragraphs: ar ? [
       "وبهذا، أصبحت الآن على بُعد خطوات بسيطة من صناعة ملف ميزانية استثنائي يميّز مبادرتك عن غيرها.",
       "كل ما تحتاجه هو أن توسّع دائرة تفكيرك لتشمل رحلة المبادرة كاملة من أول فكرة تخطر في بالك، مروراً بمرحلة التخطيط والتنفيذ، وحتى لحظة إغلاق المبادرة وتقييم أثرها.",
+    ] : [
+      "You are now just a few simple steps away from creating an exceptional budget file that sets your initiative apart.",
+      "All you need is to expand your thinking to encompass the full initiative journey — from the first idea, through planning and execution, to the moment the initiative closes and its impact is evaluated.",
     ],
     visual: "classification-grid",
   },
-  // ── 10 ──────────────────────────────────────────────────────────────────────
   {
     num: 10,
-    title: "تصنيف المستلزمات — تطبيق عملي",
-    paragraphs: [
+    title: ar ? "تصنيف المستلزمات — تطبيق عملي" : "Classifying Requirements — Practical Exercise",
+    paragraphs: ar ? [
       "صنّف كل بند من البنود التالية كـ ضروري أو كمالي. اضغط على الزر المناسب لكل بند.",
+    ] : [
+      "Classify each of the following items as essential or non-essential. Press the appropriate button for each item.",
     ],
-    classify: [
+    classify: ar ? [
       { id: "i1", label: "مطبوعات ورقية — بروشورات ونشرات تعريفية" },
       { id: "i2", label: "أدوات مكتبية — أقلام، أوراق، ملفات" },
       { id: "i3", label: "بوسترات ولوحات إرشادية" },
@@ -135,102 +153,135 @@ const SLIDES: Slide[] = [
       { id: "i6", label: "زينة إضافية وديكور متقدم" },
       { id: "i7", label: "تغطية تصوير احترافية موسعة" },
       { id: "i8", label: "ضيافة مطوّرة" },
+    ] : [
+      { id: "i1", label: "Printed materials — brochures and informational flyers" },
+      { id: "i2", label: "Office supplies — pens, paper, folders" },
+      { id: "i3", label: "Posters and signage boards" },
+      { id: "i4", label: "Additional commemorative gifts for guests" },
+      { id: "i5", label: "Basic organizational materials" },
+      { id: "i6", label: "Extra decorations and advanced décor" },
+      { id: "i7", label: "Extended professional photography coverage" },
+      { id: "i8", label: "Enhanced hospitality" },
     ],
   },
-  // ── 11 ──────────────────────────────────────────────────────────────────────
   {
     num: 11,
-    title: "التفكير في كامل دورة الفعالية",
-    paragraphs: [
+    title: ar ? "التفكير في كامل دورة الفعالية" : "Thinking Through the Full Event Lifecycle",
+    paragraphs: ar ? [
       "تحديد المستلزمات لا يعني التفكير في يوم الفعالية فقط، بل في جميع مراحلها.",
       "في كل مرحلة من هذه المراحل: فكّر — ما الذي أحتاجه مادياً هنا؟ | صنّف — ضروري أم كمالي؟ | دوّن — اكتبه في ملفك الداخلي.",
+    ] : [
+      "Identifying requirements means thinking beyond just the event day — it means thinking through all phases.",
+      "For each phase: Think — What do I physically need here? | Classify — Essential or non-essential? | Record — Write it in your internal file.",
     ],
     visual: "event-lifecycle",
-    note: "تنبيه هام: هذه النقطة هي جوهر التخطيط المالي السليم؛ فالتفكير الشامل يجنبك الارتباك ويضمن استمرارية العمل دون توقفات مفاجئة بسبب نقص الموارد أو سوء التقدير. سيتم التفصيل في آلية إنشاء دورة حياة المبادرة في الفصل القادم.",
+    note: ar
+      ? "تنبيه هام: هذه النقطة هي جوهر التخطيط المالي السليم؛ فالتفكير الشامل يجنبك الارتباك ويضمن استمرارية العمل دون توقفات مفاجئة بسبب نقص الموارد أو سوء التقدير. سيتم التفصيل في آلية إنشاء دورة حياة المبادرة في الفصل القادم."
+      : "Important note: This point is the core of sound financial planning. Comprehensive thinking avoids confusion and ensures continuity without sudden stops due to resource shortages or poor estimation. The initiative lifecycle mechanism will be detailed in the next chapter.",
   },
-  // ── 12 ──────────────────────────────────────────────────────────────────────
   {
     num: 12,
-    title: "بناء ميزانيتك — Best & Worst Case",
-    paragraphs: [
+    title: ar ? "بناء ميزانيتك — Best & Worst Case" : "Building Your Budget — Best & Worst Case",
+    paragraphs: ar ? [
       "من المهم دائماً أن تضع في البال جميع الحالات الممكنة — الجيدة منها والسيئة — في الحسبان حتى تضمن أن تكون قد حسبت جميع الاحتمالات الممكنة والتي قد تؤثر على المبادرة أو الإدارة المالية.",
       "حتى لو لم تُفصّلها بالكامل، يكفي أن تبدأ بالتفكير بهذه العقلية عند تحديد المستلزمات، لتكون جاهزاً لأي مصيبة قد تقع عليك خلال قيادة المبادرة.",
+    ] : [
+      "It is always important to consider all possible scenarios — good and bad — to ensure you have accounted for all possibilities that may affect the initiative or its financial management.",
+      "Even if you don't detail them fully, it is enough to start thinking with this mindset when identifying requirements, so you are ready for any setback during the initiative.",
     ],
     visual: "scenarios",
-    note: "ملاحظة مهمة: سيكون هناك قسم كامل يتكلم عن دورة حياة المبادرة.",
+    note: ar
+      ? "ملاحظة مهمة: سيكون هناك قسم كامل يتكلم عن دورة حياة المبادرة."
+      : "Important note: There will be a dedicated section discussing the initiative lifecycle.",
   },
-  // ── 13 ──────────────────────────────────────────────────────────────────────
   {
     num: 13,
-    title: "الملف الشخصي والجهات الداعمة",
-    paragraphs: [
+    title: ar ? "الملف الشخصي والجهات الداعمة" : "The Initiative Profile and Supporting Entities",
+    paragraphs: ar ? [
       "الملف الشخصي للمبادرة مبني على وجود جهة داعمة (راعٍ أو أكثر) تتولى تمويل جزء من الاحتياجات الكمالية.",
       "لذلك، وحتى تظهر الفعالية بالشكل المطلوب وبالجودة المستهدفة، يجب على مسؤول الفعالية دراسة آلية دعم الفعالية من جهة المبادرة والجهات الراعية والتأكد من توفر المبالغ المالية الكافية لتغطية هذه الكماليات، دون الإخلال بالحد الأدنى من المتطلبات الضرورية لتنفيذ الفعالية.",
+    ] : [
+      "The initiative profile relies on the existence of a supporting entity (one or more sponsors) to fund part of the non-essential needs.",
+      "To ensure the event meets the desired standard and quality, the event coordinator must study the support mechanism from both the initiative and sponsors, and confirm sufficient funds exist to cover non-essentials without compromising essential requirements.",
     ],
-    note: "ملاحظة: سيتم نقاش آلية الدعم وطلب الرعايات في كتيب الرعايات.",
+    note: ar
+      ? "ملاحظة: سيتم نقاش آلية الدعم وطلب الرعايات في كتيب الرعايات."
+      : "Note: The support mechanism and sponsorship requests will be discussed in the Sponsorships Guide.",
     visual: "sponsor-note",
   },
-  // ── 14 ──────────────────────────────────────────────────────────────────────
   {
     num: 14,
-    title: "التجهيز لاجتماع الميزانية مع العمادة",
-    paragraphs: [
+    title: ar ? "التجهيز لاجتماع الميزانية مع العمادة" : "Preparing for the Budget Meeting with the Deanship",
+    paragraphs: ar ? [
       "اجتماع الميزانية مع العمادة هو محطة حاسمة تتجاوز مجرد عرض الأرقام؛ إنه فرصة ذهبية لإبراز قدرتك على إدارة الموارد بفعالية، وإقناع العمادة بأن مبادرتك تستحق الدعم الكامل.",
       "لتحقيق أقصى استفادة من هذا الاجتماع، يجب أن تكون مستعداً على الصعيدين المالي والشخصي، مع التركيز على تقديم احتياجاتك بأسلوب مقنع ومدروس.",
+    ] : [
+      "The budget meeting with the Deanship is a pivotal moment beyond just presenting numbers — it is a golden opportunity to showcase your ability to manage resources effectively and convince the Deanship that your initiative deserves full support.",
+      "To maximize the benefit of this meeting, you must be prepared financially and personally, focusing on presenting your needs in a convincing and well-considered manner.",
     ],
     visual: "meeting-overview",
   },
-  // ── 15 ──────────────────────────────────────────────────────────────────────
   {
     num: 15,
-    title: "١. الإعداد المالي الشامل — مراجعة الميزانية وتجهيز الحجج",
-    paragraphs: [
+    title: ar ? "١. الإعداد المالي الشامل — مراجعة الميزانية وتجهيز الحجج" : "1. Comprehensive Financial Preparation — Budget Review & Arguments",
+    paragraphs: ar ? [
       "قبل الاجتماع، يجب أن تكون مُلمّاً بكل تفاصيل ميزانيتك الخاصة التي أعددتها بسيناريوهاتها المختلفة:",
+    ] : [
+      "Before the meeting, you must be fully versed in every detail of your budget and its various scenarios:",
     ],
     visual: "financial-prep",
   },
-  // ── 16 ──────────────────────────────────────────────────────────────────────
   {
     num: 16,
-    title: "٢. إعداد العرض التقديمي الفعّال — تسويق المبادرة وقائدها",
-    paragraphs: [
+    title: ar ? "٢. إعداد العرض التقديمي الفعّال — تسويق المبادرة وقائدها" : "2. Preparing an Effective Presentation — Marketing the Initiative and Its Leader",
+    paragraphs: ar ? [
       "عرضك التقديمي يجب أن يكون موجزاً، واضحاً، ومقنعاً، يجمع بين عرض الأرقام وتسويق قيمة مبادرتك وقدراتك القيادية:",
+    ] : [
+      "Your presentation must be concise, clear, and persuasive — combining the presentation of numbers with marketing the value of your initiative and your leadership capabilities:",
     ],
     visual: "presentation-tips",
   },
-  // ── 17 ──────────────────────────────────────────────────────────────────────
   {
     num: 17,
-    title: "٣. تقديم الاحتياجات بأسلوب مقنع",
-    paragraphs: [
+    title: ar ? "٣. تقديم الاحتياجات بأسلوب مقنع" : "3. Presenting Needs in a Convincing Manner",
+    paragraphs: ar ? [
       "على الرغم من أنك تقوم داخلياً بتصنيف المستلزمات إلى ضروريات وكماليات لإدارة ميزانيتك بذكاء، إلا أنه عند عرضها على العمادة، من المهم أن تقدم كل بند تطلبه بطريقة تبرز أهميته وقيمته للمبادرة:",
+    ] : [
+      "Although internally you classify items as essential and non-essential to manage your budget intelligently, when presenting to the Deanship it is important to present each requested item in a way that highlights its importance and value to the initiative:",
     ],
     visual: "persuasive-tips",
-    note: "الهدف: تقليل احتمالية قيام العمادة بتقليص أو حذف البنود بشكل كبير، والحفاظ على أكبر قدر ممكن من العناصر التي تراها ضرورية لنجاح الفعالية وجودتها. وفي الوقت نفسه، تبقى لديك أنت كقائد فعالية خطة بديلة داخلية، تستطيع من خلالها التكيّف إذا تم تقليص الميزانية فعلاً.",
+    note: ar
+      ? "الهدف: تقليل احتمالية قيام العمادة بتقليص أو حذف البنود بشكل كبير، والحفاظ على أكبر قدر ممكن من العناصر التي تراها ضرورية لنجاح الفعالية وجودتها. وفي الوقت نفسه، تبقى لديك أنت كقائد فعالية خطة بديلة داخلية، تستطيع من خلالها التكيّف إذا تم تقليص الميزانية فعلاً."
+      : "Goal: Reduce the likelihood of the Deanship significantly cutting or removing items, preserving as many elements as possible that you deem necessary for event success and quality. At the same time, you as the event leader retain an internal backup plan to adapt if the budget is actually reduced.",
   },
-  // ── 18 ──────────────────────────────────────────────────────────────────────
   {
     num: 18,
-    title: "٤. الثقة والإدراك الكامل للموقف",
-    paragraphs: [
+    title: ar ? "٤. الثقة والإدراك الكامل للموقف" : "4. Confidence and Full Situational Awareness",
+    paragraphs: ar ? [
       "التجهيز لاجتماع الميزانية هو عملية استراتيجية تتطلب فهماً عميقاً لاحتياجات مبادرتك، والقدرة على تبرير كل بند، والمرونة في التعامل مع التعديلات المحتملة، بالإضافة إلى مهارة في تسويق قيمة مبادرتك وقدراتك القيادية.",
+    ] : [
+      "Preparing for the budget meeting is a strategic process that requires a deep understanding of your initiative's needs, the ability to justify each item, flexibility in handling potential adjustments, and skill in marketing your initiative's value and your leadership capabilities.",
     ],
     visual: "confidence-tips",
   },
-  // ── 19 ──────────────────────────────────────────────────────────────────────
   {
     num: 19,
-    title: "ملخص القسم",
-    paragraphs: [
+    title: ar ? "ملخص القسم" : "Section Summary",
+    paragraphs: ar ? [
       "الآن أنت تعرف كيف تُعدّ ميزانية فعاليتك بشكل صحيح. تذكّر النموذج الذهني الثلاثي:",
+    ] : [
+      "Now you know how to prepare your event budget correctly. Remember the three-part mental model:",
     ],
     visual: "summary-steps",
   },
 ];
+}
 
 // ─── Intro cards ───────────────────────────────────────────────────────────────
 
-const INTRO_CARDS = [
+function getIntroCards(lang: string) {
+  const ar = lang === "ar";
+  return [
   {
     palIdx: 0,
     icon: (
@@ -239,8 +290,8 @@ const INTRO_CARDS = [
         <path d="M9 12h10M9 16h6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
       </svg>
     ),
-    title: "قالب العمادة",
-    desc: "فهم القالب الرسمي وكيفية تعبئته بدقة.",
+    title: ar ? "قالب العمادة" : "Deanship Template",
+    desc: ar ? "فهم القالب الرسمي وكيفية تعبئته بدقة." : "Understanding the official template and how to fill it accurately.",
   },
   {
     palIdx: 1,
@@ -249,8 +300,8 @@ const INTRO_CARDS = [
         <path d="M7 14h14M14 7l7 7-7 7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     ),
-    title: "خريطة العملية",
-    desc: "تسلسل خطوات بناء الميزانية من البداية للموافقة.",
+    title: ar ? "خريطة العملية" : "Process Roadmap",
+    desc: ar ? "تسلسل خطوات بناء الميزانية من البداية للموافقة." : "Step-by-step budget building from start to approval.",
   },
   {
     palIdx: 2,
@@ -262,8 +313,8 @@ const INTRO_CARDS = [
         <circle cx="19" cy="19" r="3" stroke="currentColor" strokeWidth="1.5" />
       </svg>
     ),
-    title: "التصنيف",
-    desc: "التمييز بين ما هو ضروري وما هو كمالي في بنود الميزانية.",
+    title: ar ? "التصنيف" : "Classification",
+    desc: ar ? "التمييز بين ما هو ضروري وما هو كمالي في بنود الميزانية." : "Distinguishing essential from non-essential budget items.",
   },
   {
     palIdx: 3,
@@ -273,8 +324,8 @@ const INTRO_CARDS = [
         <circle cx="14" cy="14" r="9" stroke="currentColor" strokeWidth="1.5" />
       </svg>
     ),
-    title: "تقدير التكلفة",
-    desc: "ربط كل بند بكمية وسعر وحدة واضحَين.",
+    title: ar ? "تقدير التكلفة" : "Cost Estimation",
+    desc: ar ? "ربط كل بند بكمية وسعر وحدة واضحَين." : "Linking each item to a clear quantity and unit price.",
   },
   {
     palIdx: 4,
@@ -283,8 +334,8 @@ const INTRO_CARDS = [
         <path d="M7 14h4l3-7 4 14 3-7h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     ),
-    title: "الحالات المتوقعة",
-    desc: "التخطيط لأفضل وأسوأ السيناريوهات المالية.",
+    title: ar ? "الحالات المتوقعة" : "Expected Scenarios",
+    desc: ar ? "التخطيط لأفضل وأسوأ السيناريوهات المالية." : "Planning for the best and worst financial scenarios.",
   },
   {
     palIdx: 5,
@@ -295,10 +346,11 @@ const INTRO_CARDS = [
         <circle cx="14" cy="15" r="2" stroke="currentColor" strokeWidth="1.4" />
       </svg>
     ),
-    title: "اجتماع العمادة",
-    desc: "كيف تعرض ميزانيتك بأسلوب مقنع ومدروس.",
+    title: ar ? "اجتماع العمادة" : "Deanship Meeting",
+    desc: ar ? "كيف تعرض ميزانيتك بأسلوب مقنع ومدروس." : "How to present your budget in a convincing and well-considered manner.",
   },
 ];
+}
 
 // ─── Visual sub-components ─────────────────────────────────────────────────────
 
@@ -1084,6 +1136,8 @@ function SlideVisual({ type, accent }: { type: string; accent: PalEntry }) {
 // ─── Interactive classification slide ──────────────────────────────────────────
 
 function ClassifyExercise({ items }: { items: ClassifyItem[] }) {
+  const { lang } = useLanguage();
+  const ar = lang === "ar";
   const [answers, setAnswers] = useState<Record<string, "essential" | "nonessential" | null>>({});
 
   function mark(id: string, val: "essential" | "nonessential") {
@@ -1128,7 +1182,7 @@ function ClassifyExercise({ items }: { items: ClassifyItem[] }) {
                   cursor: "pointer", transition: "all 0.15s ease",
                   fontFamily: "'IBM Plex Sans Arabic', sans-serif",
                 }}
-              >ضروري</button>
+              >{ar ? "ضروري" : "Essential"}</button>
               <button
                 onClick={() => mark(item.id, "nonessential")}
                 style={{
@@ -1141,7 +1195,7 @@ function ClassifyExercise({ items }: { items: ClassifyItem[] }) {
                   cursor: "pointer", transition: "all 0.15s ease",
                   fontFamily: "'IBM Plex Sans Arabic', sans-serif",
                 }}
-              >كمالي</button>
+              >{ar ? "كمالي" : "Non-Essential"}</button>
             </div>
           </div>
         );
@@ -1153,10 +1207,13 @@ function ClassifyExercise({ items }: { items: ClassifyItem[] }) {
 // ─── Main component ────────────────────────────────────────────────────────────
 
 export default function BudgetSetupPage() {
+  const { t, lang, dir } = useLanguage();
+  const SLIDES = getSlides(lang);
+  const INTRO_CARDS = getIntroCards(lang);
   const [location, navigate] = useLocation();
   const view: "intro" | "slides" = location.includes("slides") ? "slides" : "intro";
   const [slideIdx, setSlideIdx] = useState(0);
-  const [direction, setDirection] = useState<"next" | "prev">("next");
+  const [slideDir, setSlideDir] = useState<"next" | "prev">("next");
   const [animating, setAnimating] = useState(false);
   const slideRef = useRef<HTMLDivElement>(null);
 
@@ -1176,9 +1233,9 @@ export default function BudgetSetupPage() {
   const currentSlide = SLIDES[slideIdx];
   const isLast = slideIdx === SLIDES.length - 1;
 
-  function goTo(idx: number, dir: "next" | "prev") {
+  function goTo(idx: number, gdir: "next" | "prev") {
     if (animating) return;
-    setDirection(dir);
+    setSlideDir(gdir);
     setAnimating(true);
     setTimeout(() => {
       setSlideIdx(idx);
@@ -1187,7 +1244,7 @@ export default function BudgetSetupPage() {
   }
 
   return (
-    <div dir="rtl" style={{ minHeight: "100vh", background: "var(--k-bg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", color: "var(--k-fg)" }}>
+    <div dir={dir} style={{ minHeight: "100vh", background: "var(--k-bg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", color: "var(--k-fg)" }}>
       <Navbar />
 
       {/* ── Breadcrumb strip ── */}
@@ -1195,7 +1252,7 @@ export default function BudgetSetupPage() {
         padding: "0.55rem 2rem",
         borderBottom: "1px solid var(--k-border)",
         display: "flex", alignItems: "center", gap: "0.4rem",
-        direction: "rtl", fontSize: "0.8rem", color: "var(--k-fg-faint)",
+        direction: dir, fontSize: "0.8rem", color: "var(--k-fg-faint)",
         flexWrap: "wrap",
       }}>
         <button
@@ -1204,7 +1261,7 @@ export default function BudgetSetupPage() {
           onMouseEnter={e => { e.currentTarget.style.color = "var(--k-teal)"; }}
           onMouseLeave={e => { e.currentTarget.style.color = "var(--k-fg-faint)"; }}
         >
-          كتيب مرشد
+          {t("nav.guidebook")}
         </button>
         <span>›</span>
         <button
@@ -1213,10 +1270,10 @@ export default function BudgetSetupPage() {
           onMouseEnter={e => { e.currentTarget.style.color = "var(--k-teal)"; }}
           onMouseLeave={e => { e.currentTarget.style.color = "var(--k-fg-faint)"; }}
         >
-          الفصل الثاني
+          {t("budget.chapter2")}
         </button>
         <span>›</span>
-        <span style={{ color: "var(--k-fg-muted)", fontWeight: 600 }}>إعداد الميزانية</span>
+        <span style={{ color: "var(--k-fg-muted)", fontWeight: 600 }}>{t("budget.title")}</span>
       </div>
 
       {/* ── Slide counter strip (slides view only) ── */}
@@ -1228,10 +1285,10 @@ export default function BudgetSetupPage() {
           borderBottom: "1px solid var(--k-nav-border)",
           padding: "0.45rem 2rem",
           display: "flex", alignItems: "center", justifyContent: "flex-start",
-          direction: "rtl",
+          direction: dir,
         }}>
           <span style={{ fontSize: "0.82rem", color: "var(--k-fg-60)", fontWeight: 500 }}>
-            السلايد {slideIdx + 1} من {SLIDES.length}
+            {t("budget.slide")} {slideIdx + 1} {t("budget.of")} {SLIDES.length}
           </span>
         </div>
       )}
@@ -1282,16 +1339,16 @@ export default function BudgetSetupPage() {
               }}>
                 <span style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--k-teal)", display: "block" }} />
                 <span style={{ fontSize: "0.8rem", color: "var(--k-teal)", fontWeight: 600, letterSpacing: "0.04em" }}>
-                  القسم 2.1 — دليل القائد
+                  {t("budget.badge")}
                 </span>
               </div>
               <h1 style={{
                 fontFamily: "'KFUPM Display', 'IBM Plex Sans Arabic', sans-serif",
                 fontSize: "clamp(2.2rem, 5vw, 3.4rem)", fontWeight: 700, color: "var(--k-fg)",
                 lineHeight: 1.2, margin: "0 0 1.25rem",
-              }}>تجهيز الميزانية</h1>
+              }}>{t("budget.title")}</h1>
               <p style={{ fontSize: "clamp(1rem, 1.8vw, 1.15rem)", color: "var(--k-fg-muted)", lineHeight: 1.85, margin: "0 0 2.25rem", maxWidth: 560, marginInline: "auto" }}>
-                تعلّم كيف تُعدّ ميزانية فعاليتك بشكل صحيح — من فهم قالب العمادة، وتصنيف المستلزمات، إلى التجهيز لاجتماع الميزانية وتقديم احتياجاتك بأسلوب مقنع.
+                {t("budget.subtitle")}
               </p>
               <button
                 onClick={() => navigate("/guidebook/chapter-2/budget-setup/slides")}
@@ -1308,7 +1365,7 @@ export default function BudgetSetupPage() {
                 onMouseEnter={e => { e.currentTarget.style.filter = "brightness(1.15)"; e.currentTarget.style.transform = "translateY(-1px)"; }}
                 onMouseLeave={e => { e.currentTarget.style.filter = "none"; e.currentTarget.style.transform = "translateY(0)"; }}
               >
-                ابدأ الآن
+                {t("budget.startNow")}
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
                   <path d="M6 4l4 4-4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
@@ -1321,7 +1378,7 @@ export default function BudgetSetupPage() {
           {/* Cards */}
           <div style={{ maxWidth: 960, margin: "0 auto", padding: "3rem 1.5rem 4rem" }}>
             <p style={{ textAlign: "center", fontSize: "0.88rem", color: "var(--k-fg-faint)", letterSpacing: "0.1em", fontWeight: 500, marginBottom: "2rem", textTransform: "uppercase" }}>
-              ما ستطّلع عليه في هذا القسم
+              {t("budget.sectionPreview")}
             </p>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "1rem" }}>
               {INTRO_CARDS.map((card, i) => {
@@ -1367,7 +1424,7 @@ export default function BudgetSetupPage() {
                     boxShadow: "0 8px 48px rgba(0,0,0,0.18)",
                     padding: "clamp(1.75rem, 4vw, 2.75rem)",
                     opacity: animating ? 0 : 1,
-                    transform: animating ? `translateX(${direction === "next" ? "20px" : "-20px"})` : "translateX(0)",
+                    transform: animating ? `translateX(${slideDir === "next" ? "20px" : "-20px"})` : "translateX(0)",
                     transition: "opacity 0.2s ease, transform 0.2s ease",
                   }}
                 >
@@ -1429,7 +1486,7 @@ export default function BudgetSetupPage() {
                       borderRadius: "1rem", border: "1px solid rgba(17,95,102,0.20)", textAlign: "center",
                     }}>
                       <p style={{ fontSize: "0.95rem", color: "var(--k-fg-muted)", margin: "0 0 1.1rem", lineHeight: 1.7, fontWeight: 500 }}>
-                        أنت الآن جاهز لتجهيز ميزانية فعاليتك بثقة — انتقل إلى القسم التالي
+                        {t("budget.completedMsg")}
                       </p>
                       <div style={{ display: "inline-flex", gap: "0.65rem", flexWrap: "wrap", justifyContent: "center" }}>
                         <button
@@ -1446,7 +1503,7 @@ export default function BudgetSetupPage() {
                           onMouseEnter={e => { e.currentTarget.style.filter = "brightness(1.15)"; e.currentTarget.style.transform = "translateY(-1px)"; }}
                           onMouseLeave={e => { e.currentTarget.style.filter = "none"; e.currentTarget.style.transform = "translateY(0)"; }}
                         >
-                          القسم التالي: إطار الأدوار
+                          {t("budget.nextSection")}
                           <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
                             <path d="M6 4l4 4-4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                           </svg>
@@ -1465,7 +1522,7 @@ export default function BudgetSetupPage() {
                           onMouseEnter={e => { e.currentTarget.style.background = "var(--k-teal-07)"; e.currentTarget.style.transform = "translateY(-1px)"; }}
                           onMouseLeave={e => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.transform = "translateY(0)"; }}
                         >
-                          فهرس الدليل
+                          {t("budget.guideIndex")}
                         </button>
                       </div>
                     </div>
@@ -1493,7 +1550,7 @@ export default function BudgetSetupPage() {
                     <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
                       <path d="M9 11L5 7l4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
-                    السابق
+                    {t("budget.prev")}
                   </button>
 
                   <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap", justifyContent: "center", maxWidth: 400 }}>
@@ -1501,7 +1558,7 @@ export default function BudgetSetupPage() {
                       <button
                         key={i}
                         onClick={() => goTo(i, i > slideIdx ? "next" : "prev")}
-                        title={`سلايد ${i + 1}`}
+                        title={`${t("budget.slide")} ${i + 1}`}
                         style={{
                           width: i === slideIdx ? 20 : 6, height: 6, borderRadius: 4,
                           background: i === slideIdx ? "#115F66" : "var(--k-border)",
@@ -1527,7 +1584,7 @@ export default function BudgetSetupPage() {
                     onMouseEnter={e => { if (!isLast) (e.currentTarget as HTMLButtonElement).style.filter = "brightness(1.12)"; }}
                     onMouseLeave={e => { if (!isLast) (e.currentTarget as HTMLButtonElement).style.filter = "none"; }}
                   >
-                    التالي
+                    {t("budget.next")}
                     <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
                       <path d="M5 3l4 4-4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>

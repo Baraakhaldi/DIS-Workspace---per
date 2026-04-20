@@ -23,6 +23,7 @@ import UserInitiativePage from "@/pages/user-initiative";
 import { UserRoute } from "@/components/UserRoute";
 import { CustomCursor } from "@/components/custom-cursor";
 import { ThemeProvider } from "@/lib/theme-context";
+import { LanguageProvider } from "@/lib/i18n";
 import { UserInitiativeProvider } from "@/contexts/UserInitiativeContext";
 
 const queryClient = new QueryClient();
@@ -48,11 +49,9 @@ function Router() {
       <Route path="/guidebook/chapter-2/budget-setup/slides" component={BudgetSetupPage} />
       <Route path="/budget-setup">{() => <Redirect to="/guidebook/chapter-2/budget-setup" />}</Route>
       <Route path="/budget-setup/slides">{() => <Redirect to="/guidebook/chapter-2/budget-setup/slides" />}</Route>
-      {/* User dashboard routes */}
       <Route path="/user">{() => <UserRoute><UserDashboardPage /></UserRoute>}</Route>
       <Route path="/user/profile">{() => <UserRoute><UserProfilePage /></UserRoute>}</Route>
       <Route path="/user/initiative">{() => <UserRoute><UserInitiativePage /></UserRoute>}</Route>
-      {/* Removed routes — explicit 404 so /:slug dynamic route doesn't swallow them */}
       <Route path="/sections" component={NotFound} />
       <Route path="/admin" component={AdminLoginPage} />
       <Route path="/admin/dashboard" component={AdminDashboardPage} />
@@ -68,19 +67,21 @@ function Router() {
 
 function App() {
   return (
-    <ThemeProvider>
-      <QueryClientProvider client={queryClient}>
-        <TooltipProvider>
-          <UserInitiativeProvider>
-            <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-              <Router />
-              <Toaster />
-              <CustomCursor />
-            </WouterRouter>
-          </UserInitiativeProvider>
-        </TooltipProvider>
-      </QueryClientProvider>
-    </ThemeProvider>
+    <LanguageProvider>
+      <ThemeProvider>
+        <QueryClientProvider client={queryClient}>
+          <TooltipProvider>
+            <UserInitiativeProvider>
+              <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+                <Router />
+                <Toaster />
+                <CustomCursor />
+              </WouterRouter>
+            </UserInitiativeProvider>
+          </TooltipProvider>
+        </QueryClientProvider>
+      </ThemeProvider>
+    </LanguageProvider>
   );
 }
 

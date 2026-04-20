@@ -4,35 +4,25 @@ import { Navbar } from "@/components/Navbar";
 import { getUserSession, type UserSession } from "@/pages/sign-in-up";
 import { fetchUserById, updateUserSelf, type ApiUser } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
+import { useLanguage } from "@/lib/i18n";
 
 const USER_KEY = "k_user_auth";
 
-const MAJOR_OPTIONS = [
-  "هندسة البترول", "هندسة الكيمياء", "هندسة الميكانيكا",
-  "هندسة الكهرباء", "علوم الحاسب", "هندسة النظم", "الأعمال والإدارة", "أخرى",
+const MAJOR_OPTIONS: { value: string; ar: string; en: string }[] = [
+  { value: "هندسة البترول",      ar: "هندسة البترول",      en: "Petroleum Engineering" },
+  { value: "هندسة الكيمياء",     ar: "هندسة الكيمياء",     en: "Chemical Engineering" },
+  { value: "هندسة الميكانيكا",   ar: "هندسة الميكانيكا",   en: "Mechanical Engineering" },
+  { value: "هندسة الكهرباء",     ar: "هندسة الكهرباء",     en: "Electrical Engineering" },
+  { value: "علوم الحاسب",        ar: "علوم الحاسب",        en: "Computer Science" },
+  { value: "هندسة النظم",        ar: "هندسة النظم",        en: "Systems Engineering" },
+  { value: "الأعمال والإدارة",   ar: "الأعمال والإدارة",   en: "Business Administration" },
+  { value: "أخرى",               ar: "أخرى",               en: "Other" },
 ];
-
-const inputStyle: React.CSSProperties = {
-  padding: "0.72rem 0.95rem",
-  background: "var(--k-bg)",
-  border: "1px solid var(--k-border)",
-  borderRadius: "0.65rem",
-  fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-  fontSize: "0.92rem",
-  color: "var(--k-fg)",
-  outline: "none",
-  width: "100%",
-  boxSizing: "border-box",
-  direction: "rtl",
-};
-
-const labelStyle: React.CSSProperties = {
-  fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-82)", marginBottom: "0.35rem", display: "block",
-};
 
 export default function UserProfilePage() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const { t, dir, lang } = useLanguage();
   const [session, setSession] = useState<UserSession | null>(null);
   const [user, setUser] = useState<ApiUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -48,6 +38,24 @@ export default function UserProfilePage() {
   const [hoursTerm262,   setHoursTerm262]   = useState("");
   const [studentId,      setStudentId]      = useState("");
   const [errors,         setErrors]         = useState<Record<string, string>>({});
+
+  const inputStyle: React.CSSProperties = {
+    padding: "0.72rem 0.95rem",
+    background: "var(--k-bg)",
+    border: "1px solid var(--k-border)",
+    borderRadius: "0.65rem",
+    fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+    fontSize: "0.92rem",
+    color: "var(--k-fg)",
+    outline: "none",
+    width: "100%",
+    boxSizing: "border-box",
+    direction: dir,
+  };
+
+  const labelStyle: React.CSSProperties = {
+    fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-82)", marginBottom: "0.35rem", display: "block",
+  };
 
   useEffect(() => {
     const s = getUserSession();
@@ -72,15 +80,15 @@ export default function UserProfilePage() {
 
   function validate(): boolean {
     const e: Record<string, string> = {};
-    if (!firstName.trim()) e.firstName = "الاسم الأول مطلوب";
-    if (!lastName.trim())  e.lastName  = "الاسم الأخير مطلوب";
+    if (!firstName.trim()) e.firstName = dir === "rtl" ? "الاسم الأول مطلوب" : "First name is required";
+    if (!lastName.trim())  e.lastName  = dir === "rtl" ? "الاسم الأخير مطلوب" : "Last name is required";
     if (phone) {
       const digits = phone.replace(/\D/g, "");
       const saudiLocal = /^05\d{8}$/.test(digits) || /^9665\d{8}$/.test(digits);
-      if (!saudiLocal) e.phone = "رقم الجوال يجب أن يبدأ بـ 05 ويتكوّن من 10 أرقام";
+      if (!saudiLocal) e.phone = dir === "rtl" ? "رقم الجوال يجب أن يبدأ بـ 05 ويتكوّن من 10 أرقام" : "Phone must start with 05 and be 10 digits";
     }
     if (studentId && !/^\d{9}$/.test(studentId.trim())) {
-      e.studentId = "الرقم الجامعي يجب أن يتكوّن من 9 أرقام فقط";
+      e.studentId = dir === "rtl" ? "الرقم الجامعي يجب أن يتكوّن من 9 أرقام فقط" : "Student ID must be exactly 9 digits";
     }
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -108,9 +116,9 @@ export default function UserProfilePage() {
       localStorage.setItem(USER_KEY, JSON.stringify(newSession));
       setSession(newSession);
       window.dispatchEvent(new Event("storage"));
-      toast({ title: "تم الحفظ", description: "تم تحديث بياناتك بنجاح." });
+      toast({ title: t("profile.success"), description: "" });
     } catch {
-      toast({ title: "خطأ", description: "فشل حفظ التغييرات. يرجى المحاولة مرة أخرى.", variant: "destructive" });
+      toast({ title: t("profile.error"), description: "", variant: "destructive" });
     } finally {
       setSaving(false);
     }
@@ -127,94 +135,86 @@ export default function UserProfilePage() {
   return (
     <div style={{ minHeight: "100vh", background: "var(--k-bg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", display: "flex", flexDirection: "column" }}>
       <Navbar />
-      <div style={{ flex: 1, maxWidth: 620, width: "100%", margin: "0 auto", padding: "2.5rem 1.25rem 5rem", direction: "rtl" }}>
+      <div style={{ flex: 1, maxWidth: 620, width: "100%", margin: "0 auto", padding: "2.5rem 1.25rem 5rem", direction: dir }}>
 
-        {/* Header */}
         <div style={{ marginBottom: "2rem" }}>
           <button
             onClick={() => setLocation("/user")}
             style={{ background: "none", border: "none", color: "var(--k-fg-muted)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.84rem", cursor: "pointer", padding: 0, marginBottom: "1rem" }}
           >
-            ← لوحة التحكم
+            ← {t("profile.dashboard")}
           </button>
           <h1 style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800, fontSize: "1.5rem", color: "var(--k-fg)", margin: 0 }}>
-            الملف الشخصي
+            {t("profile.title")}
           </h1>
           <p style={{ fontSize: "0.84rem", color: "var(--k-fg-muted)", margin: "0.3rem 0 0" }}>
-            عدّل بياناتك الشخصية وأكاديمية
+            {t("profile.editProfile")}
           </p>
         </div>
 
         {loading ? (
-          <div style={{ color: "var(--k-fg-faint)", textAlign: "center", padding: "3rem" }}>جارٍ التحميل…</div>
+          <div style={{ color: "var(--k-fg-faint)", textAlign: "center", padding: "3rem" }}>{t("common.loading")}</div>
         ) : (
           <form onSubmit={handleSave} style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
 
-            {/* Name row */}
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
-              {fieldGroup("الاسم الأول", "firstName",
+              {fieldGroup(t("signUp.firstName"), "firstName",
                 <input value={firstName} onChange={e => setFirstName(e.target.value)} style={{ ...inputStyle, borderColor: errors.firstName ? "rgba(239,68,68,0.6)" : "var(--k-border)" }} />
               )}
-              {fieldGroup("الاسم الأخير", "lastName",
+              {fieldGroup(t("signUp.lastName"), "lastName",
                 <input value={lastName} onChange={e => setLastName(e.target.value)} style={{ ...inputStyle, borderColor: errors.lastName ? "rgba(239,68,68,0.6)" : "var(--k-border)" }} />
               )}
             </div>
 
-            {/* Email (read-only) */}
             <div style={{ display: "flex", flexDirection: "column" }}>
-              <label style={labelStyle}>البريد الإلكتروني</label>
+              <label style={labelStyle}>{t("signIn.email")}</label>
               <input value={session?.email ?? ""} readOnly style={{ ...inputStyle, opacity: 0.6, cursor: "not-allowed" }} />
-              <span style={{ fontSize: "0.74rem", color: "var(--k-fg-faint)", marginTop: "0.25rem" }}>لا يمكن تغيير البريد الإلكتروني</span>
+              <span style={{ fontSize: "0.74rem", color: "var(--k-fg-faint)", marginTop: "0.25rem" }}>
+                {dir === "rtl" ? "لا يمكن تغيير البريد الإلكتروني" : "Email cannot be changed"}
+              </span>
             </div>
 
-            {/* Phone */}
-            {fieldGroup("رقم الجوال", "phone",
-              <input value={phone} onChange={e => setPhone(e.target.value)} placeholder="05xxxxxxxx" style={{ ...inputStyle, borderColor: errors.phone ? "rgba(239,68,68,0.6)" : "var(--k-border)", direction: "ltr", textAlign: "right" }} />
+            {fieldGroup(t("signUp.phone"), "phone",
+              <input value={phone} onChange={e => setPhone(e.target.value)} placeholder="05xxxxxxxx" style={{ ...inputStyle, borderColor: errors.phone ? "rgba(239,68,68,0.6)" : "var(--k-border)", direction: "ltr", textAlign: dir === "rtl" ? "right" : "left" }} />
             )}
 
-            {/* Gender */}
             <div style={{ display: "flex", flexDirection: "column" }}>
-              <label style={labelStyle}>الجنس</label>
+              <label style={labelStyle}>{t("signUp.gender")}</label>
               <select value={gender} onChange={e => setGender(e.target.value)} style={{ ...inputStyle }}>
-                <option value="">اختر</option>
-                <option value="male">ذكر</option>
-                <option value="female">أنثى</option>
+                <option value="">{dir === "rtl" ? "اختر" : "Select"}</option>
+                <option value="male">{t("signUp.male")}</option>
+                <option value="female">{t("signUp.female")}</option>
               </select>
             </div>
 
-            {/* Student ID */}
-            {fieldGroup("الرقم الجامعي", "studentId",
-              <input value={studentId} onChange={e => setStudentId(e.target.value)} placeholder="2xxxxxxxx" maxLength={9} style={{ ...inputStyle, direction: "ltr", textAlign: "right", borderColor: errors.studentId ? "rgba(239,68,68,0.6)" : "var(--k-border)" }} />
+            {fieldGroup(dir === "rtl" ? "الرقم الجامعي" : "Student ID", "studentId",
+              <input value={studentId} onChange={e => setStudentId(e.target.value)} placeholder="2xxxxxxxx" maxLength={9} style={{ ...inputStyle, direction: "ltr", textAlign: dir === "rtl" ? "right" : "left", borderColor: errors.studentId ? "rgba(239,68,68,0.6)" : "var(--k-border)" }} />
             )}
 
-            {/* Major */}
             <div style={{ display: "flex", flexDirection: "column" }}>
-              <label style={labelStyle}>التخصص</label>
+              <label style={labelStyle}>{t("signUp.major")}</label>
               <select value={major} onChange={e => setMajor(e.target.value)} style={{ ...inputStyle }}>
-                <option value="">اختر التخصص</option>
-                {MAJOR_OPTIONS.map(m => <option key={m} value={m}>{m}</option>)}
+                <option value="">{t("signup.selectMajor")}</option>
+                {MAJOR_OPTIONS.map(m => <option key={m.value} value={m.value}>{lang === "ar" ? m.ar : m.en}</option>)}
               </select>
             </div>
 
-            {/* Graduation year */}
             <div style={{ display: "flex", flexDirection: "column" }}>
-              <label style={labelStyle}>سنة التخرج المتوقعة</label>
-              <input value={graduationYear} onChange={e => setGraduationYear(e.target.value)} placeholder="مثال: 2026" style={{ ...inputStyle, direction: "ltr", textAlign: "right" }} />
+              <label style={labelStyle}>{t("signUp.gradYear")}</label>
+              <input value={graduationYear} onChange={e => setGraduationYear(e.target.value)} placeholder={dir === "rtl" ? "مثال: 2026" : "e.g. 2026"} style={{ ...inputStyle, direction: "ltr", textAlign: dir === "rtl" ? "right" : "left" }} />
             </div>
 
-            {/* Hours */}
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
               <div style={{ display: "flex", flexDirection: "column" }}>
-                <label style={labelStyle}>ساعات الفصل 261</label>
-                <input value={hoursTerm261} onChange={e => setHoursTerm261(e.target.value)} placeholder="عدد الساعات" style={{ ...inputStyle, direction: "ltr", textAlign: "right" }} />
+                <label style={labelStyle}>{dir === "rtl" ? "ساعات الفصل 261" : "Term 261 Hours"}</label>
+                <input value={hoursTerm261} onChange={e => setHoursTerm261(e.target.value)} placeholder={dir === "rtl" ? "عدد الساعات" : "Hours"} style={{ ...inputStyle, direction: "ltr", textAlign: dir === "rtl" ? "right" : "left" }} />
               </div>
               <div style={{ display: "flex", flexDirection: "column" }}>
-                <label style={labelStyle}>ساعات الفصل 262</label>
-                <input value={hoursTerm262} onChange={e => setHoursTerm262(e.target.value)} placeholder="عدد الساعات" style={{ ...inputStyle, direction: "ltr", textAlign: "right" }} />
+                <label style={labelStyle}>{dir === "rtl" ? "ساعات الفصل 262" : "Term 262 Hours"}</label>
+                <input value={hoursTerm262} onChange={e => setHoursTerm262(e.target.value)} placeholder={dir === "rtl" ? "عدد الساعات" : "Hours"} style={{ ...inputStyle, direction: "ltr", textAlign: dir === "rtl" ? "right" : "left" }} />
               </div>
             </div>
 
-            {/* Save */}
             <button
               type="submit"
               disabled={saving}
@@ -228,7 +228,7 @@ export default function UserProfilePage() {
                 marginTop: "0.5rem",
               }}
             >
-              {saving ? "جارٍ الحفظ…" : "حفظ التغييرات"}
+              {saving ? t("profile.saving") : t("profile.save")}
             </button>
           </form>
         )}

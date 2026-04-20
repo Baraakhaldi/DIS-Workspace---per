@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useLocation, Link } from "wouter";
 import { Menu, X } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { LanguageToggle } from "@/components/language-toggle";
 import {
   Sheet,
   SheetContent,
@@ -11,6 +12,7 @@ import {
 } from "@/components/ui/sheet";
 import { getUserSession, signOut, type UserSession } from "@/pages/sign-in-up";
 import { useUserInitiativeContext } from "@/contexts/UserInitiativeContext";
+import { useLanguage } from "@/lib/i18n";
 
 interface NavItem {
   label: string;
@@ -23,12 +25,20 @@ interface NavbarProps {
   items?: NavItem[];
 }
 
-const STATUS_PAL: Record<string, { c: string; bg: string; b: string; label: string }> = {
-  "مقترحة":      { c: "var(--k-c-blue)",   bg: "var(--k-c-blue-bg)",   b: "var(--k-c-blue-border)",   label: "تم التقديم" },
-  "قيد الدراسة": { c: "var(--k-c-amber)",  bg: "var(--k-c-amber-bg)",  b: "var(--k-c-amber-border)",  label: "قيد الدراسة" },
-  "مقبولة":      { c: "var(--k-c-teal)",   bg: "var(--k-c-teal-bg)",   b: "var(--k-c-teal-border)",   label: "مقبولة" },
-  "مرفوضة":      { c: "var(--k-c-orange)", bg: "var(--k-c-orange-bg)", b: "var(--k-c-orange-border)", label: "مرفوضة" },
-  "مؤجلة":       { c: "var(--k-fg-faint)", bg: "var(--k-bg-2)",        b: "var(--k-divider)",          label: "مؤجلة" },
+const STATUS_KEYS: Record<string, string> = {
+  "مقترحة":      "status.proposed",
+  "قيد الدراسة": "status.underReview",
+  "مقبولة":      "status.accepted",
+  "مرفوضة":      "status.rejected",
+  "مؤجلة":       "status.deferred",
+};
+
+const STATUS_PAL: Record<string, { c: string; bg: string; b: string }> = {
+  "مقترحة":      { c: "var(--k-c-blue)",   bg: "var(--k-c-blue-bg)",   b: "var(--k-c-blue-border)"   },
+  "قيد الدراسة": { c: "var(--k-c-amber)",  bg: "var(--k-c-amber-bg)",  b: "var(--k-c-amber-border)"  },
+  "مقبولة":      { c: "var(--k-c-teal)",   bg: "var(--k-c-teal-bg)",   b: "var(--k-c-teal-border)"   },
+  "مرفوضة":      { c: "var(--k-c-orange)", bg: "var(--k-c-orange-bg)", b: "var(--k-c-orange-border)" },
+  "مؤجلة":       { c: "var(--k-fg-faint)", bg: "var(--k-bg-2)",        b: "var(--k-divider)"          },
 };
 
 export function Navbar({ items }: NavbarProps) {
@@ -38,6 +48,7 @@ export function Navbar({ items }: NavbarProps) {
   const [dropOpen, setDropOpen] = useState(false);
   const dropRef = useRef<HTMLDivElement>(null);
   const { initiative } = useUserInitiativeContext();
+  const { t, dir } = useLanguage();
 
   useEffect(() => {
     setSession(getUserSession());
@@ -64,8 +75,8 @@ export function Navbar({ items }: NavbarProps) {
   }
 
   const defaultItems: NavItem[] = (items ?? [
-    { label: "كتيب مرشد", path: "/guidebook", action: () => setLocation("/guidebook") },
-    { label: "قدم الآن", path: "/apply", action: () => setLocation("/apply"), primary: true },
+    { label: t("nav.guidebook"), path: "/guidebook", action: () => setLocation("/guidebook") },
+    { label: t("nav.apply"), path: "/apply", action: () => setLocation("/apply"), primary: true },
   ]).filter(item => !(item.path === "/apply" && (location === "/apply" || location.startsWith("/apply/"))));
 
   const handleItemClick = (action: () => void) => {
@@ -73,14 +84,15 @@ export function Navbar({ items }: NavbarProps) {
     action();
   };
 
-  const statusPal = initiative ? (STATUS_PAL[initiative.status] ?? null) : null;
+  const pal = initiative ? (STATUS_PAL[initiative.status] ?? null) : null;
+  const statusLabel = initiative ? t(STATUS_KEYS[initiative.status] ?? "status.proposed") : null;
 
   return (
     <motion.header
       initial={{ opacity: 0, y: -16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-      dir="ltr"
+      dir={dir}
       className="px-4 md:px-10"
       style={{
         position: "sticky",
@@ -97,8 +109,8 @@ export function Navbar({ items }: NavbarProps) {
         justifyContent: "space-between",
       }}
     >
-      {/* Left slot: Logo + ThemeToggle */}
-      <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexShrink: 0 }}>
+      {/* Left slot: Logo + ThemeToggle + LanguageToggle */}
+      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexShrink: 0 }}>
         <Link href="/" style={{ cursor: "pointer", display: "block", lineHeight: 0 }}>
           <img
             src="/logo-sid.png"
@@ -107,6 +119,7 @@ export function Navbar({ items }: NavbarProps) {
           />
         </Link>
         <ThemeToggle />
+        <LanguageToggle />
       </div>
 
       {/* Center slot: nav links */}
@@ -118,14 +131,14 @@ export function Navbar({ items }: NavbarProps) {
           transform: "translateX(-50%)",
           alignItems: "center",
           gap: "2rem",
-          direction: "rtl",
+          direction: dir,
         }}
       >
         {defaultItems.map((item) => {
           const isActive = !item.primary && location === item.path;
           return (
             <button
-              key={item.label}
+              key={item.path}
               onClick={item.action}
               style={{
                 background: item.primary ? "var(--k-teal-18)" : "none",
@@ -158,7 +171,6 @@ export function Navbar({ items }: NavbarProps) {
         <div className="hidden md:flex" style={{ alignItems: "center" }}>
           {session ? (
             <div ref={dropRef} style={{ position: "relative" }}>
-              {/* Trigger button */}
               <button
                 onClick={() => setDropOpen(p => !p)}
                 style={{
@@ -169,10 +181,9 @@ export function Navbar({ items }: NavbarProps) {
                   border: "none",
                   cursor: "pointer",
                   padding: "0.2rem 0",
-                  direction: "rtl",
+                  direction: dir,
                 }}
               >
-                {/* Avatar */}
                 <div style={{
                   width: 36, height: 36,
                   borderRadius: "50%",
@@ -185,26 +196,25 @@ export function Navbar({ items }: NavbarProps) {
                 }}>
                   {session.name.charAt(0).toUpperCase()}
                 </div>
-                {/* Name + status badge */}
-                <div style={{ textAlign: "right" }}>
+                <div style={{ textAlign: dir === "rtl" ? "right" : "left" }}>
                   <div style={{
                     fontFamily: "'IBM Plex Sans Arabic', sans-serif",
                     fontWeight: 600, fontSize: "0.85rem",
                     color: "var(--k-fg)", lineHeight: 1.2, whiteSpace: "nowrap",
                   }}>{session.name}</div>
-                  {statusPal ? (
+                  {pal ? (
                     <span style={{
                       display: "inline-block",
                       padding: "0.1rem 0.5rem",
-                      background: statusPal.bg,
-                      border: `1px solid ${statusPal.b}`,
+                      background: pal.bg,
+                      border: `1px solid ${pal.b}`,
                       borderRadius: "999px",
                       fontSize: "0.66rem", fontWeight: 700,
-                      color: statusPal.c,
+                      color: pal.c,
                       marginTop: "0.15rem",
                       lineHeight: 1.3,
                     }}>
-                      {statusPal.label}
+                      {statusLabel}
                     </span>
                   ) : (
                     <span style={{
@@ -218,13 +228,12 @@ export function Navbar({ items }: NavbarProps) {
                       marginTop: "0.15rem",
                       lineHeight: 1.3,
                     }}>
-                      لم يتم التقديم
+                      {t("nav.noInitiative")}
                     </span>
                   )}
                 </div>
               </button>
 
-              {/* Dropdown */}
               <AnimatePresence>
                 {dropOpen && (
                   <motion.div
@@ -245,10 +254,9 @@ export function Navbar({ items }: NavbarProps) {
                       backdropFilter: "blur(16px)",
                       WebkitBackdropFilter: "blur(16px)",
                       zIndex: 100,
-                      direction: "rtl",
+                      direction: dir,
                     }}
                   >
-                    {/* User header */}
                     <div style={{
                       padding: "0.75rem 0.85rem 0.65rem",
                       borderBottom: "1px solid var(--k-divider)",
@@ -274,34 +282,32 @@ export function Navbar({ items }: NavbarProps) {
                         </div>
                       </div>
 
-                      {/* Status row — always shown when signed in */}
                       <div style={{
                         marginTop: "0.55rem", display: "flex", alignItems: "center",
                         justifyContent: "space-between",
                         padding: "0.35rem 0.5rem",
-                        background: statusPal ? statusPal.bg : "var(--k-bg-2)",
-                        border: `1px solid ${statusPal ? statusPal.b : "var(--k-divider)"}`,
+                        background: pal ? pal.bg : "var(--k-bg-2)",
+                        border: `1px solid ${pal ? pal.b : "var(--k-divider)"}`,
                         borderRadius: "0.45rem",
                       }}>
                         <span style={{ fontSize: "0.72rem", color: "var(--k-fg-faint)", fontFamily: "'IBM Plex Sans Arabic', sans-serif" }}>
-                          حالة المبادرة
+                          {t("nav.initiativeStatus")}
                         </span>
-                        <span style={{ fontSize: "0.73rem", fontWeight: 700, color: statusPal ? statusPal.c : "var(--k-fg-faint)", fontFamily: "'IBM Plex Sans Arabic', sans-serif" }}>
-                          {statusPal ? statusPal.label : "لم يتم التقديم"}
+                        <span style={{ fontSize: "0.73rem", fontWeight: 700, color: pal ? pal.c : "var(--k-fg-faint)", fontFamily: "'IBM Plex Sans Arabic', sans-serif" }}>
+                          {statusLabel ?? t("nav.noInitiative")}
                         </span>
                       </div>
                     </div>
 
-                    {/* Menu items */}
                     {[
-                      { label: "الملف الشخصي", path: "/user/profile", icon: "👤" },
-                      { label: "مبادرتي", path: "/user/initiative", icon: "🚀" },
-                    ].map(({ label, path, icon }) => (
+                      { labelKey: "nav.profile", path: "/user/profile", icon: "👤" },
+                      { labelKey: "nav.initiative", path: "/user/initiative", icon: "🚀" },
+                    ].map(({ labelKey, path, icon }) => (
                       <button
                         key={path}
                         onClick={() => { setDropOpen(false); setLocation(path); }}
                         style={{
-                          width: "100%", textAlign: "right",
+                          width: "100%", textAlign: dir === "rtl" ? "right" : "left",
                           padding: "0.5rem 0.8rem",
                           background: "none", border: "none", borderRadius: "0.5rem",
                           fontFamily: "'IBM Plex Sans Arabic', sans-serif",
@@ -313,18 +319,16 @@ export function Navbar({ items }: NavbarProps) {
                         onMouseLeave={e => { e.currentTarget.style.background = "none"; e.currentTarget.style.color = "var(--k-fg-muted)"; }}
                       >
                         <span style={{ fontSize: "0.85rem" }}>{icon}</span>
-                        {label}
+                        {t(labelKey)}
                       </button>
                     ))}
 
-                    {/* Divider */}
                     <div style={{ borderTop: "1px solid var(--k-divider)", margin: "0.3rem 0" }} />
 
-                    {/* Sign out */}
                     <button
                       onClick={handleSignOut}
                       style={{
-                        width: "100%", textAlign: "right",
+                        width: "100%", textAlign: dir === "rtl" ? "right" : "left",
                         padding: "0.5rem 0.8rem",
                         background: "none", border: "none", borderRadius: "0.5rem",
                         fontFamily: "'IBM Plex Sans Arabic', sans-serif",
@@ -338,7 +342,7 @@ export function Navbar({ items }: NavbarProps) {
                       <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
                         <path d="M5 2H3a1 1 0 00-1 1v8a1 1 0 001 1h2M9 10l3-3-3-3M12 7H5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
                       </svg>
-                      تسجيل الخروج
+                      {t("nav.signOut")}
                     </button>
                   </motion.div>
                 )}
@@ -363,7 +367,7 @@ export function Navbar({ items }: NavbarProps) {
                 <circle cx="7" cy="4.5" r="2.5" stroke="currentColor" strokeWidth="1.4"/>
                 <path d="M1.5 12.5c0-2.485 2.239-4.5 5-4.5s5 2.015 5 4.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
               </svg>
-              تسجيل الدخول
+              {t("nav.signIn")}
             </button>
           )}
         </div>
@@ -373,7 +377,7 @@ export function Navbar({ items }: NavbarProps) {
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
               <button
-                aria-label="فتح القائمة"
+                aria-label={t("nav.openMenu")}
                 style={{
                   background: "none", border: "none", cursor: "pointer",
                   display: "flex", alignItems: "center", justifyContent: "center",
@@ -392,26 +396,25 @@ export function Navbar({ items }: NavbarProps) {
                 display: "flex", flexDirection: "column", paddingTop: "4rem", gap: "0.5rem",
               }}
             >
-              <nav style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "0.25rem", direction: "rtl" }}>
+              <nav style={{ display: "flex", flexDirection: "column", alignItems: dir === "rtl" ? "flex-end" : "flex-start", gap: "0.25rem", direction: dir }}>
 
-                {/* User info in mobile drawer */}
                 {session && (
                   <div style={{
                     width: "100%", padding: "0.75rem 1rem",
                     background: "var(--k-teal-07)", borderRadius: "0.75rem",
-                    marginBottom: "0.5rem", direction: "rtl",
+                    marginBottom: "0.5rem", direction: dir,
                   }}>
                     <div style={{ fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontWeight: 700, fontSize: "0.95rem", color: "var(--k-fg)", marginBottom: "0.2rem" }}>
                       {session.name}
                     </div>
                     <span style={{
                       display: "inline-block", padding: "0.15rem 0.6rem",
-                      background: statusPal ? statusPal.bg : "var(--k-bg-2)",
-                      border: `1px solid ${statusPal ? statusPal.b : "var(--k-divider)"}`,
+                      background: pal ? pal.bg : "var(--k-bg-2)",
+                      border: `1px solid ${pal ? pal.b : "var(--k-divider)"}`,
                       borderRadius: "999px", fontSize: "0.72rem", fontWeight: 700,
-                      color: statusPal ? statusPal.c : "var(--k-fg-faint)",
+                      color: pal ? pal.c : "var(--k-fg-faint)",
                     }}>
-                      {statusPal ? statusPal.label : "لم يتم التقديم"}
+                      {statusLabel ?? t("nav.noInitiative")}
                     </span>
                   </div>
                 )}
@@ -419,12 +422,12 @@ export function Navbar({ items }: NavbarProps) {
                 {defaultItems.filter(item => !item.primary).map((item) => {
                   const isActive = location === item.path;
                   return (
-                    <SheetClose asChild key={item.label}>
+                    <SheetClose asChild key={item.path}>
                       <button
                         onClick={() => handleItemClick(item.action)}
                         style={{
                           background: isActive ? "var(--k-teal-18)" : "none",
-                          border: "none", width: "100%", textAlign: "right",
+                          border: "none", width: "100%", textAlign: dir === "rtl" ? "right" : "left",
                           padding: "0.85rem 1rem",
                           fontFamily: "'IBM Plex Sans Arabic', sans-serif",
                           fontSize: "1.05rem",
@@ -443,7 +446,7 @@ export function Navbar({ items }: NavbarProps) {
                 })}
 
                 {defaultItems.filter(item => item.primary).map((item) => (
-                  <SheetClose asChild key={`drawer-${item.label}`}>
+                  <SheetClose asChild key={`drawer-${item.path}`}>
                     <button
                       onClick={() => handleItemClick(item.action)}
                       style={{
@@ -460,7 +463,6 @@ export function Navbar({ items }: NavbarProps) {
                   </SheetClose>
                 ))}
 
-                {/* Auth buttons in drawer */}
                 {session ? (
                   <>
                     <SheetClose asChild>
@@ -475,7 +477,7 @@ export function Navbar({ items }: NavbarProps) {
                           cursor: "pointer", fontWeight: 500, marginTop: "0.25rem",
                         }}
                       >
-                        👤 الملف الشخصي
+                        👤 {t("nav.profile")}
                       </button>
                     </SheetClose>
                     <SheetClose asChild>
@@ -490,7 +492,7 @@ export function Navbar({ items }: NavbarProps) {
                           cursor: "pointer", fontWeight: 500, marginTop: "0.25rem",
                         }}
                       >
-                        🚀 مبادرتي
+                        🚀 {t("nav.initiative")}
                       </button>
                     </SheetClose>
                     <SheetClose asChild>
@@ -505,7 +507,7 @@ export function Navbar({ items }: NavbarProps) {
                           cursor: "pointer", fontWeight: 500, marginTop: "0.25rem",
                         }}
                       >
-                        تسجيل الخروج
+                        {t("nav.signOut")}
                       </button>
                     </SheetClose>
                   </>
@@ -522,7 +524,7 @@ export function Navbar({ items }: NavbarProps) {
                         cursor: "pointer", fontWeight: 500, marginTop: "0.25rem",
                       }}
                     >
-                      تسجيل الدخول
+                      {t("nav.signIn")}
                     </button>
                   </SheetClose>
                 )}

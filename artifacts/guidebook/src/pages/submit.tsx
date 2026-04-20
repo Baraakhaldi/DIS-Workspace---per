@@ -4,6 +4,7 @@ import { Navbar } from "@/components/Navbar";
 import { submitInitiative, checkUserSubmission } from "@/lib/api";
 import { getUserSession } from "@/pages/sign-in-up";
 import { DRAFT_KEY } from "@/pages/submit-edit";
+import { useLanguage } from "@/lib/i18n";
 
 // ─── 7-colour palette (matches index.css variables) ──────────────────────────
 
@@ -42,176 +43,177 @@ interface Question {
 
 // ─── Real questions from the initiative submission form ──────────────────────
 
-const QUESTIONS: Question[] = [
+function getQuestions(t: (k: string) => string): Question[] { return [
   {
     id: "q0",
     num: 1,
-    section: "تصنيف المبادرة",
-    question: "ما نوع المبادرة بشكل عام؟",
+    section: t("submit.sec.classification"),
+    question: t("submit.q0.q"),
     answerType: "mcq",
     options: [
-      { value: "sports",      label: "رياضية" },
-      { value: "business",    label: "ريادة أعمال" },
-      { value: "interactive", label: "تفاعلية" },
-      { value: "competition", label: "مسابقات" },
-      { value: "educational", label: "تعليمية" },
-      { value: "cultural",    label: "ثقافية" },
-      { value: "social",      label: "اجتماعية" },
-      { value: "voluntary",   label: "تطوعية" },
-      { value: "tech",        label: "تقنية" },
-      { value: "other",       label: "أخرى" },
+      { value: "sports",      label: t("submit.q0.sports") },
+      { value: "business",    label: t("submit.q0.business") },
+      { value: "interactive", label: t("submit.q0.interactive") },
+      { value: "competition", label: t("submit.q0.competition") },
+      { value: "educational", label: t("submit.q0.educational") },
+      { value: "cultural",    label: t("submit.q0.cultural") },
+      { value: "social",      label: t("submit.q0.social") },
+      { value: "voluntary",   label: t("submit.q0.voluntary") },
+      { value: "tech",        label: t("submit.q0.tech") },
+      { value: "other",       label: t("submit.q0.other") },
     ],
-    hint: "تصنيف المبادرة",
-    hintDetail: "حدّد التصنيف العام الذي تنتمي إليه مبادرتك. هذا يساعد الفريق على توجيه طلبك للمختصين وتقديم الدعم المناسب.",
+    hint: t("submit.q0.hint"),
+    hintDetail: t("submit.q0.hintDetail"),
   },
   {
     id: "q1",
     num: 2,
-    section: "تسجيل المبادرة",
-    question: "التقديم لتسجيل",
+    section: t("submit.sec.registration"),
+    question: t("submit.q1.q"),
     answerType: "mcq",
     options: [
-      { value: "ongoing", label: "مُبادرة مستمرة" },
-      { value: "event",   label: "مُبادرة بشكل حدث" },
-      { value: "local",   label: "مُبادرة بشراكة محلية" },
-      { value: "global",  label: "مُبادرة بشراكة عالمية" },
-      { value: "other",   label: "أخرى" },
+      { value: "ongoing", label: t("submit.q1.ongoing") },
+      { value: "event",   label: t("submit.q1.event") },
+      { value: "local",   label: t("submit.q1.local") },
+      { value: "global",  label: t("submit.q1.global") },
+      { value: "other",   label: t("submit.q0.other") },
     ],
-    hint: "نوع التسجيل",
-    hintDetail: "حدّد طبيعة المبادرة التي تودّ تسجيلها. يختلف نوع الدعم المقدّم بحسب تصنيف المبادرة.",
+    hint: t("submit.q1.hint"),
+    hintDetail: t("submit.q1.hintDetail"),
   },
   {
     id: "q2",
     num: 3,
-    section: "تسجيل المبادرة",
-    question: "أصالة المُبادرة",
+    section: t("submit.sec.registration"),
+    question: t("submit.q2.q"),
     answerType: "mcq",
     options: [
-      { value: "new",      label: "مُبادرة جديدة" },
-      { value: "inspired", label: "مُبادرة مستلهمة من حدث" },
-      { value: "renewal",  label: "مُبادرة لحدث سابق بنسخة جديدة" },
-      { value: "other",    label: "أخرى" },
+      { value: "new",      label: t("submit.q2.new") },
+      { value: "inspired", label: t("submit.q2.inspired") },
+      { value: "renewal",  label: t("submit.q2.renewal") },
+      { value: "other",    label: t("submit.q0.other") },
     ],
-    hint: "أصالة الفكرة",
-    hintDetail: "سواء كانت مبادرتك جديدة كليًا أو مستلهمة من تجربة سابقة، المهم أن تكون لها قيمة مضافة واضحة.",
+    hint: t("submit.q2.hint"),
+    hintDetail: t("submit.q2.hintDetail"),
   },
   {
     id: "q4",
     num: 4,
-    section: "بيانات الفريق",
-    question: "اسم المُبادرة",
+    section: t("submit.sec.teamData"),
+    question: t("submit.q4.q"),
     answerType: "text",
-    placeholder: "مثال: مبادرة رواد المستقبل",
-    hint: "اسم المبادرة",
-    hintDetail: "اختر اسمًا واضحًا ومختصرًا يعكس هدف المبادرة. يفضّل ألا يتجاوز ثلاث كلمات ليكون سهل التذكّر.",
+    placeholder: t("submit.q4.placeholder"),
+    hint: t("submit.q4.hint"),
+    hintDetail: t("submit.q4.hintDetail"),
   },
   {
     id: "q8",
     num: 5,
-    section: "بيانات الفريق",
-    question: "عدد فريق العمل - القادة",
-    description: "يجب ألا يقل عدد أعضاء الفريق القيادي عن 10 أعضاء على الأقل، بحيث يشمل قائدًا رئيسيًا وتسعة قادة لجان أو فرق على الأقل.",
+    section: t("submit.sec.teamData"),
+    question: t("submit.q8.q"),
+    description: t("submit.q8.desc"),
     answerType: "number",
-    placeholder: "مثال: 10",
+    placeholder: t("submit.q8.placeholder"),
     min: 10,
-    hint: "حجم الفريق القيادي",
-    hintDetail: "يجب أن يضمّ الفريق القيادي على الأقل ١٠ أعضاء: قائد رئيسي + ٩ قادة لجان أو فرق.",
+    hint: t("submit.q8.hint"),
+    hintDetail: t("submit.q8.hintDetail"),
   },
   {
     id: "q9",
     num: 6,
-    section: "تفاصيل المبادرة",
-    question: "وصف عن المُبادرة",
-    description: "أوصف المُبادرة في أقل من 250 كلمة",
+    section: t("submit.sec.details"),
+    question: t("submit.q9.q"),
+    description: t("submit.q9.desc"),
     answerType: "textarea",
-    placeholder: "اكتب وصفًا شاملاً للمبادرة يوضّح فكرتها وأهدافها وآلية تنفيذها…",
-    hint: "وصف المبادرة",
-    hintDetail: "اجعل الوصف واضحًا وشاملاً. ركّز على الفكرة الأساسية والقيمة التي تقدّمها المبادرة للمجتمع الجامعي.",
+    placeholder: t("submit.q9.placeholder"),
+    hint: t("submit.q9.hint"),
+    hintDetail: t("submit.q9.hintDetail"),
   },
   {
     id: "q10",
     num: 7,
-    section: "تفاصيل المبادرة",
-    question: "القضية التي تعالجها المُبادرة",
-    description: "أوصف القضية والتحدي في أقل من 250 كلمة",
+    section: t("submit.sec.details"),
+    question: t("submit.q10.q"),
+    description: t("submit.q10.desc"),
     answerType: "textarea",
-    placeholder: "اشرح المشكلة أو الاحتياج الذي تعالجه المبادرة بشكل محدد وقابل للقياس…",
-    hint: "تحديد القضية",
-    hintDetail: "تجنّب الأوصاف العامة. كن دقيقًا في تحديد المشكلة وحجمها وتأثيرها على الفئة المستهدفة.",
+    placeholder: t("submit.q10.placeholder"),
+    hint: t("submit.q10.hint"),
+    hintDetail: t("submit.q10.hintDetail"),
   },
   {
     id: "q11",
     num: 8,
-    section: "تفاصيل المبادرة",
-    question: "هل يوجد بيانات أو دراسات أو إحصائيات تدعم أهمية هذه المشكلة؟",
-    description: "يرجى ذكر أو إرفاق أي بيانات أو دراسات أو إحصاءات موثوقة تُبرز حجم المشكلة أو تُعزّز من أهمّيّتها، لدعم مصداقيّة المبادرة وزيادة فرص قبولها.",
+    section: t("submit.sec.details"),
+    question: t("submit.q11.q"),
+    description: t("submit.q11.desc"),
     answerType: "textarea",
-    placeholder: "أذكر المصادر والإحصاءات الداعمة هنا…",
-    hint: "الأدلة والمصادر",
-    hintDetail: "البيانات الموثّقة تُعزّز مصداقية مبادرتك بشكل كبير وتزيد من احتمالية قبولها.",
+    placeholder: t("submit.q11.placeholder"),
+    hint: t("submit.q11.hint"),
+    hintDetail: t("submit.q11.hintDetail"),
   },
   {
     id: "q12",
     num: 9,
-    section: "الابتكار والتميّز",
-    question: "ما الفكرة الجديدة أو غير التقليدية في آلية تنفيذ المبادرة؟",
+    section: t("submit.sec.innovation"),
+    question: t("submit.q12.q"),
     answerType: "textarea",
-    placeholder: "اشرح العنصر المبتكر الذي يميّز أسلوب تنفيذ مبادرتك…",
-    hint: "عنصر الابتكار",
-    hintDetail: "المبادرات التي تتبنى أساليب تنفيذ مبتكرة وغير تقليدية تكون أكثر أثرًا وجذبًا للاهتمام.",
+    placeholder: t("submit.q12.placeholder"),
+    hint: t("submit.q12.hint"),
+    hintDetail: t("submit.q12.hintDetail"),
   },
   {
     id: "q13",
     num: 10,
-    section: "الابتكار والتميّز",
-    question: "كيف تختلف هذه المبادرة عن المبادرات التي سبق تنفيذها في نفس المجال؟",
-    description: "بشكل موجز لا يتعدى 250 كلمة، اذكر الطريقة المُبتكرة في التنفيذ، ولماذا تُعدّ مختلفة عن الحلول التقليديّة أو السابقة.",
+    section: t("submit.sec.innovation"),
+    question: t("submit.q13.q"),
+    description: t("submit.q13.desc"),
     answerType: "textarea",
-    placeholder: "وضّح نقاط الاختلاف والتميّز عن المبادرات المماثلة…",
-    hint: "نقطة التمايز",
-    hintDetail: "المقارنة بالمبادرات السابقة تُبيّن قيمة مبادرتك المضافة وتُثبت أنها ليست تكرارًا لما سبق.",
+    placeholder: t("submit.q13.placeholder"),
+    hint: t("submit.q13.hint"),
+    hintDetail: t("submit.q13.hintDetail"),
   },
   {
     id: "q14",
     num: 11,
-    section: "الأهداف والجدول الزمني",
-    question: "أهداف المُبادرة",
-    description: "أوصف الأهداف الاستراتيجية في أقل من 250 كلمة",
+    section: t("submit.sec.goals"),
+    question: t("submit.q14.q"),
+    description: t("submit.q14.desc"),
     answerType: "textarea",
-    placeholder: "اكتب الأهداف الاستراتيجية للمبادرة بشكل واضح وقابل للقياس…",
-    hint: "الأهداف الاستراتيجية",
-    hintDetail: "استخدم صيغة SMART للأهداف: محددة، قابلة للقياس، قابلة للتحقيق، ذات صلة، ومحدودة بوقت.",
+    placeholder: t("submit.q14.placeholder"),
+    hint: t("submit.q14.hint"),
+    hintDetail: t("submit.q14.hintDetail"),
   },
   {
     id: "q15",
     num: 12,
-    section: "الأهداف والجدول الزمني",
-    question: "تاريخ إطلاق المُبادرة",
+    section: t("submit.sec.goals"),
+    question: t("submit.q15.q"),
     answerType: "date",
-    hint: "الجدول الزمني",
-    hintDetail: "ضع في اعتبارك الجدول الدراسي وفترات الاختبارات. أفضل أوقات الإطلاق بداية الفصل أو بعد منتصفه.",
+    hint: t("submit.q15.hint"),
+    hintDetail: t("submit.q15.hintDetail"),
   },
   {
     id: "q16",
     num: 13,
-    section: "المستندات",
-    question: "ملف المُبادرة",
-    description: "يجب أن يتضمن ملف المبادرة العناصر التالية بشكل واضح ومتكامل: شرح فكرة المبادرة، فريق القادة المسؤول عنها، البرامج والأنشطة المقترحة، المنتجات أو المخرجات المتوقعة، إضافة إلى الرؤية، الرسالة، والأهداف الاستراتيجية للمبادرة.",
+    section: t("submit.sec.docs"),
+    question: t("submit.q16.q"),
+    description: t("submit.q16.desc"),
     answerType: "file",
-    hint: "ملف المبادرة",
-    hintDetail: "أرفق ملفًا شاملاً لا يتجاوز 10MB يتضمن جميع العناصر المطلوبة. الملف الجيد يُعطي انطباعًا أوليًا ممتازًا.",
+    hint: t("submit.q16.hint"),
+    hintDetail: t("submit.q16.hintDetail"),
   },
-];
+]; }
 
 // ─── Answer Input Components ─────────────────────────────────────────────────
 
 function TextInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+  const { t, dir } = useLanguage();
   return (
     <input
       type="text"
       value={value}
       onChange={e => onChange(e.target.value)}
-      placeholder={placeholder ?? "اكتب هنا…"}
+      placeholder={placeholder ?? t("submit.writeHere")}
       style={{
         width: "100%", boxSizing: "border-box",
         padding: "0.8rem 1rem",
@@ -222,7 +224,7 @@ function TextInput({ value, onChange, placeholder }: { value: string; onChange: 
         borderRadius: "0.65rem",
         outline: "none",
         transition: "border-color 0.18s ease, background 0.18s ease",
-        direction: "rtl",
+        direction: dir,
       }}
       onFocus={e => { e.currentTarget.style.borderColor = "var(--k-teal)"; e.currentTarget.style.background = "rgba(17,95,102,0.14)"; }}
       onBlur={e => { e.currentTarget.style.borderColor = "var(--k-teal-20)"; e.currentTarget.style.background = "rgba(17,95,102,0.08)"; }}
@@ -231,11 +233,12 @@ function TextInput({ value, onChange, placeholder }: { value: string; onChange: 
 }
 
 function TextareaInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+  const { t, dir } = useLanguage();
   return (
     <textarea
       value={value}
       onChange={e => onChange(e.target.value)}
-      placeholder={placeholder ?? "اكتب هنا…"}
+      placeholder={placeholder ?? t("submit.writeHere")}
       rows={5}
       style={{
         width: "100%", boxSizing: "border-box",
@@ -247,7 +250,7 @@ function TextareaInput({ value, onChange, placeholder }: { value: string; onChan
         borderRadius: "0.65rem",
         outline: "none", resize: "vertical",
         transition: "border-color 0.18s ease, background 0.18s ease",
-        direction: "rtl",
+        direction: dir,
       }}
       onFocus={e => { e.currentTarget.style.borderColor = "var(--k-teal)"; e.currentTarget.style.background = "rgba(17,95,102,0.14)"; }}
       onBlur={e => { e.currentTarget.style.borderColor = "var(--k-teal-20)"; e.currentTarget.style.background = "rgba(17,95,102,0.08)"; }}
@@ -256,6 +259,7 @@ function TextareaInput({ value, onChange, placeholder }: { value: string; onChan
 }
 
 function MCQInput({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: MCQOption[] }) {
+  const { dir } = useLanguage();
   const useGrid = options.length >= 6;
   return (
     <div style={{
@@ -273,7 +277,7 @@ function MCQInput({ value, onChange, options }: { value: string; onChange: (v: s
             style={{
               display: "flex", alignItems: "center", gap: "0.6rem",
               padding: useGrid ? "0.6rem 0.85rem" : "0.75rem 1rem",
-              textAlign: "right",
+              textAlign: dir === "rtl" ? "right" : "left",
               fontFamily: "'IBM Plex Sans Arabic', sans-serif",
               fontSize: useGrid ? "0.88rem" : "0.95rem",
               fontWeight: selected ? 700 : 400,
@@ -308,6 +312,7 @@ function MCQInput({ value, onChange, options }: { value: string; onChange: (v: s
 }
 
 function CheckboxesInput({ value, onChange, options }: { value: string[]; onChange: (v: string[]) => void; options: MCQOption[] }) {
+  const { dir } = useLanguage();
   const toggle = (v: string) => {
     if (value.includes(v)) onChange(value.filter(x => x !== v));
     else onChange([...value, v]);
@@ -322,7 +327,7 @@ function CheckboxesInput({ value, onChange, options }: { value: string[]; onChan
             onClick={() => toggle(opt.value)}
             style={{
               display: "flex", alignItems: "center", gap: "0.75rem",
-              padding: "0.75rem 1rem", textAlign: "right",
+              padding: "0.75rem 1rem", textAlign: dir === "rtl" ? "right" : "left",
               fontFamily: "'IBM Plex Sans Arabic', sans-serif",
               fontSize: "0.95rem", fontWeight: checked ? 600 : 400,
               color: checked ? "var(--k-fg)" : "var(--k-fg-muted)",
@@ -435,6 +440,7 @@ function DateInput({ value, onChange }: { value: string; onChange: (v: string) =
 // ─── Contact input ────────────────────────────────────────────────────────────
 
 function ContactInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { dir } = useLanguage();
   let parsed: { firstName: string; lastName: string; phone: string; email: string } = { firstName: "", lastName: "", phone: "", email: "" };
   try { parsed = JSON.parse(value || "{}"); } catch { /* empty */ }
 
@@ -451,7 +457,7 @@ function ContactInput({ value, onChange }: { value: string; onChange: (v: string
     border: "1.5px solid rgba(17,95,102,0.22)",
     borderRadius: "0.6rem", outline: "none",
     transition: "border-color 0.15s ease",
-    direction: "rtl",
+    direction: dir,
   };
 
   return (
@@ -497,6 +503,7 @@ function ContactInput({ value, onChange }: { value: string; onChange: (v: string
 // ─── File upload input ────────────────────────────────────────────────────────
 
 function FileInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { t } = useLanguage();
   const [filename, setFilename] = useState(value || "");
   const [dragOver, setDragOver] = useState(false);
   const [sizeError, setSizeError] = useState("");
@@ -505,7 +512,7 @@ function FileInput({ value, onChange }: { value: string; onChange: (v: string) =
 
   const handleFile = (file: File) => {
     if (file.size > MAX_FILE_BYTES) {
-      setSizeError("حجم الملف يجب ألا يتجاوز 10 ميجابايت");
+      setSizeError(t("submit.fileSizeError"));
       return;
     }
     setSizeError("");
@@ -549,7 +556,7 @@ function FileInput({ value, onChange }: { value: string; onChange: (v: string) =
             </svg>
           </div>
           <p style={{ margin: 0, fontSize: "0.9rem", fontWeight: 600, color: "var(--k-teal)" }}>{filename}</p>
-          <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--k-fg-faint)" }}>انقر لتغيير الملف</p>
+          <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--k-fg-faint)" }}>{t("submit.fileClickChange")}</p>
         </>
       ) : (
         <>
@@ -563,9 +570,9 @@ function FileInput({ value, onChange }: { value: string; onChange: (v: string) =
             </svg>
           </div>
           <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--k-fg-muted)" }}>
-            <span style={{ color: "var(--k-teal)", fontWeight: 600 }}>Choose file</span> or drag here
+            <span style={{ color: "var(--k-teal)", fontWeight: 600 }}>{t("submit.fileChoose")}</span> {t("submit.fileDrag")}
           </p>
-          <p style={{ margin: 0, fontSize: "0.73rem", color: "var(--k-fg-faint)" }}>الحد الأقصى للملف: 10 ميجابايت</p>
+          <p style={{ margin: 0, fontSize: "0.73rem", color: "var(--k-fg-faint)" }}>{t("submit.maxFileSize")}</p>
         </>
       )}
     </div>
@@ -581,10 +588,16 @@ function FileInput({ value, onChange }: { value: string; onChange: (v: string) =
 // ─── 3-D Question illustrations ───────────────────────────────────────────────
 
 function QuestionIllustration({ questionId }: { questionId: string }) {
+  const { lang } = useLanguage();
+  const ar = lang === "ar";
   const scenes: Record<string, React.ReactNode> = {
     q0: (() => {
-      const outerLabels = ["رياضية","تعليمية","تقنية","ثقافية","اجتماعية"];
-      const innerLabels = ["تطوعية","ريادة","تفاعلية","مسابقات"];
+      const outerLabels = ar
+        ? ["رياضية","تعليمية","تقنية","ثقافية","اجتماعية"]
+        : ["Sports","Education","Tech","Culture","Social"];
+      const innerLabels = ar
+        ? ["تطوعية","ريادة","تفاعلية","مسابقات"]
+        : ["Voluntary","Startup","Interactive","Competitions"];
       const outerBubbles = outerLabels.map((label, i) => {
         const angle = (i / outerLabels.length) * 2 * Math.PI - Math.PI / 2;
         return { label, x: 100 + 62 * Math.cos(angle), y: 80 + 62 * Math.sin(angle) };
@@ -641,13 +654,13 @@ function QuestionIllustration({ questionId }: { questionId: string }) {
             fill="none" stroke="rgba(26,171,181,0.25)" strokeWidth="1"/>
           {/* Labels */}
           <text x="100" y="62" textAnchor="middle" fontSize="8.5" fontWeight="600"
-            fill="rgba(26,171,181,0.95)" fontFamily="'IBM Plex Sans Arabic', sans-serif">مستمرة</text>
+            fill="rgba(26,171,181,0.95)" fontFamily="'IBM Plex Sans Arabic', sans-serif">{ar ? "مستمرة" : "Ongoing"}</text>
           <text x="62" y="102" textAnchor="middle" fontSize="7.5"
             fill="rgba(26,171,181,0.75)" fontFamily="'IBM Plex Sans Arabic', sans-serif"
-            transform="rotate(-28,62,102)">حدث</text>
+            transform="rotate(-28,62,102)">{ar ? "حدث" : "Event"}</text>
           <text x="138" y="102" textAnchor="middle" fontSize="7.5"
             fill="rgba(26,171,181,0.75)" fontFamily="'IBM Plex Sans Arabic', sans-serif"
-            transform="rotate(28,138,102)">شراكة</text>
+            transform="rotate(28,138,102)">{ar ? "شراكة" : "Partnership"}</text>
           {/* Center dot */}
           <circle cx="100" cy="82" r="4" fill="rgba(26,171,181,0.6)" className="q1-dot"/>
         </g>
@@ -836,7 +849,7 @@ function QuestionIllustration({ questionId }: { questionId: string }) {
           );
         })}
         <rect x="30" y="122" width="140" height="2" rx="1" fill="rgba(26,171,181,0.18)"/>
-        <text x="100" y="143" textAnchor="middle" fontSize="11" fill="rgba(26,171,181,0.65)" fontFamily="'KFUPM Display', sans-serif">١٠ أعضاء على الأقل</text>
+        <text x="100" y="143" textAnchor="middle" fontSize="11" fill="rgba(26,171,181,0.65)" fontFamily="'KFUPM Display', sans-serif">{ar ? "١٠ أعضاء على الأقل" : "Min. 10 Members"}</text>
       </svg>
     ),
     q9: (
@@ -930,7 +943,7 @@ function QuestionIllustration({ questionId }: { questionId: string }) {
           <rect x="18" y="35" width="72" height="90" rx="10" fill="rgba(17,95,102,0.2)" stroke="rgba(26,171,181,0.4)" strokeWidth="1.2"/>
           <rect x="18" y="35" width="72" height="22" rx="10" fill="rgba(26,171,181,0.25)"/>
           <rect x="18" y="47" width="72" height="10" fill="rgba(26,171,181,0.25)"/>
-          <text x="54" y="48" textAnchor="middle" fontSize="7" fill="rgba(255,255,255,0.8)" fontFamily="sans-serif">سابقة</text>
+          <text x="54" y="48" textAnchor="middle" fontSize="7" fill="rgba(255,255,255,0.8)" fontFamily="sans-serif">{ar ? "سابقة" : "Previous"}</text>
           <rect x="28" y="66" width="52" height="5" rx="2.5" fill="rgba(26,171,181,0.35)"/>
           <rect x="28" y="76" width="40" height="5" rx="2.5" fill="rgba(26,171,181,0.2)"/>
           <rect x="28" y="86" width="48" height="5" rx="2.5" fill="rgba(26,171,181,0.15)"/>
@@ -941,7 +954,7 @@ function QuestionIllustration({ questionId }: { questionId: string }) {
           <rect x="110" y="35" width="72" height="90" rx="10" fill="rgba(17,95,102,0.22)" stroke="rgba(26,171,181,0.55)" strokeWidth="1.5"/>
           <rect x="110" y="35" width="72" height="22" rx="10" fill="rgba(26,171,181,0.35)"/>
           <rect x="110" y="47" width="72" height="10" fill="rgba(26,171,181,0.35)"/>
-          <text x="146" y="48" textAnchor="middle" fontSize="7" fill="rgba(255,255,255,0.9)" fontFamily="sans-serif">جديدة</text>
+          <text x="146" y="48" textAnchor="middle" fontSize="7" fill="rgba(255,255,255,0.9)" fontFamily="sans-serif">{ar ? "جديدة" : "New"}</text>
           <rect x="120" y="66" width="52" height="5" rx="2.5" fill="rgba(26,171,181,0.55)"/>
           <rect x="120" y="76" width="42" height="5" rx="2.5" fill="rgba(26,171,181,0.35)"/>
           <rect x="120" y="86" width="50" height="5" rx="2.5" fill="rgba(26,171,181,0.25)"/>
@@ -984,7 +997,7 @@ function QuestionIllustration({ questionId }: { questionId: string }) {
         <rect x="45" y="40" width="110" height="90" rx="10" fill="rgba(17,95,102,0.18)" stroke="rgba(26,171,181,0.35)" strokeWidth="1.2"/>
         <rect x="45" y="40" width="110" height="20" rx="10" fill="rgba(26,171,181,0.2)"/>
         <rect x="45" y="50" width="110" height="10" fill="rgba(26,171,181,0.2)"/>
-        <text x="100" y="57" textAnchor="middle" fontSize="8" fill="rgba(255,255,255,0.75)" fontFamily="sans-serif">تاريخ الإطلاق</text>
+        <text x="100" y="57" textAnchor="middle" fontSize="8" fill="rgba(255,255,255,0.75)" fontFamily="sans-serif">{ar ? "تاريخ الإطلاق" : "Launch Date"}</text>
         {[0,1,2,3,4,5,6].map(i => (
           <rect key={i} x={52+i*14} y={72} width="12" height="12" rx="2" fill={i===2?"rgba(26,171,181,0.6)":"rgba(26,171,181,0.15)"} stroke="rgba(26,171,181,0.2)" strokeWidth="0.8"/>
         ))}
@@ -1065,6 +1078,7 @@ function Field({
 function FieldInput({
   type = "text", placeholder, value, onChange,
 }: { type?: string; placeholder?: string; value: string; onChange: (v: string) => void }) {
+  const { dir } = useLanguage();
   const [focused, setFocused] = useState(false);
   return (
     <input
@@ -1078,7 +1092,7 @@ function FieldInput({
         width: "100%", boxSizing: "border-box",
         padding: "0.72rem 0.9rem",
         fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-        fontSize: "0.93rem", color: "var(--k-fg)", direction: "rtl",
+        fontSize: "0.93rem", color: "var(--k-fg)", direction: dir,
         background: focused ? "rgba(17,95,102,0.14)" : "rgba(17,95,102,0.08)",
         border: `1.5px solid ${focused ? "var(--k-teal)" : "var(--k-teal-20)"}`,
         borderRadius: "0.6rem",
@@ -1092,6 +1106,7 @@ function FieldInput({
 function FieldSelect({
   value, onChange, options, placeholder,
 }: { value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; placeholder?: string }) {
+  const { dir } = useLanguage();
   return (
     <select
       value={value}
@@ -1100,7 +1115,7 @@ function FieldSelect({
         width: "100%", boxSizing: "border-box",
         padding: "0.72rem 0.9rem",
         fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-        fontSize: "0.93rem", color: value ? "var(--k-fg)" : "var(--k-fg-faint)", direction: "rtl",
+        fontSize: "0.93rem", color: value ? "var(--k-fg)" : "var(--k-fg-faint)", direction: dir,
         background: "rgba(17,95,102,0.08)",
         border: "1.5px solid rgba(17,95,102,0.22)",
         borderRadius: "0.6rem",
@@ -1132,6 +1147,7 @@ interface RegData {
 
 function RegistrationScreen({ onComplete }: { onComplete: (data: RegData) => void }) {
   const [, setLocation] = useLocation();
+  const { t, dir } = useLanguage();
   const [tab, setTab] = useState<"register" | "login">("register");
   const [reg, setReg] = useState<RegData>({
     fullName: "", email: "", phone: "", password: "",
@@ -1145,26 +1161,26 @@ function RegistrationScreen({ onComplete }: { onComplete: (data: RegData) => voi
   const canSubmitReg = reg.fullName && reg.email && reg.password && reg.studentId && reg.year;
 
   const COLLEGES = [
-    { value: "engineering", label: "كلية الهندسة" },
-    { value: "sciences", label: "كلية العلوم" },
-    { value: "cs", label: "علوم الحاسب والمعلومات" },
-    { value: "management", label: "الإدارة والاقتصاد" },
-    { value: "architecture", label: "العمارة والتخطيط" },
-    { value: "math", label: "الرياضيات والإحصاء" },
-    { value: "other", label: "أخرى" },
+    { value: "engineering", label: t("reg.college.engineering") },
+    { value: "sciences",    label: t("reg.college.sciences") },
+    { value: "cs",          label: t("reg.college.cs") },
+    { value: "management",  label: t("reg.college.management") },
+    { value: "architecture",label: t("reg.college.architecture") },
+    { value: "math",        label: t("reg.college.math") },
+    { value: "other",       label: t("reg.college.other") },
   ];
 
   const YEARS = [
-    { value: "1", label: "السنة الأولى" },
-    { value: "2", label: "السنة الثانية" },
-    { value: "3", label: "السنة الثالثة" },
-    { value: "4", label: "السنة الرابعة" },
-    { value: "5", label: "السنة الخامسة" },
-    { value: "grad", label: "دراسات عليا" },
+    { value: "1",    label: t("reg.year.1") },
+    { value: "2",    label: t("reg.year.2") },
+    { value: "3",    label: t("reg.year.3") },
+    { value: "4",    label: t("reg.year.4") },
+    { value: "5",    label: t("reg.year.5") },
+    { value: "grad", label: t("reg.year.grad") },
   ];
 
   return (
-    <div dir="rtl" style={{
+    <div dir={dir} style={{
       minHeight: "100vh", display: "flex",
       fontFamily: "'IBM Plex Sans Arabic', sans-serif",
       background: "var(--k-bg)",
@@ -1204,7 +1220,7 @@ function RegistrationScreen({ onComplete }: { onComplete: (data: RegData) => voi
               </svg>
             </div>
             <span style={{ fontSize: "0.88rem", fontWeight: 600, color: "rgba(255,255,255,0.7)" }}>
-              قسم المبادرات الطلابية
+              {t("reg.dept")}
             </span>
           </div>
 
@@ -1213,20 +1229,21 @@ function RegistrationScreen({ onComplete }: { onComplete: (data: RegData) => voi
             fontSize: "clamp(1.6rem, 2.5vw, 2.2rem)",
             fontWeight: 700, color: "#fff",
             lineHeight: 1.35, margin: "0 0 1rem",
+            whiteSpace: "pre-line",
           }}>
-            ابدأ مسيرتك<br />مع المبادرات
+            {t("reg.headline")}
           </h2>
           <p style={{ fontSize: "0.9rem", color: "rgba(255,255,255,0.55)", lineHeight: 1.75, margin: 0, maxWidth: 280 }}>
-            أنشئ حسابك لتتمكن من تقديم مبادرتك، متابعة حالتها، والتواصل مع فريق القسم.
+            {t("reg.desc")}
           </p>
         </div>
 
         {/* Steps hint */}
         <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
           {[
-            { icon: "①", text: "سجّل بياناتك الشخصية والأكاديمية" },
-            { icon: "②", text: "أجب على أسئلة الفورم خطوة بخطوة" },
-            { icon: "③", text: "أرسل طلبك وانتظر الرد من الفريق" },
+            { icon: "①", text: t("reg.step1Text") },
+            { icon: "②", text: t("reg.step2Text") },
+            { icon: "③", text: t("reg.step3Text") },
           ].map(s => (
             <div key={s.icon} style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
               <span style={{
@@ -1259,10 +1276,10 @@ function RegistrationScreen({ onComplete }: { onComplete: (data: RegData) => voi
               color: "rgba(255,255,255,0.65)",
               lineHeight: 1.75,
               margin: 0,
-              direction: "rtl",
+              direction: dir,
             }}>
-              <span style={{ color: "var(--k-teal)", fontWeight: 600 }}>قبل التقديم — </span>
-              تأكد من اطلاعك على الدليل التقديمي للمبادرات واللوائح والضوابط. التقديم يعني موافقتك على جميع الشروط والمتطلبات.
+              <span style={{ color: "var(--k-teal)", fontWeight: 600 }}>{t("reg.noticeLabel")}</span>
+              {t("reg.noticeBody")}
             </p>
           </div>
           <button
@@ -1283,7 +1300,7 @@ function RegistrationScreen({ onComplete }: { onComplete: (data: RegData) => voi
               alignItems: "center",
               justifyContent: "center",
               gap: "0.5rem",
-              direction: "rtl",
+              direction: dir,
             }}
             onMouseEnter={e => { e.currentTarget.style.background = "rgba(26,171,181,0.10)"; e.currentTarget.style.borderColor = "rgba(26,171,181,0.65)"; }}
             onMouseLeave={e => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.borderColor = "rgba(26,171,181,0.40)"; }}
@@ -1292,7 +1309,7 @@ function RegistrationScreen({ onComplete }: { onComplete: (data: RegData) => voi
               <path d="M7 1.5h-4a1 1 0 00-1 1v9a1 1 0 001 1h8a1 1 0 001-1v-4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
               <path d="M9 1.5h3.5V5M12.5 1.5L7.5 6.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
-            اطّلع على الدليل واللوائح
+            {t("reg.viewGuide")}
           </button>
         </div>
       </div>
@@ -1321,7 +1338,7 @@ function RegistrationScreen({ onComplete }: { onComplete: (data: RegData) => voi
             <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
               <path d="M9 11L5 7l4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            العودة للدليل
+            {t("reg.backToGuide")}
           </button>
 
           {/* Tab toggle */}
@@ -1330,22 +1347,22 @@ function RegistrationScreen({ onComplete }: { onComplete: (data: RegData) => voi
             borderRadius: "0.65rem", padding: "0.25rem",
             marginBottom: "2rem",
           }}>
-            {(["register", "login"] as const).map(t => (
+            {(["register", "login"] as const).map(tp => (
               <button
-                key={t}
-                onClick={() => setTab(t)}
+                key={tp}
+                onClick={() => setTab(tp)}
                 style={{
                   flex: 1, padding: "0.55rem",
                   fontFamily: "'IBM Plex Sans Arabic', sans-serif",
                   fontSize: "0.88rem", fontWeight: 600,
                   borderRadius: "0.45rem", border: "none", cursor: "pointer",
-                  background: tab === t ? "var(--k-teal-20)" : "transparent",
-                  color: tab === t ? "var(--k-fg)" : "var(--k-fg-60)",
-                  boxShadow: tab === t ? "0 1px 4px rgba(0,0,0,0.3)" : "none",
+                  background: tab === tp ? "var(--k-teal-20)" : "transparent",
+                  color: tab === tp ? "var(--k-fg)" : "var(--k-fg-60)",
+                  boxShadow: tab === tp ? "0 1px 4px rgba(0,0,0,0.3)" : "none",
                   transition: "all 0.18s ease",
                 }}
               >
-                {t === "register" ? "إنشاء حساب" : "تسجيل الدخول"}
+                {tp === "register" ? t("reg.tabRegister") : t("reg.tabLogin")}
               </button>
             ))}
           </div>
@@ -1358,22 +1375,22 @@ function RegistrationScreen({ onComplete }: { onComplete: (data: RegData) => voi
                   fontSize: "0.7rem", fontWeight: 700, color: PAL[0].c,
                   letterSpacing: "0.06em", textTransform: "uppercase", margin: "0 0 0.9rem",
                 }}>
-                  المعلومات الشخصية
+                  {t("reg.personalInfo")}
                 </p>
                 <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
-                  <Field label="الاسم الكامل" required>
-                    <FieldInput value={reg.fullName} onChange={set("fullName")} placeholder="محمد عبدالله الأحمدي" />
+                  <Field label={t("reg.fullName")} required>
+                    <FieldInput value={reg.fullName} onChange={set("fullName")} placeholder={t("reg.fullNamePh")} />
                   </Field>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
-                    <Field label="البريد الإلكتروني" required>
+                    <Field label={t("reg.email")} required>
                       <FieldInput type="email" value={reg.email} onChange={set("email")} placeholder="s202100000@kfupm.edu.sa" />
                     </Field>
-                    <Field label="رقم الجوال">
+                    <Field label={t("reg.phone")}>
                       <FieldInput type="tel" value={reg.phone} onChange={set("phone")} placeholder="05xxxxxxxx" />
                     </Field>
                   </div>
-                  <Field label="كلمة المرور" required>
-                    <FieldInput type="password" value={reg.password} onChange={set("password")} placeholder="٨ أحرف على الأقل" />
+                  <Field label={t("reg.password")} required>
+                    <FieldInput type="password" value={reg.password} onChange={set("password")} placeholder={t("reg.passwordPh")} />
                   </Field>
                 </div>
               </div>
@@ -1387,22 +1404,22 @@ function RegistrationScreen({ onComplete }: { onComplete: (data: RegData) => voi
                   fontSize: "0.7rem", fontWeight: 700, color: PAL[1].c,
                   letterSpacing: "0.06em", textTransform: "uppercase", margin: "0 0 0.9rem",
                 }}>
-                  المعلومات الأكاديمية
+                  {t("reg.academicInfo")}
                 </p>
                 <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
-                    <Field label="الرقم الجامعي" required>
+                    <Field label={t("reg.studentId")} required>
                       <FieldInput value={reg.studentId} onChange={set("studentId")} placeholder="202100000" />
                     </Field>
-                    <Field label="السنة الدراسية" required>
-                      <FieldSelect value={reg.year} onChange={set("year")} placeholder="اختر السنة" options={YEARS} />
+                    <Field label={t("reg.studyYear")} required>
+                      <FieldSelect value={reg.year} onChange={set("year")} placeholder={t("reg.yearPh")} options={YEARS} />
                     </Field>
                   </div>
-                  <Field label="الكلية">
-                    <FieldSelect value={reg.college} onChange={set("college")} placeholder="اختر الكلية" options={COLLEGES} />
+                  <Field label={t("reg.college")}>
+                    <FieldSelect value={reg.college} onChange={set("college")} placeholder={t("reg.collegePh")} options={COLLEGES} />
                   </Field>
-                  <Field label="التخصص">
-                    <FieldInput value={reg.major} onChange={set("major")} placeholder="هندسة كيميائية · علوم حاسب · ..." />
+                  <Field label={t("reg.major")}>
+                    <FieldInput value={reg.major} onChange={set("major")} placeholder={t("reg.majorPh")} />
                   </Field>
                 </div>
               </div>
@@ -1425,19 +1442,19 @@ function RegistrationScreen({ onComplete }: { onComplete: (data: RegData) => voi
                 onMouseEnter={e => { if (canSubmitReg) (e.currentTarget as HTMLButtonElement).style.background = "rgba(26,171,181,0.8)"; }}
                 onMouseLeave={e => { if (canSubmitReg) (e.currentTarget as HTMLButtonElement).style.background = "var(--k-teal)"; }}
               >
-                إنشاء الحساب والمتابعة
+                {t("reg.createAndContinue")}
               </button>
 
               <p style={{ fontSize: "0.75rem", color: "var(--k-fg-faint)", textAlign: "center", margin: 0 }}>
-                الحقول المعلّمة بـ <span style={{ color: "var(--k-teal)" }}>*</span> إلزامية
+                {t("reg.requiredFields")}
               </p>
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-              <Field label="البريد الإلكتروني" required>
+              <Field label={t("reg.email")} required>
                 <FieldInput type="email" value={loginEmail} onChange={setLoginEmail} placeholder="s202100000@kfupm.edu.sa" />
               </Field>
-              <Field label="كلمة المرور" required>
+              <Field label={t("reg.password")} required>
                 <FieldInput type="password" value={loginPass} onChange={setLoginPass} placeholder="••••••••" />
               </Field>
               <button
@@ -1456,15 +1473,15 @@ function RegistrationScreen({ onComplete }: { onComplete: (data: RegData) => voi
                 onMouseEnter={e => { if (loginEmail && loginPass) (e.currentTarget as HTMLButtonElement).style.background = "rgba(26,171,181,0.8)"; }}
                 onMouseLeave={e => { if (loginEmail && loginPass) (e.currentTarget as HTMLButtonElement).style.background = "var(--k-teal)"; }}
               >
-                تسجيل الدخول والمتابعة
+                {t("reg.loginAndContinue")}
               </button>
               <p style={{ fontSize: "0.78rem", color: "var(--k-fg-faint)", textAlign: "center", margin: "0.5rem 0 0" }}>
-                ليس لديك حساب؟{" "}
+                {t("reg.noAccount")}{" "}
                 <button
                   onClick={() => setTab("register")}
                   style={{ background: "none", border: "none", color: "var(--k-teal)", fontWeight: 600, cursor: "pointer", fontFamily: "inherit", fontSize: "inherit", padding: 0 }}
                 >
-                  أنشئ حسابًا الآن
+                  {t("reg.createNow")}
                 </button>
               </p>
             </div>
@@ -1488,6 +1505,7 @@ function ProgressStepper({
   isAnswered: (id: string) => boolean;
   onGoTo: (idx: number) => void;
 }) {
+  const { dir } = useLanguage();
   const [hoverQIdx, setHoverQIdx] = useState<number | null>(null);
   const [mousePos, setMousePos]   = useState({ x: 0, y: 0 });
   const [tipVisible, setTipVisible] = useState(false);
@@ -1585,7 +1603,7 @@ function ProgressStepper({
           maxWidth: 240, lineHeight: 1.55,
           pointerEvents: "none", zIndex: 9999,
           boxShadow: "0 4px 16px rgba(0,0,0,0.28)",
-          direction: "rtl", whiteSpace: "normal",
+          direction: dir, whiteSpace: "normal",
         }}>
           <span style={{ color: dotColor(hoverQIdx), fontWeight: 700, marginLeft: "0.3rem" }}>
             {String(hoverQIdx + 1).padStart(2, "0")}
@@ -1600,6 +1618,8 @@ function ProgressStepper({
 // ─── Main component ──────────────────────────────────────────────────────────
 
 export default function SubmitPage() {
+  const { t, dir } = useLanguage();
+  const QUESTIONS = getQuestions(t);
   const [, setLocation] = useLocation();
   const [qIdx, setQIdx] = useState(0);
   const [animating, setAnimating] = useState(false);
@@ -1611,19 +1631,19 @@ export default function SubmitPage() {
   const cardRef = useRef<HTMLDivElement>(null);
 
   const REQUIRED_QUESTIONS: { id: string; label: string }[] = [
-    { id: "q0",  label: "ما نوع المبادرة بشكل عام؟" },
-    { id: "q1",  label: "التقديم لتسجيل" },
-    { id: "q2",  label: "أصالة المُبادرة" },
-    { id: "q4",  label: "اسم المُبادرة" },
-    { id: "q8",  label: "عدد فريق العمل" },
-    { id: "q9",  label: "وصف عن المُبادرة" },
-    { id: "q10", label: "القضية التي تعالجها المُبادرة" },
-    { id: "q11", label: "البيانات الداعمة" },
-    { id: "q12", label: "عنصر الابتكار" },
-    { id: "q13", label: "التمايز عن المبادرات السابقة" },
-    { id: "q14", label: "أهداف المُبادرة" },
-    { id: "q15", label: "تاريخ إطلاق المُبادرة" },
-    { id: "q16", label: "ملف المُبادرة (رفع الملف مطلوب)" },
+    { id: "q0",  label: t("submit.q0.q") },
+    { id: "q1",  label: t("submit.q1.q") },
+    { id: "q2",  label: t("submit.q2.q") },
+    { id: "q4",  label: t("submit.q4.q") },
+    { id: "q8",  label: t("submit.q8.q") },
+    { id: "q9",  label: t("submit.q9.q") },
+    { id: "q10", label: t("submit.q10.q") },
+    { id: "q11", label: t("submit.q11.q") },
+    { id: "q12", label: t("submit.q12.q") },
+    { id: "q13", label: t("submit.q13.q") },
+    { id: "q14", label: t("submit.q14.q") },
+    { id: "q15", label: t("submit.q15.q") },
+    { id: "q16", label: t("submit.q16.q") },
   ];
 
   const handleSubmit = () => {
@@ -1640,7 +1660,7 @@ export default function SubmitPage() {
 
     const teamSizeVal = parseInt((answers["q8"] as string) ?? "0", 10);
     if (isNaN(teamSizeVal) || teamSizeVal < 10) {
-      setValidationModal([{ id: "q8", label: "عدد فريق العمل يجب أن يكون 10 أعضاء على الأقل" }]);
+      setValidationModal([{ id: "q8", label: t("submit.minTeam") }]);
       return;
     }
 
@@ -1678,7 +1698,7 @@ export default function SubmitPage() {
     if (currentQ.id === "q8") {
       const val = parseInt((answers["q8"] as string) ?? "", 10);
       if (isNaN(val) || val < 10) {
-        setStepError("يجب أن يكون عدد أعضاء الفريق القيادي 10 أو أكثر");
+        setStepError(t("submit.minTeam"));
         return;
       }
     }
@@ -1736,7 +1756,7 @@ export default function SubmitPage() {
 
   return (
     <div
-      dir="rtl"
+      dir={dir}
       style={{
         minHeight: "100vh",
         background: "var(--k-bg)",
@@ -1759,7 +1779,7 @@ export default function SubmitPage() {
             background: "var(--k-bg-card)", border: "1px solid var(--k-border)",
             borderRadius: "1.25rem", padding: "2.5rem 2rem",
             maxWidth: 420, width: "100%", textAlign: "center",
-            direction: "rtl", boxShadow: "0 8px 60px rgba(0,0,0,0.5)",
+            direction: dir, boxShadow: "0 8px 60px rgba(0,0,0,0.5)",
           }}>
             <div style={{
               width: 56, height: 56, borderRadius: "50%", margin: "0 auto 1.25rem",
@@ -1769,11 +1789,11 @@ export default function SubmitPage() {
             <h3 style={{
               fontFamily: "'KFUPM Display', sans-serif", fontWeight: 700,
               fontSize: "1.25rem", color: "var(--k-fg)", margin: "0 0 0.65rem",
-            }}>لقد قمت بتقديم طلب مسبقًا</h3>
+            }}>{t("submit.alreadySubmitted")}</h3>
             <p style={{
               fontSize: "0.9rem", color: "var(--k-fg-muted)", lineHeight: 1.75, margin: "0 0 2rem",
             }}>
-              لقد قمت بتقديم طلب مبادرة مسبقًا، ولا يمكن تقديم طلب جديد في الوقت الحالي.
+              {t("submit.alreadySubmittedDesc")}
             </p>
             <button
               onClick={() => setLocation("/")}
@@ -1784,7 +1804,7 @@ export default function SubmitPage() {
                 fontSize: "0.95rem", fontWeight: 700, cursor: "pointer",
               }}
             >
-              العودة للصفحة الرئيسية
+              {t("nav.home")}
             </button>
           </div>
         </div>
@@ -1885,7 +1905,7 @@ export default function SubmitPage() {
               fontSize: "0.68rem", color: "var(--k-fg-faint)", fontWeight: 700, margin: "0 0 0.6rem",
               letterSpacing: "0.05em", textTransform: "uppercase",
             }}>
-              الإجابة
+              {t("submit.answerLabel")}
             </p>
 
             {/* Answer input */}
@@ -1931,7 +1951,7 @@ export default function SubmitPage() {
                       margin: "0.55rem 0 0", fontSize: "0.84rem",
                       color: "var(--k-c-orange)", fontWeight: 600,
                       fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-                      direction: "rtl",
+                      direction: dir,
                     }}>
                       ⚠ {stepError}
                     </p>
@@ -1970,7 +1990,7 @@ export default function SubmitPage() {
               fontSize: "0.68rem", color: "var(--k-fg-faint)", fontWeight: 700, margin: "0 0 1.25rem",
               letterSpacing: "0.06em", textTransform: "uppercase",
             }}>
-              السياق والمساعدة
+              {t("submit.contextLabel")}
             </p>
 
             {/* 3D animated illustration */}
@@ -2033,7 +2053,7 @@ export default function SubmitPage() {
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
               <path d="M9 11L5 7l4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            السابق
+            {t("submit.prev")}
           </button>
 
           {/* Dots */}
@@ -2058,8 +2078,8 @@ export default function SubmitPage() {
           {isLast ? (
             <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "0.5rem" }}>
               {missingRequired.length > 0 && (
-                <p style={{ fontSize: "0.82rem", color: "var(--k-c-amber)", margin: 0, textAlign: "right" }}>
-                  {`يتبقى ${missingRequired.length} ${missingRequired.length === 1 ? "سؤال مطلوب" : "أسئلة مطلوبة"} — ارجع وأكمل الإجابات`}
+                <p style={{ fontSize: "0.82rem", color: "var(--k-c-amber)", margin: 0, textAlign: dir === "rtl" ? "right" : "left" }}>
+                  {`${missingRequired.length} ${missingRequired.length === 1 ? t("submit.missingOne") : t("submit.missingMany")} ${t("submit.missingHint")}`}
                 </p>
               )}
               <button
@@ -2077,7 +2097,7 @@ export default function SubmitPage() {
                 onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(26,171,181,0.8)"; }}
                 onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = "var(--k-teal)"; }}
               >
-                مراجعة وإرسال الطلب
+                {t("submit.reviewSend")}
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
                   <path d="M5 3l4 4-4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
@@ -2098,7 +2118,7 @@ export default function SubmitPage() {
               onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = "var(--k-teal)"; (e.currentTarget as HTMLButtonElement).style.borderColor = "var(--k-teal)"; (e.currentTarget as HTMLButtonElement).style.color = "var(--k-bg)"; }}
               onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = "var(--k-fg)"; (e.currentTarget as HTMLButtonElement).style.borderColor = "var(--k-fg)"; (e.currentTarget as HTMLButtonElement).style.color = "var(--k-bg)"; }}
             >
-              التالي
+              {t("submit.next")}
               <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
                 <path d="M5 3l4 4-4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
@@ -2107,7 +2127,7 @@ export default function SubmitPage() {
         </div>
 
         <p style={{ marginTop: "1.1rem", fontSize: "0.78rem", color: "var(--k-fg-faint)", textAlign: "center" }}>
-          يمكنك استخدام أسهم لوحة المفاتيح للتنقل ←→
+          {t("submit.keyboardHint")}
         </p>
       </div>
 
@@ -2128,7 +2148,7 @@ export default function SubmitPage() {
               borderRadius: "1.25rem", padding: "2rem 2.25rem",
               maxWidth: 460, width: "100%",
               display: "flex", flexDirection: "column", gap: "1.1rem",
-              direction: "rtl",
+              direction: dir,
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
@@ -2144,18 +2164,18 @@ export default function SubmitPage() {
               </div>
               <div>
                 <div style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 700, fontSize: "1rem", color: "var(--k-fg)" }}>
-                  لا يمكن إرسال الطلب بعد
+                  {t("submit.cannotSend")}
                 </div>
                 <div style={{ fontSize: "0.8rem", color: "var(--k-fg-faint)", marginTop: "0.15rem" }}>
-                  يرجى الإجابة على جميع الأسئلة المطلوبة
+                  {t("submit.completeRequired")}
                 </div>
               </div>
             </div>
 
             <div style={{ fontSize: "0.83rem", color: "var(--k-fg-60)", lineHeight: 1.5 }}>
               {validationModal.length === 1
-                ? "يرجى استكمال السؤال التالي قبل الإرسال:"
-                : "يرجى استكمال الأسئلة المطلوبة التالية:"}
+                ? t("submit.completeOne")
+                : t("submit.completeMany")}
             </div>
 
             <ul style={{ margin: 0, padding: "0 1.1rem", display: "flex", flexDirection: "column", gap: "0.45rem" }}>
@@ -2180,7 +2200,7 @@ export default function SubmitPage() {
                   fontSize: "0.85rem", fontWeight: 600, cursor: "pointer",
                 }}
               >
-                إغلاق
+                {t("submit.close")}
               </button>
               <button
                 onClick={() => {
@@ -2197,7 +2217,7 @@ export default function SubmitPage() {
                   fontSize: "0.88rem", fontWeight: 700, cursor: "pointer",
                 }}
               >
-                انتقل إلى السؤال الناقص
+                {t("submit.goToQuestion")}
               </button>
             </div>
           </div>
