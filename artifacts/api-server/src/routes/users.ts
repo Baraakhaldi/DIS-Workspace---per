@@ -1,12 +1,84 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import { db, usersTable } from "@workspace/db";
 import { desc, eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
+import crypto from "crypto";
 import { requireAdminAuth, requireRole } from "./adminAuth";
 
 const router: IRouter = Router();
 
 const ALLOWED_ROLES = new Set(["super_admin", "admin", "evaluator", "user"]);
+
+interface UserSession {
+  userId: number;
+  email: string;
+}
+
+const userSessions = new Map<string, UserSession>();
+
+function generateToken(): string {
+  return crypto.randomBytes(32).toString("hex");
+}
+
+export function requireUserAuth(req: Request, res: Response, next: NextFunction) {
+  const token = req.headers["x-user-token"];
+  if (typeof token !== "string") {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  const session = userSessions.get(token);
+  if (!session) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  (req as Request & { userSession?: UserSession }).userSession = session;
+  next();
+}
+
+router.post("/auth/user", async (req, res) => {
+  const { email, password } = (req.body ?? {}) as Record<string, unknown>;
+  if (typeof email !== "string" || typeof password !== "string") {
+    res.status(400).json({ error: "email and password required" });
+    return;
+  }
+  try {
+    const rows = await db.select().from(usersTable).where(eq(usersTable.email, email.trim())).limit(1);
+    const user = rows[0];
+    if (!user) {
+      res.status(401).json({ error: "Invalid credentials" });
+      return;
+    }
+    if (!user.password) {
+      res.status(401).json({ error: "Invalid credentials" });
+      return;
+    }
+    const passwordMatch = await bcrypt.compare(password, user.password);
+    if (!passwordMatch) {
+      res.status(401).json({ error: "Invalid credentials" });
+      return;
+    }
+    const token = generateToken();
+    userSessions.set(token, { userId: user.id, email: user.email });
+    res.json({
+      token,
+      id: user.id,
+      name: `${user.firstName} ${user.lastName}`.trim(),
+      email: user.email,
+      position: user.position ?? null,
+    });
+  } catch (e) {
+    console.error("[auth/user POST]", e);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.delete("/auth/user", (req, res) => {
+  const token = req.headers["x-user-token"];
+  if (typeof token === "string") {
+    userSessions.delete(token);
+  }
+  res.json({ ok: true });
+});
 
 function userRow(r: typeof usersTable.$inferSelect) {
   return {
@@ -214,6 +286,63 @@ router.patch("/admin/users/:id", requireRole("super_admin", "admin"), async (req
       res.status(404).json({ error: "User not found" });
       return;
     }
+    res.json(userRow(updated));
+  } catch {
+    res.status(500).json({ error: "Failed to update user" });
+  }
+});
+
+router.get("/users/:id", requireUserAuth, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: "Invalid user id" });
+    return;
+  }
+  const session = (req as Request & { userSession?: UserSession }).userSession!;
+  if (session.userId !== id) {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+  try {
+    const rows = await db.select().from(usersTable).where(eq(usersTable.id, id));
+    if (rows.length === 0) { res.status(404).json({ error: "User not found" }); return; }
+    res.json(userRow(rows[0]));
+  } catch {
+    res.status(500).json({ error: "Failed to fetch user" });
+  }
+});
+
+router.patch("/users/:id", requireUserAuth, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: "Invalid user id" });
+    return;
+  }
+  const session = (req as Request & { userSession?: UserSession }).userSession!;
+  if (session.userId !== id) {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+  const body = req.body as Record<string, unknown>;
+  const updates: Partial<typeof usersTable.$inferInsert> = {};
+
+  if ("firstName"      in body && typeof body.firstName      === "string") updates.firstName      = body.firstName;
+  if ("lastName"       in body && typeof body.lastName       === "string") updates.lastName       = body.lastName;
+  if ("phone"          in body && typeof body.phone          === "string") updates.phone          = body.phone;
+  if ("gender"         in body) updates.gender         = (typeof body.gender         === "string" ? body.gender         : null) ?? undefined;
+  if ("studentId"      in body) updates.studentId      = (typeof body.studentId      === "string" ? body.studentId      : null) ?? undefined;
+  if ("graduationYear" in body) updates.graduationYear = (typeof body.graduationYear === "string" ? body.graduationYear : null) ?? undefined;
+  if ("major"          in body) updates.major          = (typeof body.major          === "string" ? body.major          : null) ?? undefined;
+  if ("hoursTerm261"   in body) updates.hoursTerm261   = (typeof body.hoursTerm261   === "string" ? body.hoursTerm261   : null) ?? undefined;
+  if ("hoursTerm262"   in body) updates.hoursTerm262   = (typeof body.hoursTerm262   === "string" ? body.hoursTerm262   : null) ?? undefined;
+
+  if (Object.keys(updates).length === 0) {
+    res.status(400).json({ error: "No valid fields to update" });
+    return;
+  }
+  try {
+    const [updated] = await db.update(usersTable).set(updates).where(eq(usersTable.id, id)).returning();
+    if (!updated) { res.status(404).json({ error: "User not found" }); return; }
     res.json(userRow(updated));
   } catch {
     res.status(500).json({ error: "Failed to update user" });

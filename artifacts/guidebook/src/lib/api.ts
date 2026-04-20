@@ -3,6 +3,17 @@ import type { NewsArticle } from "@workspace/api-zod";
 
 const BASE = "/api";
 
+const USER_AUTH_KEY = "k_user_auth";
+
+function getUserToken(): string {
+  try {
+    const raw = localStorage.getItem(USER_AUTH_KEY);
+    if (!raw) return "";
+    const parsed = JSON.parse(raw) as { token?: string };
+    return parsed.token ?? "";
+  } catch { return ""; }
+}
+
 const ADMIN_TOKEN_KEY   = "k_admin_token";
 const ADMIN_ROLE_KEY    = "k_admin_role";
 const ADMIN_NAME_KEY    = "k_admin_name";
@@ -330,6 +341,75 @@ export async function fetchAdminStats(): Promise<AdminStats> {
   return json<AdminStats>(
     await fetch(`${BASE}/admin/stats`, {
       headers: { "x-admin-token": getAdminToken() },
+    }),
+  );
+}
+
+export interface UserSelfUpdatePayload {
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  gender?: string | null;
+  studentId?: string | null;
+  graduationYear?: string | null;
+  major?: string | null;
+  hoursTerm261?: string | null;
+  hoursTerm262?: string | null;
+}
+
+export interface LoginUserResponse {
+  token: string;
+  id: number;
+  name: string;
+  email: string;
+  position: string | null;
+}
+
+export async function loginUser(email: string, password: string): Promise<LoginUserResponse> {
+  return json<LoginUserResponse>(
+    await fetch(`${BASE}/auth/user`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    }),
+  );
+}
+
+export async function fetchUserById(id: number): Promise<ApiUser> {
+  return json<ApiUser>(
+    await fetch(`${BASE}/users/${id}`, {
+      headers: { "x-user-token": getUserToken() },
+    }),
+  );
+}
+
+export async function updateUserSelf(id: number, payload: UserSelfUpdatePayload): Promise<ApiUser> {
+  return json<ApiUser>(
+    await fetch(`${BASE}/users/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-user-token": getUserToken() },
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export async function getMyInitiative(userId: number): Promise<ApiInitiative | null> {
+  const token = getUserToken();
+  if (!token) return null;
+  const res = await fetch(`${BASE}/initiatives/user/${userId}`, {
+    headers: { "x-user-token": token },
+  });
+  if (!res.ok) return null;
+  const data = await res.json();
+  return data as ApiInitiative | null;
+}
+
+export async function userUpdateInitiative(id: number, payload: { answers?: string; name?: string; description?: string; category?: string; teamSize?: string; budget?: string }): Promise<ApiInitiative> {
+  return json<ApiInitiative>(
+    await fetch(`${BASE}/initiatives/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-user-token": getUserToken() },
+      body: JSON.stringify(payload),
     }),
   );
 }

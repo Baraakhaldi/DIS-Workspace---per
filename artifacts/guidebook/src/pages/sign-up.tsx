@@ -1,8 +1,8 @@
 import { useState, useRef } from "react";
 import { useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import { registerUser, checkEmail, checkPhone, checkStudentId } from "@/lib/api";
-import { type UserSession } from "@/pages/sign-in-up";
+import { registerUser, checkEmail, checkPhone, checkStudentId, loginUser } from "@/lib/api";
+import { type UserSession, dispatchAuthChange } from "@/pages/sign-in-up";
 import { useTheme } from "@/lib/theme-context";
 
 const USER_KEY = "k_user_auth";
@@ -248,13 +248,21 @@ export default function SignUpPage() {
         hoursTerm261: hours261 || undefined,
         hoursTerm262: hours262 || undefined,
       });
+      let token = "";
+      try {
+        const auth = await loginUser(email, password);
+        token = auth.token ?? "";
+      } catch {
+      }
       const session: UserSession = {
         id: user.id,
         name: `${firstName.trim()} ${lastName.trim()}`.trim(),
         email,
         position: user.position ?? null,
+        token,
       };
       localStorage.setItem(USER_KEY, JSON.stringify(session));
+      dispatchAuthChange();
       setLocation(returnTo);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "";

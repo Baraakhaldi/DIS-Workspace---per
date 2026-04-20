@@ -1,7 +1,10 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Request } from "express";
 import { db, initiativesTable, usersTable } from "@workspace/db";
 import { desc, eq } from "drizzle-orm";
 import { requireAdminAuth, requireRole } from "./adminAuth";
+import { requireUserAuth } from "./users";
+
+interface UserSession { userId: number; email: string; }
 
 const router: IRouter = Router();
 
@@ -122,6 +125,79 @@ router.post("/initiatives", async (req, res) => {
   } catch (e) {
     console.error("[initiatives POST]", e);
     res.status(500).json({ error: "Failed to create initiative" });
+  }
+});
+
+router.get("/initiatives/user/:userId", requireUserAuth, async (req, res) => {
+  const userId = Number(req.params.userId);
+  if (!Number.isInteger(userId) || userId <= 0) {
+    res.status(400).json({ error: "Invalid userId" });
+    return;
+  }
+  const session = (req as Request & { userSession?: UserSession }).userSession!;
+  if (session.userId !== userId) {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+  try {
+    const rows = await db
+      .select({ initiatives: initiativesTable, user: USER_COLS })
+      .from(initiativesTable)
+      .leftJoin(usersTable, eq(initiativesTable.userId, usersTable.id))
+      .where(eq(initiativesTable.userId, userId))
+      .limit(1);
+    if (rows.length === 0) { res.json(null); return; }
+    const r = rows[0];
+    const u = r.user?.id ? (r.user as PartialUser) : null;
+    res.json(initiativeRow(r.initiatives, u));
+  } catch (e) {
+    console.error("[initiatives user GET]", e);
+    res.status(500).json({ error: "Failed to fetch initiative" });
+  }
+});
+
+router.patch("/initiatives/:id", requireUserAuth, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: "Invalid initiative id" });
+    return;
+  }
+  const session = (req as Request & { userSession?: UserSession }).userSession!;
+  try {
+    const existing = await db.select().from(initiativesTable).where(eq(initiativesTable.id, id)).limit(1);
+    if (existing.length === 0) { res.status(404).json({ error: "Initiative not found" }); return; }
+    const initiative = existing[0];
+    if (initiative.userId !== session.userId) {
+      res.status(403).json({ error: "Forbidden: not the owner" });
+      return;
+    }
+    if (initiative.status !== "مقترحة") {
+      res.status(409).json({ error: "Cannot edit: initiative has moved past submitted status", status: initiative.status });
+      return;
+    }
+    const body = req.body as Record<string, unknown>;
+    const updates: Partial<typeof initiativesTable.$inferInsert> = {};
+    if ("name"        in body && typeof body.name        === "string") updates.name        = body.name;
+    if ("description" in body && typeof body.description === "string") updates.description = body.description;
+    if ("category"    in body && typeof body.category    === "string") updates.category    = body.category;
+    if ("answers"     in body && typeof body.answers     === "string") updates.answers     = body.answers;
+    if ("teamSize"    in body && typeof body.teamSize    === "string") updates.teamSize    = body.teamSize;
+    if ("budget"      in body && typeof body.budget      === "string") updates.budget      = body.budget;
+
+    if (Object.keys(updates).length === 0) {
+      res.status(400).json({ error: "No valid fields to update" });
+      return;
+    }
+    const [updated] = await db.update(initiativesTable).set(updates).where(eq(initiativesTable.id, id)).returning();
+    let user: PartialUser | null = null;
+    if (updated.userId) {
+      const uRows = await db.select(USER_COLS).from(usersTable).where(eq(usersTable.id, updated.userId));
+      user = uRows[0] ?? null;
+    }
+    res.json(initiativeRow(updated, user));
+  } catch (e) {
+    console.error("[initiatives PATCH user]", e);
+    res.status(500).json({ error: "Failed to update initiative" });
   }
 });
 

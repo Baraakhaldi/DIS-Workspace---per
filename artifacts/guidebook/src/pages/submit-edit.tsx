@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { Navbar } from "@/components/Navbar";
-import { submitInitiative } from "@/lib/api";
+import { submitInitiative, userUpdateInitiative } from "@/lib/api";
 import { getUserSession } from "@/pages/sign-in-up";
+import { useUserInitiativeContext } from "@/contexts/UserInitiativeContext";
+
+const EDIT_ID_KEY = "k_submit_edit_id";
 
 export const DRAFT_KEY = "k_submit_draft";
 
@@ -48,6 +51,8 @@ export default function SubmitEditPage() {
   const [confirming, setConfirming] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [editMode, setEditMode] = useState(false);
+  const { reload: reloadInitiative } = useUserInitiativeContext();
 
   useEffect(() => {
     if (!localStorage.getItem("k_user_auth")) {
@@ -59,6 +64,8 @@ export default function SubmitEditPage() {
       if (!raw) { setLocation("/submit"); return; }
       const { answers: saved } = JSON.parse(raw) as { answers: Record<string, string | string[]> };
       setAnswers(saved ?? {});
+      const editId = sessionStorage.getItem(EDIT_ID_KEY);
+      if (editId) setEditMode(true);
       setLoaded(true);
     } catch {
       setLocation("/submit");
@@ -86,19 +93,29 @@ export default function SubmitEditPage() {
       }
 
       const session = getUserSession();
-      const userId = session?.id ?? null;
 
-      await submitInitiative({
-        userId,
-        name, description, category,
-        audience: "", budget, teamSize,
-        submitterName: session?.name ?? "",
-        submitterPhone: "",
-        submitterStudentId: "",
-        answers: JSON.stringify(answersJson),
-      });
+      const editId = sessionStorage.getItem(EDIT_ID_KEY);
+      if (editMode && editId) {
+        await userUpdateInitiative(Number(editId), {
+          name, description, category, teamSize, budget,
+          answers: JSON.stringify(answersJson),
+        });
+        sessionStorage.removeItem(EDIT_ID_KEY);
+      } else {
+        const userId = session?.id ?? null;
+        await submitInitiative({
+          userId,
+          name, description, category,
+          audience: "", budget, teamSize,
+          submitterName: session?.name ?? "",
+          submitterPhone: "",
+          submitterStudentId: "",
+          answers: JSON.stringify(answersJson),
+        });
+      }
 
       sessionStorage.removeItem(DRAFT_KEY);
+      reloadInitiative();
       setDone(true);
     } catch (err) {
       console.error("[submit-edit confirm]", err);
@@ -131,15 +148,17 @@ export default function SubmitEditPage() {
           <h2 style={{
             fontFamily: "'KFUPM Display', sans-serif", fontWeight: 700,
             fontSize: "1.75rem", color: "var(--k-fg)", margin: "0 0 1rem",
-          }}>تم إرسال مبادرتك بنجاح</h2>
+          }}>{editMode ? "تم تحديث مبادرتك بنجاح" : "تم إرسال مبادرتك بنجاح"}</h2>
           <p style={{
             fontSize: "0.95rem", color: "var(--k-fg-muted)", lineHeight: 1.85,
             margin: "0 0 2.5rem", maxWidth: 540,
           }}>
-            شكرًا لتقديمك. سيتم مراجعة طلبك من قبل مسؤولي المبادرة، وخلال هذه الفترة يمكنك الاطلاع على كتيب جدير سيساعدك في إدارة المبادرة بإذن الله في حال تم قبولك.
+            {editMode
+              ? "تم حفظ تعديلاتك. يمكنك الاطلاع على تفاصيل مبادرتك من صفحة المبادرة."
+              : "شكرًا لتقديمك. سيتم مراجعة طلبك من قبل مسؤولي المبادرة، وخلال هذه الفترة يمكنك الاطلاع على كتيب جدير سيساعدك في إدارة المبادرة بإذن الله في حال تم قبولك."}
           </p>
           <button
-            onClick={() => setLocation("/guidebook")}
+            onClick={() => setLocation(editMode ? "/user/initiative" : "/guidebook")}
             style={{
               padding: "0.75rem 2.5rem", background: "var(--k-teal)", color: "var(--k-bg)",
               border: "none", borderRadius: "999px",
@@ -149,7 +168,7 @@ export default function SubmitEditPage() {
               boxShadow: "0 4px 20px rgba(26,171,181,0.3)",
             }}
           >
-            كتيب جدير
+            {editMode ? "عرض المبادرة" : "كتيب جدير"}
           </button>
         </div>
       </div>
