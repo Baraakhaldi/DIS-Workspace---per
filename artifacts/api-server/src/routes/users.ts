@@ -85,6 +85,8 @@ function userRow(r: typeof usersTable.$inferSelect) {
     id: r.id,
     firstName: r.firstName,
     lastName: r.lastName,
+    firstNameEn: r.firstNameEn,
+    lastNameEn: r.lastNameEn,
     email: r.email,
     phone: r.phone,
     position: r.position ?? null,
@@ -149,7 +151,7 @@ router.post("/users", async (req, res) => {
     return;
   }
   const {
-    firstName, lastName, email, phone,
+    firstName, lastName, firstNameEn, lastNameEn, email, phone,
     gender, avatarUrl, studentId,
     graduationYear, major, hoursTerm261, hoursTerm262,
     password,
@@ -197,6 +199,8 @@ router.post("/users", async (req, res) => {
       .values({
         firstName: typeof firstName === "string" ? firstName : "",
         lastName: typeof lastName === "string" ? lastName : "",
+        firstNameEn: typeof firstNameEn === "string" ? firstNameEn : "",
+        lastNameEn: typeof lastNameEn === "string" ? lastNameEn : "",
         email,
         phone: typeof phone === "string" ? phone : "",
         password: hashedPassword,
@@ -328,6 +332,8 @@ router.patch("/users/:id", requireUserAuth, async (req, res) => {
 
   if ("firstName"      in body && typeof body.firstName      === "string") updates.firstName      = body.firstName;
   if ("lastName"       in body && typeof body.lastName       === "string") updates.lastName       = body.lastName;
+  if ("firstNameEn"    in body && typeof body.firstNameEn    === "string") updates.firstNameEn    = body.firstNameEn;
+  if ("lastNameEn"     in body && typeof body.lastNameEn     === "string") updates.lastNameEn     = body.lastNameEn;
   if ("phone"          in body && typeof body.phone          === "string") updates.phone          = body.phone;
   if ("gender"         in body) updates.gender         = (typeof body.gender         === "string" ? body.gender         : null) ?? undefined;
   if ("studentId"      in body) updates.studentId      = (typeof body.studentId      === "string" ? body.studentId      : null) ?? undefined;

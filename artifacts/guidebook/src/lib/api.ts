@@ -158,6 +158,8 @@ export interface ApiUser {
   id: number;
   firstName: string;
   lastName: string;
+  firstNameEn: string;
+  lastNameEn: string;
   email: string;
   phone: string;
   position: string | null;
@@ -204,6 +206,8 @@ export async function fetchUserByEmail(email: string): Promise<ApiUser> {
 export interface CreateUserPayload {
   firstName: string;
   lastName: string;
+  firstNameEn: string;
+  lastNameEn: string;
   email: string;
   phone?: string;
   password?: string;
@@ -348,6 +352,8 @@ export async function fetchAdminStats(): Promise<AdminStats> {
 export interface UserSelfUpdatePayload {
   firstName?: string;
   lastName?: string;
+  firstNameEn?: string;
+  lastNameEn?: string;
   phone?: string;
   gender?: string | null;
   studentId?: string | null;

@@ -30,6 +30,8 @@ export default function UserProfilePage() {
 
   const [firstName,      setFirstName]      = useState("");
   const [lastName,       setLastName]       = useState("");
+  const [firstNameEn,    setFirstNameEn]    = useState("");
+  const [lastNameEn,     setLastNameEn]     = useState("");
   const [phone,          setPhone]          = useState("");
   const [gender,         setGender]         = useState("");
   const [major,          setMajor]          = useState("");
@@ -66,6 +68,8 @@ export default function UserProfilePage() {
         setUser(u);
         setFirstName(u.firstName);
         setLastName(u.lastName);
+        setFirstNameEn(u.firstNameEn ?? "");
+        setLastNameEn(u.lastNameEn ?? "");
         setPhone(u.phone);
         setGender(u.gender ?? "");
         setMajor(u.major ?? "");
@@ -80,8 +84,16 @@ export default function UserProfilePage() {
 
   function validate(): boolean {
     const e: Record<string, string> = {};
+    const AR_RE = /^[\u0600-\u06FF\s]+$/;
+    const EN_RE = /^[A-Za-z\s]+$/;
     if (!firstName.trim()) e.firstName = dir === "rtl" ? "الاسم الأول مطلوب" : "First name is required";
+    else if (!AR_RE.test(firstName.trim())) e.firstName = t("profile.errFirstNameArOnly");
     if (!lastName.trim())  e.lastName  = dir === "rtl" ? "الاسم الأخير مطلوب" : "Last name is required";
+    else if (!AR_RE.test(lastName.trim()))  e.lastName  = t("profile.errLastNameArOnly");
+    if (!firstNameEn.trim()) e.firstNameEn = t("profile.errFirstNameEn");
+    else if (!EN_RE.test(firstNameEn.trim())) e.firstNameEn = t("profile.errFirstNameEnOnly");
+    if (!lastNameEn.trim())  e.lastNameEn  = t("profile.errLastNameEn");
+    else if (!EN_RE.test(lastNameEn.trim()))  e.lastNameEn  = t("profile.errLastNameEnOnly");
     if (phone) {
       const digits = phone.replace(/\D/g, "");
       const saudiLocal = /^05\d{8}$/.test(digits) || /^9665\d{8}$/.test(digits);
@@ -102,6 +114,8 @@ export default function UserProfilePage() {
       const updated = await updateUserSelf(session.id, {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
+        firstNameEn: firstNameEn.trim(),
+        lastNameEn: lastNameEn.trim(),
         phone: phone.trim(),
         gender: gender || null,
         major: major || null,
@@ -157,12 +171,73 @@ export default function UserProfilePage() {
         ) : (
           <form onSubmit={handleSave} style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
 
+            {/* Arabic name row */}
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
               {fieldGroup(t("signUp.firstName"), "firstName",
-                <input value={firstName} onChange={e => setFirstName(e.target.value)} style={{ ...inputStyle, borderColor: errors.firstName ? "rgba(239,68,68,0.6)" : "var(--k-border)" }} />
+                <input value={firstName}
+                  onChange={e => setFirstName(e.target.value)}
+                  onBlur={() => {
+                    const AR_RE = /^[\u0600-\u06FF\s]+$/;
+                    setErrors(prev => {
+                      const e = { ...prev };
+                      if (!firstName.trim()) e.firstName = dir === "rtl" ? "الاسم الأول مطلوب" : "First name is required";
+                      else if (!AR_RE.test(firstName.trim())) e.firstName = t("profile.errFirstNameArOnly");
+                      else delete e.firstName;
+                      return e;
+                    });
+                  }}
+                  style={{ ...inputStyle, borderColor: errors.firstName ? "rgba(239,68,68,0.6)" : "var(--k-border)" }} />
               )}
               {fieldGroup(t("signUp.lastName"), "lastName",
-                <input value={lastName} onChange={e => setLastName(e.target.value)} style={{ ...inputStyle, borderColor: errors.lastName ? "rgba(239,68,68,0.6)" : "var(--k-border)" }} />
+                <input value={lastName}
+                  onChange={e => setLastName(e.target.value)}
+                  onBlur={() => {
+                    const AR_RE = /^[\u0600-\u06FF\s]+$/;
+                    setErrors(prev => {
+                      const e = { ...prev };
+                      if (!lastName.trim()) e.lastName = dir === "rtl" ? "الاسم الأخير مطلوب" : "Last name is required";
+                      else if (!AR_RE.test(lastName.trim())) e.lastName = t("profile.errLastNameArOnly");
+                      else delete e.lastName;
+                      return e;
+                    });
+                  }}
+                  style={{ ...inputStyle, borderColor: errors.lastName ? "rgba(239,68,68,0.6)" : "var(--k-border)" }} />
+              )}
+            </div>
+
+            {/* English name row */}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+              {fieldGroup(t("profile.firstNameEn"), "firstNameEn",
+                <input value={firstNameEn}
+                  onChange={e => setFirstNameEn(e.target.value)}
+                  onBlur={() => {
+                    const EN_RE = /^[A-Za-z\s]+$/;
+                    setErrors(prev => {
+                      const e = { ...prev };
+                      if (!firstNameEn.trim()) e.firstNameEn = t("profile.errFirstNameEn");
+                      else if (!EN_RE.test(firstNameEn.trim())) e.firstNameEn = t("profile.errFirstNameEnOnly");
+                      else delete e.firstNameEn;
+                      return e;
+                    });
+                  }}
+                  placeholder={t("profile.firstNameEnPh")}
+                  style={{ ...inputStyle, direction: "ltr", textAlign: dir === "rtl" ? "right" : "left", borderColor: errors.firstNameEn ? "rgba(239,68,68,0.6)" : "var(--k-border)" }} />
+              )}
+              {fieldGroup(t("profile.lastNameEn"), "lastNameEn",
+                <input value={lastNameEn}
+                  onChange={e => setLastNameEn(e.target.value)}
+                  onBlur={() => {
+                    const EN_RE = /^[A-Za-z\s]+$/;
+                    setErrors(prev => {
+                      const e = { ...prev };
+                      if (!lastNameEn.trim()) e.lastNameEn = t("profile.errLastNameEn");
+                      else if (!EN_RE.test(lastNameEn.trim())) e.lastNameEn = t("profile.errLastNameEnOnly");
+                      else delete e.lastNameEn;
+                      return e;
+                    });
+                  }}
+                  placeholder={t("profile.lastNameEnPh")}
+                  style={{ ...inputStyle, direction: "ltr", textAlign: dir === "rtl" ? "right" : "left", borderColor: errors.lastNameEn ? "rgba(239,68,68,0.6)" : "var(--k-border)" }} />
               )}
             </div>
 
