@@ -1,0 +1,177 @@
+Build a complete User Profile system with a dropdown menu in the top-right navbar, including initiative status visibility and a structured user dashboard.
+
+====================================
+MAIN OBJECTIVE
+====================================
+
+After a user logs in (Sign In / Sign Up),  the button is replaced with the user’s name (and avatar if available) and the position.
+
+If the user logs in (Sign In / Sign Up), Clicking the user’s name should open a dropdown menu with profile-related actions, following modern UX patterns used in global platforms (e.g. Google, Notion).
+
+Also, create a full user dashboard system under /user with proper structure and data synchronization.
+
+====================================
+1) USER DROPDOWN (TOP RIGHT NAVBAR)
+====================================
+
+On click:
+- Show a dropdown menu
+
+Dropdown structure:
+
+1. User name / avatar (header)
+2. Initiative status (badge or row)
+3. "الملف الشخصي"
+4. "إعدادات الحساب"
+5. "تسجيل الخروج"
+
+UX Requirements:
+- Clean, minimal, modern
+- Smooth dropdown animation
+- Click outside to close
+- Consistent with global UX standards
+
+====================================
+2) INITIATIVE STATUS  BESIDE THE USER NAME IN NAV (TOP RIGHT)
+====================================
+
+Display the user’s current initiative status BESIDE THE USER NAME IN NAV (TOP RIGHT)
+
+Supported statuses:
+- Not Applied → "لم يتم التقديم"
+- Applied → "تم التقديم"
+- Under Review → "قيد المراجعة"
+- Evaluated → "تم التقييم"
+- Accepted → "مقبول"
+- Rejected → "مرفوض"
+
+Requirements:
+- Fetch status dynamically from the database from the dashboard/submit 
+- Update automatically based on application state
+- If no submission exists → show "لم يتم التقديم"
+- Display as:
+  - badge or
+  - labeled row
+
+UX:
+- Use clear visual indicator (color if supported)
+- Keep it lightweight and readable
+
+====================================
+3) USER DASHBOARD STRUCTURE
+====================================
+
+Create a protected user dashboard:
+
+Main route:
+- /user
+
+Sub-pages:
+- /user/profile
+- /user/initiative
+
+Rules:
+- Only the user can access his/her account
+
+====================================
+4) PAGE: /user (MAIN DASHBOARD)
+====================================
+
+Display:
+- Basic user info (name, email, role)
+- Initiative status
+- Quick summary cards
+
+Keep UI:
+- Clean
+- Minimal
+- Informative
+- website theme
+
+====================================
+5) PAGE: /user/profile
+====================================
+User can:
+- Update avatar (profile image)
+- Edit account info (name, email if allowed)
+- Manage basic preferences
+
+Display and allow editing of:
+- Personal information collected during signup
+
+Behavior:
+- Updates must reflect immediately in:
+  - database
+  - user dashboard
+  - related UI components
+
+====================================
+6) PAGE: /user/initiative
+====================================
+
+Display:
+- Full initiative submission data
+- Answers from Submit form
+- Current status
+- a clickable button to edit the submission
+
+Allow:
+- Editing (if allowed by system rules)
+
+Roles for editing:
+If the statues were in Applied, the user only edit and if it went to any other statues the ability to edit will prohibited! (when the button edit the submission is clicked, a pop up should appear telling the user he/she cannot edit, and the reason is that the application form has proceeded into [Statues]).
+
+Requirements:
+- Sync with database
+- Reflect changes in:
+  - user dashboard
+  - admin dashboard (/dashboard/submit)
+
+====================================
+8) DATA SYNC REQUIREMENTS
+====================================
+
+Ensure single source of truth:
+
+- Profile updates → reflect everywhere
+- Initiative updates → reflect everywhere
+- Status updates → update dropdown + dashboards
+
+====================================
+9) AUTHENTICATION RULES
+====================================
+
+- Only logged-in users:
+  - see dropdown
+  - access /user pages (their own page)
+
+- Non-authenticated users:
+  - cannot access /user routes
+  - must be redirected to login
+
+====================================
+10) UX / UI REQUIREMENTS
+====================================
+
+- Card-based layout preferred (website theme and structure)
+- Clear separation between:
+  - personal info
+  - initiative data
+  - settings
+
+- Clean spacing and hierarchy
+
+====================================
+11) EXPECTED RESULT
+====================================
+
+- initiative status beside User name in TOP RIGHT NAVBAR
+
+- User TOP RIGHT NAVBAR Dropdown shows:
+  - initiative button
+  - profile button
+- User accesses structured dashboard under /user
+- Profile + initiative data fully editable (if allowed)
+- All changes synced with system
+- Initiative status always visible and updated
+
