@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { fetchUserByEmail } from "@/lib/api";
+import { loginUser } from "@/lib/api";
 
 const USER_KEY = "k_user_auth";
 
@@ -9,6 +9,7 @@ export interface UserSession {
   name: string;
   email: string;
   position: string | null;
+  token: string;
 }
 
 export function isUserAuthenticated(): boolean {
@@ -27,8 +28,24 @@ export function getUserName(): string {
   return getUserSession()?.name ?? "";
 }
 
+export function getUserToken(): string {
+  return getUserSession()?.token ?? "";
+}
+
+export function dispatchAuthChange() {
+  window.dispatchEvent(new Event("storage"));
+}
+
 export function signOut() {
+  const token = getUserToken();
+  if (token) {
+    fetch("/api/auth/user", {
+      method: "DELETE",
+      headers: { "x-user-token": token },
+    }).catch(() => {});
+  }
   localStorage.removeItem(USER_KEY);
+  dispatchAuthChange();
 }
 
 export default function SignInPage() {
@@ -55,14 +72,16 @@ export default function SignInPage() {
     setLoading(true);
 
     try {
-      const user = await fetchUserByEmail(email);
+      const data = await loginUser(email, password);
       const session: UserSession = {
-        id: user.id,
-        name: `${user.firstName} ${user.lastName}`.trim() || email.split("@")[0],
-        email,
-        position: user.position ?? null,
+        id: data.id,
+        name: data.name,
+        email: data.email,
+        position: data.position,
+        token: data.token,
       };
       localStorage.setItem(USER_KEY, JSON.stringify(session));
+      dispatchAuthChange();
       setLocation(returnTo);
     } catch {
       setError("البريد الإلكتروني أو كلمة المرور غير صحيحة. إذا لم يكن لديك حساب، يرجى إنشاء حساب جديد.");

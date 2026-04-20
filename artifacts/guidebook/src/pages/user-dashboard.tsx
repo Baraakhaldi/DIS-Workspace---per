@@ -1,0 +1,161 @@
+import React, { useEffect, useState } from "react";
+import { useLocation } from "wouter";
+import { Navbar } from "@/components/Navbar";
+import { getUserSession, type UserSession } from "@/pages/sign-in-up";
+import { fetchUserById, type ApiUser } from "@/lib/api";
+import { useUserInitiativeContext } from "@/contexts/UserInitiativeContext";
+
+const STATUS_PAL: Record<string, { c: string; bg: string; b: string; label: string }> = {
+  "مقترحة":    { c: "var(--k-c-blue)",   bg: "var(--k-c-blue-bg)",   b: "var(--k-c-blue-border)",   label: "تم التقديم" },
+  "قيد الدراسة": { c: "var(--k-c-amber)", bg: "var(--k-c-amber-bg)", b: "var(--k-c-amber-border)", label: "قيد الدراسة" },
+  "مقبولة":    { c: "var(--k-c-teal)",   bg: "var(--k-c-teal-bg)",   b: "var(--k-c-teal-border)",   label: "مقبولة" },
+  "مرفوضة":   { c: "var(--k-c-orange)", bg: "var(--k-c-orange-bg)", b: "var(--k-c-orange-border)", label: "مرفوضة" },
+  "مؤجلة":    { c: "var(--k-fg-faint)", bg: "var(--k-bg-2)",        b: "var(--k-divider)",          label: "مؤجلة" },
+};
+
+export default function UserDashboardPage() {
+  const [, setLocation] = useLocation();
+  const [session, setSession] = useState<UserSession | null>(null);
+  const [user, setUser] = useState<ApiUser | null>(null);
+  const { initiative, loading: initLoading } = useUserInitiativeContext();
+
+  useEffect(() => {
+    const s = getUserSession();
+    setSession(s);
+    if (s?.id) {
+      fetchUserById(s.id).then(setUser).catch(() => {});
+    }
+  }, []);
+
+  const pal = initiative ? (STATUS_PAL[initiative.status] ?? { c: "var(--k-fg-muted)", bg: "var(--k-bg-2)", b: "var(--k-divider)", label: initiative.status }) : null;
+
+  const cardStyle: React.CSSProperties = {
+    background: "var(--k-bg-card, var(--k-bg-2))",
+    border: "1px solid var(--k-border)",
+    borderRadius: "1rem",
+    padding: "1.5rem",
+  };
+
+  return (
+    <div style={{ minHeight: "100vh", background: "var(--k-bg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", display: "flex", flexDirection: "column" }}>
+      <Navbar />
+      <div style={{ flex: 1, maxWidth: 760, width: "100%", margin: "0 auto", padding: "2.5rem 1.25rem 5rem", direction: "rtl" }}>
+
+        {/* Greeting */}
+        <div style={{ display: "flex", alignItems: "center", gap: "1rem", marginBottom: "2rem" }}>
+          <div style={{
+            width: 60, height: 60, borderRadius: "50%",
+            background: "var(--k-teal-18)", border: "1.5px solid var(--k-teal-30)",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800, fontSize: "1.3rem", color: "var(--k-teal)", flexShrink: 0,
+          }}>
+            {session?.name?.charAt(0).toUpperCase() ?? "?"}
+          </div>
+          <div>
+            <h1 style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800, fontSize: "1.4rem", color: "var(--k-fg)", margin: 0 }}>
+              أهلًا، {session?.name?.split(" ")[0] ?? ""}
+            </h1>
+            <p style={{ fontSize: "0.84rem", color: "var(--k-fg-muted)", margin: "0.2rem 0 0" }}>
+              {session?.email}
+            </p>
+          </div>
+        </div>
+
+        {/* Cards grid */}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1rem", marginBottom: "1.5rem" }}>
+
+          {/* Profile info card */}
+          <div style={cardStyle}>
+            <div style={{ fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.06em", color: "var(--k-teal)", textTransform: "uppercase", marginBottom: "0.75rem" }}>
+              بياناتي
+            </div>
+            {user ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+                {[
+                  { label: "الاسم", val: `${user.firstName} ${user.lastName}`.trim() },
+                  { label: "الجنس", val: user.gender === "male" ? "ذكر" : user.gender === "female" ? "أنثى" : "—" },
+                  { label: "التخصص", val: user.major || "—" },
+                  { label: "سنة التخرج", val: user.graduationYear || "—" },
+                ].map(({ label, val }) => (
+                  <div key={label} style={{ display: "flex", justifyContent: "space-between", fontSize: "0.84rem" }}>
+                    <span style={{ color: "var(--k-fg-muted)" }}>{label}</span>
+                    <span style={{ color: "var(--k-fg)", fontWeight: 500 }}>{val}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div style={{ color: "var(--k-fg-faint)", fontSize: "0.84rem" }}>جارٍ التحميل…</div>
+            )}
+          </div>
+
+          {/* Initiative status card */}
+          <div style={cardStyle}>
+            <div style={{ fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.06em", color: "var(--k-teal)", textTransform: "uppercase", marginBottom: "0.75rem" }}>
+              حالة المبادرة
+            </div>
+            {initLoading ? (
+              <div style={{ color: "var(--k-fg-faint)", fontSize: "0.84rem" }}>جارٍ التحميل…</div>
+            ) : initiative && pal ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
+                <div style={{ fontWeight: 700, fontSize: "1rem", color: "var(--k-fg)" }}>{initiative.name}</div>
+                <span style={{
+                  display: "inline-block", padding: "0.3rem 0.9rem",
+                  background: pal.bg, border: `1px solid ${pal.b}`,
+                  borderRadius: "999px", fontSize: "0.78rem", fontWeight: 700,
+                  color: pal.c, width: "fit-content",
+                }}>
+                  {pal.label}
+                </span>
+                <div style={{ fontSize: "0.8rem", color: "var(--k-fg-muted)", lineHeight: 1.5 }}>
+                  {initiative.description?.substring(0, 100)}{initiative.description?.length > 100 ? "…" : ""}
+                </div>
+              </div>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
+                <div style={{ color: "var(--k-fg-faint)", fontSize: "0.84rem" }}>لم تقدّم مبادرة بعد.</div>
+                <button
+                  onClick={() => setLocation("/apply")}
+                  style={{
+                    padding: "0.5rem 1.25rem", background: "var(--k-teal-18)",
+                    border: "1px solid var(--k-teal-45)", borderRadius: "999px",
+                    color: "var(--k-teal)", fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                    fontSize: "0.84rem", fontWeight: 600, cursor: "pointer", width: "fit-content",
+                  }}
+                >
+                  قدّم الآن
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Quick action buttons */}
+        <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+          {[
+            { label: "الملف الشخصي", path: "/user/profile", icon: "👤" },
+            { label: "مبادرتي", path: "/user/initiative", icon: "🚀" },
+          ].map(({ label, path, icon }) => (
+            <button
+              key={path}
+              onClick={() => setLocation(path)}
+              style={{
+                display: "flex", alignItems: "center", gap: "0.5rem",
+                padding: "0.65rem 1.5rem",
+                background: "var(--k-bg-2)", border: "1px solid var(--k-border)",
+                borderRadius: "999px",
+                fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                fontSize: "0.9rem", fontWeight: 600, color: "var(--k-fg)",
+                cursor: "pointer", transition: "border-color 150ms, color 150ms",
+              }}
+              onMouseEnter={e => { e.currentTarget.style.borderColor = "var(--k-teal-45)"; e.currentTarget.style.color = "var(--k-teal)"; }}
+              onMouseLeave={e => { e.currentTarget.style.borderColor = "var(--k-border)"; e.currentTarget.style.color = "var(--k-fg)"; }}
+            >
+              <span>{icon}</span>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
