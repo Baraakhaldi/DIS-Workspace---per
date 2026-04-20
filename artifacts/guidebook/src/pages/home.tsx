@@ -11,6 +11,7 @@ import { Navbar } from "@/components/Navbar";
 import { useTheme } from "@/lib/theme-context";
 import { fetchSlides } from "@/lib/api";
 import type { Slide, SlidePage } from "@/types/blocks";
+import { useLanguage } from "@/lib/i18n";
 
 const PAL = [
   { c: "var(--k-c-blue)",   bg: "var(--k-c-blue-bg)",   b: "var(--k-c-blue-border)"   },
@@ -160,6 +161,7 @@ function AmbientBackground() {
 /* ── Hero text — cream on dark ──────────────────────────────── */
 function HeroText() {
   const controls = useAnimation();
+  const { t } = useLanguage();
 
   useEffect(() => {
     const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -197,7 +199,7 @@ function HeroText() {
         maxWidth: 640,
       }}
     >
-      الدليل
+      {t("home.hero.title1")}
       <br />
       <motion.span
         style={{ color: "var(--k-teal)", display: "block" }}
@@ -205,7 +207,7 @@ function HeroText() {
         animate={{ opacity: 1 }}
         transition={{ duration: 0.9, delay: 0.55, ease: [0.22, 1, 0.36, 1] }}
       >
-        التفاعلي
+        {t("home.hero.title2")}
       </motion.span>
     </motion.h1>
   );
@@ -215,6 +217,7 @@ function HeroText() {
 export default function Home() {
   const [location, setLocation] = useLocation();
   const { isDark } = useTheme();
+  const { t, dir } = useLanguage();
   const [slides, setSlides] = useState<Slide[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentSlide, setCurrentSlide] = useState<number | null>(null);
@@ -414,13 +417,13 @@ export default function Home() {
                     color: "var(--k-teal)",
                     display: "block",
                     marginBottom: "0.75rem",
-                    textAlign: "right",
-                    direction: "rtl",
+                    textAlign: dir === "rtl" ? "right" : "left",
+                    direction: dir,
                   }}
                 >
-                  عن القسم
+                  {t("home.about.tag")}
                 </motion.span>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "3rem", alignItems: "center", direction: "rtl" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "3rem", alignItems: "center", direction: dir }}>
                   <motion.div
                     initial={{ opacity: 0, x: 20 }}
                     whileInView={{ opacity: 1, x: 0 }}
@@ -436,7 +439,7 @@ export default function Home() {
                       letterSpacing: "-0.01em",
                       marginBottom: "1.25rem",
                     }}>
-                      نُشكّل قادة الغد في العلوم والتقنية
+                      {t("home.about.title")}
                     </h2>
                     <p style={{
                       fontFamily: "'IBM Plex Sans Arabic', sans-serif",
@@ -444,7 +447,7 @@ export default function Home() {
                       color: "var(--k-fg-muted)",
                       lineHeight: 1.9,
                     }}>
-                      قسم المبادرات الطلابية جزءٌ من عمادة شؤون الطلاب في جامعة الملك فهد للبترول والمعادن، يسعى إلى تمكين الطلاب من إطلاق مبادراتهم وتحويل أفكارهم إلى مشاريع أثر حقيقية.
+                      {t("home.about.desc")}
                     </p>
                   </motion.div>
                   <motion.div
@@ -462,12 +465,12 @@ export default function Home() {
                     }}
                   >
                     {[
-                      { value: "1963", label: "التأسيس" },
-                      { value: "+12k", label: "طالب وطالبة" },
-                      { value: "+700", label: "عضو هيئة تدريس" },
-                      { value: "+50", label: "مركز بحثي" },
+                      { value: "1963", labelKey: "home.stat.founded" },
+                      { value: "+12k", labelKey: "home.stat.students" },
+                      { value: "+700", labelKey: "home.stat.faculty" },
+                      { value: "+50",  labelKey: "home.stat.centers" },
                     ].map((stat, si) => (
-                      <div key={stat.label}>
+                      <div key={stat.labelKey}>
                         <div style={{
                           fontFamily: "'KFUPM Display', sans-serif",
                           fontWeight: 700,
@@ -480,7 +483,7 @@ export default function Home() {
                           fontSize: "0.78rem",
                           color: "var(--k-fg-60)",
                           marginTop: "0.2rem",
-                        }}>{stat.label}</div>
+                        }}>{t(stat.labelKey)}</div>
                       </div>
                     ))}
                   </motion.div>
@@ -511,11 +514,11 @@ export default function Home() {
                     color: "var(--k-teal)",
                     display: "block",
                     marginBottom: "0.5rem",
-                    textAlign: "right",
-                    direction: "rtl",
+                    textAlign: dir === "rtl" ? "right" : "left",
+                    direction: dir,
                   }}
                 >
-                  خدماتنا
+                  {t("home.services.tag")}
                 </motion.span>
                 <motion.h2
                   initial={{ opacity: 0, y: 16 }}
@@ -530,20 +533,20 @@ export default function Home() {
                     letterSpacing: "-0.01em",
                     marginBottom: "2.5rem",
                     lineHeight: 1.2,
-                    direction: "rtl",
+                    direction: dir,
                   }}
                 >
-                  ماذا نُقدِّم
+                  {t("home.services.title")}
                 </motion.h2>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "1.25rem", direction: "rtl" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "1.25rem", direction: dir }}>
                   {[
-                    { icon: "🚀", title: "دعم المبادرات", desc: "نرافق الطلاب في كل خطوة من الفكرة حتى التنفيذ بتوجيه متخصص ودعم مؤسسي." },
-                    { icon: "🤝", title: "شراكات استراتيجية", desc: "شراكات مع القطاعين الحكومي والخاص لتعزيز أثر المبادرات الطلابية." },
-                    { icon: "📚", title: "برامج تدريبية", desc: "ورش عمل وبرامج تطوير مهاري تُجهّز الطلاب لقيادة مشاريع ناجحة." },
-                    { icon: "🌍", title: "التواصل المجتمعي", desc: "ربط الطلاب بالمجتمع المحلي وتوسيع نطاق أثرهم خارج أسوار الجامعة." },
+                    { icon: "🚀", titleKey: "home.svc1.title", descKey: "home.svc1.desc" },
+                    { icon: "🤝", titleKey: "home.svc2.title", descKey: "home.svc2.desc" },
+                    { icon: "📚", titleKey: "home.svc3.title", descKey: "home.svc3.desc" },
+                    { icon: "🌍", titleKey: "home.svc4.title", descKey: "home.svc4.desc" },
                   ].map((svc, i) => (
                     <motion.div
-                      key={svc.title}
+                      key={svc.titleKey}
                       initial={{ opacity: 0, y: 20 }}
                       whileInView={{ opacity: 1, y: 0 }}
                       viewport={{ once: true }}
@@ -563,13 +566,13 @@ export default function Home() {
                         fontSize: "1rem",
                         color: "var(--k-fg)",
                         marginBottom: "0.6rem",
-                      }}>{svc.title}</h3>
+                      }}>{t(svc.titleKey)}</h3>
                       <p style={{
                         fontFamily: "'IBM Plex Sans Arabic', sans-serif",
                         fontSize: "0.85rem",
                         color: "var(--k-fg-60)",
                         lineHeight: 1.65,
-                      }}>{svc.desc}</p>
+                      }}>{t(svc.descKey)}</p>
                     </motion.div>
                   ))}
                 </div>
@@ -598,11 +601,11 @@ export default function Home() {
                     color: "var(--k-teal)",
                     display: "block",
                     marginBottom: "0.5rem",
-                    textAlign: "right",
-                    direction: "rtl",
+                    textAlign: dir === "rtl" ? "right" : "left",
+                    direction: dir,
                   }}
                 >
-                  كيف يعمل
+                  {t("home.steps.tag")}
                 </motion.span>
                 <motion.h2
                   initial={{ opacity: 0, y: 16 }}
@@ -617,17 +620,17 @@ export default function Home() {
                     letterSpacing: "-0.01em",
                     marginBottom: "3rem",
                     lineHeight: 1.2,
-                    direction: "rtl",
+                    direction: dir,
                   }}
                 >
-                  رحلتك تبدأ من هنا
+                  {t("home.steps.title")}
                 </motion.h2>
-                <div style={{ display: "flex", flexDirection: "column", gap: "0", direction: "rtl" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: "0", direction: dir }}>
                   {[
-                    { step: "1", title: "استكشف الدليل", desc: "تصفّح الأقسام المتنوعة التي تغطي جوانب الحياة الجامعية والأكاديمية وخدمات الطلاب." },
-                    { step: "2", title: "اختر قسمك", desc: "كل قسم مُصمَّم خصيصاً لجانب معين من حياتك في الجامعة مع أدلة تفصيلية شاملة." },
-                    { step: "3", title: "تعمّق في المحتوى", desc: "استخدم العناصر التفاعلية — من جداول زمنية وقوائم مهام ومقاطع فيديو — بالسرعة التي تناسبك." },
-                    { step: "4", title: "تواصل وانضم", desc: "تواصل مع الأقسام المختصة أو خدمات الطلاب مباشرةً من داخل كل قسم في الدليل." },
+                    { step: "1", titleKey: "home.step1.title", descKey: "home.step1.desc" },
+                    { step: "2", titleKey: "home.step2.title", descKey: "home.step2.desc" },
+                    { step: "3", titleKey: "home.step3.title", descKey: "home.step3.desc" },
+                    { step: "4", titleKey: "home.step4.title", descKey: "home.step4.desc" },
                   ].map((step, i) => (
                     <motion.div
                       key={step.step}
@@ -661,14 +664,14 @@ export default function Home() {
                           fontSize: "1.1rem",
                           color: "var(--k-fg)",
                           marginBottom: "0.4rem",
-                        }}>{step.title}</h3>
+                        }}>{t(step.titleKey)}</h3>
                         <p style={{
                           fontFamily: "'IBM Plex Sans Arabic', sans-serif",
                           fontSize: "0.9rem",
                           color: "var(--k-fg-60)",
                           lineHeight: 1.7,
                           maxWidth: 520,
-                        }}>{step.desc}</p>
+                        }}>{t(step.descKey)}</p>
                       </div>
                     </motion.div>
                   ))}
@@ -704,7 +707,7 @@ export default function Home() {
                   display: "block",
                   marginBottom: "1rem",
                 }}>
-                  ابدأ الآن
+                  {t("home.cta.tag")}
                 </span>
                 <h2 style={{
                   fontFamily: "'KFUPM Display', sans-serif",
@@ -714,9 +717,9 @@ export default function Home() {
                   letterSpacing: "-0.01em",
                   lineHeight: 1.2,
                   marginBottom: "1.25rem",
-                  direction: "rtl",
+                  direction: dir,
                 }}>
-                  هل أنت مستعد لاستكشاف الدليل التفاعلي؟
+                  {t("home.cta.title")}
                 </h2>
                 <p style={{
                   fontFamily: "'IBM Plex Sans Arabic', sans-serif",
@@ -724,9 +727,9 @@ export default function Home() {
                   color: "var(--k-fg-muted)",
                   lineHeight: 1.9,
                   marginBottom: "2rem",
-                  direction: "rtl",
+                  direction: dir,
                 }}>
-                  انطلق في تجربة تفاعلية متكاملة صُمِّمت لتُرشد كل طالب جديد وعائد في مجتمع KFUPM خطوةً بخطوة.
+                  {t("home.cta.desc")}
                 </p>
                 <div style={{ display: "flex", gap: "1rem", justifyContent: "center", flexWrap: "wrap" }}>
                   <motion.button
@@ -745,7 +748,7 @@ export default function Home() {
                       boxShadow: "0 4px 24px var(--k-border-strong)",
                     }}
                   >
-                    تصفح الأقسام ←
+                    {t("home.cta.browse")}
                   </motion.button>
                   <motion.button
                     whileHover={{ scale: 1.03 }}
@@ -761,7 +764,7 @@ export default function Home() {
                       cursor: "pointer",
                     }}
                   >
-                    اعرف المزيد
+                    {t("home.cta.more")}
                   </motion.button>
                 </div>
               </motion.div>
@@ -777,7 +780,7 @@ export default function Home() {
               }}
             >
               <div style={{ maxWidth: 960, margin: "0 auto" }}>
-                <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr", gap: "2rem", marginBottom: "3rem", direction: "rtl" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr", gap: "2rem", marginBottom: "3rem", direction: dir }}>
                   <div>
                     <div style={{
                       fontFamily: "'KFUPM Display', sans-serif",
@@ -786,30 +789,30 @@ export default function Home() {
                       color: "var(--k-fg)",
                       letterSpacing: "-0.01em",
                       marginBottom: "0.5rem",
-                      direction: "rtl",
-                    }}>قسم المبادرات الطلابية</div>
+                      direction: dir,
+                    }}>{t("home.footer.brand")}</div>
                     <div style={{
                       fontFamily: "'IBM Plex Sans Arabic', sans-serif",
                       fontSize: "0.7rem",
                       color: "var(--k-fg-faint)",
                       marginBottom: "1rem",
-                      direction: "rtl",
-                    }}>مدار من قبل عمادة شؤون الطلاب — KFUPM</div>
+                      direction: dir,
+                    }}>{t("home.footer.sub")}</div>
                     <p style={{
                       fontFamily: "'IBM Plex Sans Arabic', sans-serif",
                       fontSize: "0.85rem",
                       color: "var(--k-fg-faint)",
                       lineHeight: 1.8,
                       maxWidth: 260,
-                      direction: "rtl",
+                      direction: dir,
                     }}>
-                      الظهران ٣١٢٦١، المملكة العربية السعودية. نحلم بمجتمع طلابي قادر على التأثير والتغيير.
+                      {t("home.footer.address")}
                     </p>
                   </div>
                   {[
-                    { heading: "الدليل", links: ["مرحباً", "ابدأ من هنا", "الفصول", "الموارد"] },
-                    { heading: "الجامعة", links: ["عن KFUPM", "الكليات", "البحث العلمي", "القبول"] },
-                    { heading: "تواصل معنا", links: ["اتصل بنا", "بوابة الطالب", "البريد الإلكتروني", "وسائل التواصل"] },
+                    { heading: t("home.footer.col1"), links: [t("home.footer.l1a"), t("home.footer.l1b"), t("home.footer.l1c"), t("home.footer.l1d")] },
+                    { heading: t("home.footer.col2"), links: [t("home.footer.l2a"), t("home.footer.l2b"), t("home.footer.l2c"), t("home.footer.l2d")] },
+                    { heading: t("home.footer.col3"), links: [t("home.footer.l3a"), t("home.footer.l3b"), t("home.footer.l3c"), t("home.footer.l3d")] },
                   ].map((col) => (
                     <div key={col.heading}>
                       <div style={{
@@ -851,7 +854,7 @@ export default function Home() {
                     fontSize: "0.78rem",
                     color: "var(--k-fg-25)",
                   }}>
-                    © ٢٠٢٥ قسم المبادرات الطلابية — جامعة الملك فهد للبترول والمعادن. جميع الحقوق محفوظة.
+                    {t("home.footer.copy")}
                   </span>
                   <img
                     src="/logo-sid.png"
@@ -948,7 +951,7 @@ export default function Home() {
                   onMouseEnter={(e) => (e.currentTarget.style.color = "var(--k-teal)")}
                   onMouseLeave={(e) => (e.currentTarget.style.color = "var(--k-fg-60)")}
                 >
-                  <span style={{ fontSize: "0.8rem" }}>⌂</span> الرئيسية
+                  <span style={{ fontSize: "0.8rem" }}>⌂</span> {t("nav.home")}
                 </button>
                 <span style={{ color: "var(--k-border-strong)", fontSize: "0.7rem" }}>›</span>
                 <button
@@ -1176,7 +1179,7 @@ export default function Home() {
                       onMouseEnter={(e) => { if (hasNext) { e.currentTarget.style.background = "#0d4d53"; e.currentTarget.style.boxShadow = "0 2px 12px rgba(17,95,102,0.35)"; } }}
                       onMouseLeave={(e) => { e.currentTarget.style.background = "#115F66"; e.currentTarget.style.boxShadow = "none"; }}
                     >
-                      <span>التالي</span>
+                      <span>{t("submit.next")}</span>
                       <span style={{
                         display: "inline-flex",
                         alignItems: "center",
@@ -1248,7 +1251,7 @@ export default function Home() {
                       }}>
                         <ChevronLeft size={13} strokeWidth={2.5} />
                       </span>
-                      <span>السابق</span>
+                      <span>{t("submit.prev")}</span>
                     </button>
                   </div>
 
@@ -1259,7 +1262,7 @@ export default function Home() {
                     color: "var(--k-fg-25)",
                     letterSpacing: "0.01em",
                   }}>
-                    يمكنك استخدام أسهم لوحة المفاتيح للتنقل ⟵⟶
+                    {t("submit.keyboardHint")}
                   </div>
                 </div>
               );

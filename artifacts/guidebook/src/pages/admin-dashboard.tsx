@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, Fragment } from "react";
+import { useLanguage } from "@/lib/i18n";
 import { useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import * as XLSX from "xlsx";
@@ -16,49 +17,83 @@ import {
 } from "@/lib/api";
 import { isAdminAuthenticated, getStoredAdminRole } from "./admin-login";
 
-function exportSubmissionsExcel(initiatives: ApiInitiative[]) {
+const EXPORT_COLS_SUBMISSIONS: Record<string, { ar: string; en: string }> = {
+  num:       { ar: "#",               en: "#" },
+  name:      { ar: "اسم المبادرة",    en: "Initiative Name" },
+  submitter: { ar: "مقدم الطلب",      en: "Submitter" },
+  studentId: { ar: "رقم جامعي",       en: "Student ID" },
+  phone:     { ar: "جوال مقدم الطلب", en: "Phone" },
+  category:  { ar: "التصنيف",         en: "Category" },
+  status:    { ar: "الحالة",          en: "Status" },
+  teamSize:  { ar: "حجم الفريق",      en: "Team Size" },
+  budget:    { ar: "الميزانية",        en: "Budget" },
+  date:      { ar: "تاريخ التقديم",   en: "Submission Date" },
+};
+
+const EXPORT_COLS_USERS: Record<string, { ar: string; en: string }> = {
+  num:       { ar: "#",               en: "#" },
+  firstName: { ar: "الاسم الأول",     en: "First Name" },
+  lastName:  { ar: "الاسم الأخير",    en: "Last Name" },
+  email:     { ar: "البريد الإلكتروني", en: "Email" },
+  phone:     { ar: "الجوال",          en: "Phone" },
+  role:      { ar: "الدور",           en: "Role" },
+  gender:    { ar: "الجنس",           en: "Gender" },
+  genderM:   { ar: "ذكر",             en: "Male" },
+  genderF:   { ar: "أنثى",            en: "Female" },
+  studentId: { ar: "الرقم الجامعي",   en: "Student ID" },
+  major:     { ar: "التخصص",          en: "Major" },
+  joined:    { ar: "تاريخ التسجيل",   en: "Join Date" },
+};
+
+function col(map: Record<string, { ar: string; en: string }>, key: string, lang: string): string {
+  return lang === "ar" ? (map[key]?.ar ?? key) : (map[key]?.en ?? key);
+}
+
+function exportSubmissionsExcel(initiatives: ApiInitiative[], lang: string) {
   const rows = initiatives.map((i, idx) => {
     let answers: Record<string, { label: string; value: string }> = {};
     try { answers = JSON.parse(i.answers); } catch { /* empty */ }
+    const c = (k: string) => col(EXPORT_COLS_SUBMISSIONS, k, lang);
     const base: Record<string, unknown> = {
-      "#": idx + 1,
-      "اسم المبادرة": i.name,
-      "مقدم الطلب": [i.submitterFirstName, i.submitterLastName].filter(Boolean).join(" ") || i.submitterName,
-      "رقم جامعي": i.submitterStudentId,
-      "جوال مقدم الطلب": i.submitterPhone,
-      "التصنيف": CATEGORY_LABELS[i.category] ?? i.category,
-      "الحالة": i.status,
-      "حجم الفريق": i.teamSize,
-      "الميزانية": i.budget,
-      "تاريخ التقديم": i.createdAt ? new Date(i.createdAt).toLocaleDateString("ar-SA") : "",
+      [c("num")]:       idx + 1,
+      [c("name")]:      i.name,
+      [c("submitter")]: [i.submitterFirstName, i.submitterLastName].filter(Boolean).join(" ") || i.submitterName,
+      [c("studentId")]: i.submitterStudentId,
+      [c("phone")]:     i.submitterPhone,
+      [c("category")]:  getCategoryLabel(i.category, lang),
+      [c("status")]:    i.status,
+      [c("teamSize")]:  i.teamSize,
+      [c("budget")]:    i.budget,
+      [c("date")]:      i.createdAt ? new Date(i.createdAt).toLocaleDateString(lang === "ar" ? "ar-SA" : "en-US") : "",
     };
     for (const [, { label, value }] of Object.entries(answers)) {
-      if (value) base[label] = value;
+      if (value) base[getAnswerLabel(label, lang)] = value;
     }
     return base;
   });
   const ws = XLSX.utils.json_to_sheet(rows);
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "الطلبات");
+  XLSX.utils.book_append_sheet(wb, ws, lang === "ar" ? "الطلبات" : "Submissions");
   XLSX.writeFile(wb, "submissions_export.xlsx");
 }
 
-function exportUsersExcel(users: ApiUser[]) {
+function exportUsersExcel(users: ApiUser[], lang: string) {
+  const c = (k: string) => col(EXPORT_COLS_USERS, k, lang);
   const rows = users.map((u, idx) => ({
-    "#": idx + 1,
-    "الاسم الأول": u.firstName,
-    "الاسم الأخير": u.lastName,
-    "البريد الإلكتروني": u.email,
-    "الجوال": u.phone,
-    "الدور": ROLE_LABELS[u.role ?? ""] ?? u.role ?? "",
-    "الجنس": u.gender === "male" ? "ذكر" : u.gender === "female" ? "أنثى" : "",
-    "الرقم الجامعي": u.studentId ?? "",
-    "التخصص": u.major ?? "",
-    "تاريخ التسجيل": u.createdAt ? new Date(u.createdAt).toLocaleDateString("ar-SA") : "",
+    [c("num")]:       idx + 1,
+    [c("firstName")]: u.firstName,
+    [c("lastName")]:  u.lastName,
+    [c("email")]:     u.email,
+    [c("phone")]:     u.phone,
+    [c("role")]:      getRoleLabel(u.role ?? "", lang),
+    [c("gender")]:    u.gender === "male" ? col(EXPORT_COLS_USERS, "genderM", lang) : u.gender === "female" ? col(EXPORT_COLS_USERS, "genderF", lang) : "",
+    [c("studentId")]: u.studentId ?? "",
+    [c("major")]:     u.major ?? "",
+    [c("joined")]:    u.createdAt ? new Date(u.createdAt).toLocaleDateString(lang === "ar" ? "ar-SA" : "en-US") : "",
   }));
   const ws = XLSX.utils.json_to_sheet(rows);
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "المستخدمون");
+  XLSX.utils.book_append_sheet(wb, ws, lang === "ar" ? "المستخدمون" : "Users");
   XLSX.writeFile(wb, "users_export.xlsx");
 }
 
@@ -87,7 +122,76 @@ const ROLE_LABELS: Record<string, string> = {
   user:        "مستخدم",
 };
 
+function getCategoryLabel(key: string, lang: string): string {
+  const labels: Record<string, { ar: string; en: string }> = {
+    sports:       { ar: "رياضية",             en: "Sports" },
+    business:     { ar: "ريادة أعمال",        en: "Business" },
+    interactive:  { ar: "تفاعلية",            en: "Interactive" },
+    competition:  { ar: "مسابقات",            en: "Competitions" },
+    educational:  { ar: "تعليمية",            en: "Educational" },
+    cultural:     { ar: "ثقافية",             en: "Cultural" },
+    social:       { ar: "اجتماعية",           en: "Social" },
+    voluntary:    { ar: "تطوعية",             en: "Voluntary" },
+    tech:         { ar: "تقنية",              en: "Technology" },
+    other:        { ar: "أخرى",               en: "Other" },
+    community:    { ar: "خدمة مجتمعية",       en: "Community Service" },
+    academic:     { ar: "أكاديمية / تعليمية", en: "Academic / Educational" },
+    environment:  { ar: "بيئية",              en: "Environmental" },
+  };
+  const entry = labels[key];
+  if (!entry) return key;
+  return lang === "ar" ? entry.ar : entry.en;
+}
+
+const ANSWER_LABEL_MAP: Record<string, { ar: string; en: string }> = {
+  q0:  { ar: "نوع المبادرة",                    en: "Initiative Type" },
+  q1:  { ar: "التقديم لتسجيل",                  en: "Registration Type" },
+  q2:  { ar: "أصالة المُبادرة",                  en: "Idea Originality" },
+  q4:  { ar: "اسم المُبادرة",                    en: "Initiative Name" },
+  q8:  { ar: "عدد فريق العمل",                  en: "Team Size" },
+  q9:  { ar: "وصف المُبادرة",                    en: "Initiative Description" },
+  q10: { ar: "القضية التي تعالجها المبادرة",     en: "Problem Statement" },
+  q11: { ar: "البيانات الداعمة",                 en: "Supporting Data" },
+  q12: { ar: "عنصر الابتكار",                   en: "Innovation Element" },
+  q13: { ar: "التمايز عن المبادرات السابقة",     en: "Differentiation" },
+  q14: { ar: "أهداف المُبادرة",                  en: "Initiative Goals" },
+  q15: { ar: "تاريخ الإطلاق",                   en: "Launch Date" },
+  q16: { ar: "ملف المُبادرة",                    en: "Initiative File" },
+};
+
+function getAnswerLabel(labelOrKey: string, lang: string): string {
+  const entry = ANSWER_LABEL_MAP[labelOrKey];
+  if (entry) return lang === "ar" ? entry.ar : entry.en;
+  return labelOrKey;
+}
+
+function getRoleLabel(role: string, lang: string): string {
+  const labels: Record<string, { ar: string; en: string }> = {
+    super_admin: { ar: "مدير عام", en: "Super Admin" },
+    admin:       { ar: "مدير",     en: "Admin" },
+    evaluator:   { ar: "مقيّم",    en: "Evaluator" },
+    user:        { ar: "مستخدم",   en: "User" },
+  };
+  const entry = labels[role];
+  if (!entry) return role;
+  return lang === "ar" ? entry.ar : entry.en;
+}
+
 const STATUS_OPTIONS = ["مقترحة", "قيد الدراسة", "مقبولة", "مرفوضة", "مؤجلة"];
+
+const STATUS_LABELS: Record<string, { ar: string; en: string }> = {
+  "مقترحة":      { ar: "مقترحة",      en: "Proposed"    },
+  "قيد الدراسة": { ar: "قيد الدراسة", en: "Under Review" },
+  "مقبولة":      { ar: "مقبولة",      en: "Accepted"    },
+  "مرفوضة":      { ar: "مرفوضة",      en: "Rejected"    },
+  "مؤجلة":       { ar: "مؤجلة",       en: "Deferred"    },
+};
+
+function getStatusLabel(status: string, lang: string): string {
+  const entry = STATUS_LABELS[status];
+  if (!entry) return status;
+  return lang === "ar" ? entry.ar : entry.en;
+}
 
 const STATUS_PAL: Record<string, { bg: string; c: string; b: string }> = {
   "مقترحة":      { bg: "var(--k-c-blue-bg)",   c: "var(--k-c-blue)",   b: "var(--k-c-blue-border)"   },
@@ -105,6 +209,7 @@ const ROLE_PAL: Record<string, { bg: string; c: string; b: string }> = {
 };
 
 function StatusBadge({ status }: { status: string }) {
+  const { lang } = useLanguage();
   const pal = STATUS_PAL[status] ?? STATUS_PAL["مقترحة"];
   return (
     <span style={{
@@ -114,14 +219,15 @@ function StatusBadge({ status }: { status: string }) {
       borderRadius: "999px",
       fontSize: "0.75rem", fontWeight: 700,
       whiteSpace: "nowrap",
-    }}>{status}</span>
+    }}>{getStatusLabel(status, lang)}</span>
   );
 }
 
 function RoleBadge({ role }: { role: string | null }) {
+  const { lang } = useLanguage();
   if (!role) return <span style={{ color: "var(--k-fg-faint)", fontSize: "0.8rem" }}>—</span>;
   const pal = ROLE_PAL[role] ?? { bg: "var(--k-bg-2)", c: "var(--k-fg-60)", b: "var(--k-border)" };
-  const label = ROLE_LABELS[role] ?? role;
+  const label = getRoleLabel(role, lang);
   return (
     <span style={{
       padding: "0.15rem 0.6rem",
@@ -134,9 +240,9 @@ function RoleBadge({ role }: { role: string | null }) {
   );
 }
 
-function formatDate(iso: string) {
+function formatDate(iso: string, lang = "ar") {
   try {
-    return new Date(iso).toLocaleDateString("ar-SA", { year: "numeric", month: "short", day: "numeric" });
+    return new Date(iso).toLocaleDateString(lang === "ar" ? "ar-SA" : "en-US", { year: "numeric", month: "short", day: "numeric" });
   } catch { return iso; }
 }
 
@@ -192,12 +298,12 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     fetchInitiatives()
       .then(data => { setInitiatives(data); setLoadingInit(false); })
-      .catch(() => { setErrorInit("تعذّر تحميل الطلبات."); setLoadingInit(false); });
+      .catch(() => { setErrorInit(t("admin.failedLoadSubs")); setLoadingInit(false); });
 
     if (adminRole === "super_admin" || adminRole === "admin") {
       fetchAdminUsers()
         .then(data => { setUsers(data); setLoadingUsers(false); })
-        .catch(() => { setErrorUsers("تعذّر تحميل المستخدمين."); setLoadingUsers(false); });
+        .catch(() => { setErrorUsers(t("admin.failedLoadUsers")); setLoadingUsers(false); });
 
       fetchAdminStats()
         .then(s => setStats(s))
@@ -231,7 +337,7 @@ export default function AdminDashboardPage() {
     const matchesSearch =
       i.name.toLowerCase().includes(q) ||
       i.description.toLowerCase().includes(q) ||
-      (CATEGORY_LABELS[i.category] ?? i.category).includes(q) ||
+      (getCategoryLabel(i.category, "ar") + " " + getCategoryLabel(i.category, "en")).toLowerCase().includes(q) ||
       [i.submitterFirstName, i.submitterLastName].join(" ").toLowerCase().includes(q) ||
       i.submitterName.toLowerCase().includes(q);
     const matchesStatus = !statusFilter || i.status === statusFilter;
@@ -252,10 +358,12 @@ export default function AdminDashboardPage() {
 
   const isAdminOrSuper = adminRole === "super_admin" || adminRole === "admin";
 
+  const { t, dir } = useLanguage();
+
   const navItems = [
     ...(isAdminOrSuper ? [{
       id: "overview" as Section,
-      label: "نظرة عامة",
+      label: t("admin.overview"),
       icon: (
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
           <rect x="1" y="1" width="6" height="6" rx="1" stroke="currentColor" strokeWidth="1.4"/>
@@ -267,7 +375,7 @@ export default function AdminDashboardPage() {
     }] : []),
     {
       id: "submissions" as Section,
-      label: "طلبات المبادرات",
+      label: t("admin.initiatives"),
       icon: (
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
           <path d="M2 4h12M2 8h8M2 12h5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
@@ -276,7 +384,7 @@ export default function AdminDashboardPage() {
     },
     ...(isAdminOrSuper ? [{
       id: "users" as Section,
-      label: "المستخدمون",
+      label: t("admin.users"),
       icon: (
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
           <circle cx="6" cy="5" r="2.5" stroke="currentColor" strokeWidth="1.4"/>
@@ -289,7 +397,7 @@ export default function AdminDashboardPage() {
   ];
 
   return (
-    <div dir="rtl" style={{
+    <div dir={dir} style={{
       minHeight: "100vh",
       background: "var(--k-bg)",
       fontFamily: "'IBM Plex Sans Arabic', sans-serif",
@@ -324,7 +432,7 @@ export default function AdminDashboardPage() {
             fontFamily: "'KFUPM Display', sans-serif",
             fontWeight: 800, fontSize: "0.95rem",
             color: "var(--k-fg)",
-          }}>لوحة الإدارة</span>
+          }}>{t("adminLogin.title")}</span>
           {adminRole && (
             <RoleBadge role={adminRole} />
           )}
@@ -346,7 +454,7 @@ export default function AdminDashboardPage() {
           <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
             <path d="M5 2H3a1 1 0 00-1 1v8a1 1 0 001 1h2M9 10l3-3-3-3M12 7H5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
           </svg>
-          خروج
+          {t("admin.logout")}
         </button>
       </div>
 
@@ -362,7 +470,7 @@ export default function AdminDashboardPage() {
           display: "flex", flexDirection: "column", gap: "0.35rem",
         }}>
           <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "var(--k-fg-faint)", textTransform: "uppercase", letterSpacing: "0.06em", padding: "0 0.6rem", marginBottom: "0.4rem" }}>
-            القسم
+            {t("admin.overview")}
           </div>
           {navItems.map(item => (
             <button
@@ -379,7 +487,7 @@ export default function AdminDashboardPage() {
                 fontSize: "0.875rem",
                 fontWeight: section === item.id ? 700 : 500,
                 cursor: "pointer",
-                textAlign: "right", width: "100%",
+                textAlign: dir === "rtl" ? "right" : "left", width: "100%",
                 transition: "all 0.15s ease",
               }}
             >
@@ -491,24 +599,25 @@ function OverviewSection({
   errorInit: string;
   errorUsers: string;
 }) {
+  const { t, lang } = useLanguage();
   const statusData = Object.entries(stats?.byStatus ?? {}).map(([name, value]) => ({ name, value }));
   const catCounts = initiatives.reduce<Record<string, number>>((acc, i) => {
     acc[i.category] = (acc[i.category] ?? 0) + 1;
     return acc;
   }, {});
   const catData = Object.entries(catCounts).map(([key, value]) => ({
-    name: CATEGORY_LABELS[key] ?? key,
+    name: getCategoryLabel(key, lang),
     value,
   })).sort((a, b) => b.value - a.value).slice(0, 8);
 
   const coveragePie = [
-    { name: "تم تقييمها", value: stats?.evaluatedCount ?? 0 },
-    { name: "لم تُقيَّم بعد", value: stats?.remaining ?? 0 },
+    { name: t("admin.pie.evaluated"), value: stats?.evaluatedCount ?? 0 },
+    { name: t("admin.pie.remaining"), value: stats?.remaining ?? 0 },
   ];
 
   return (
     <div>
-      <SectionHeading title="نظرة عامة" subtitle="ملخص شامل عن المنصة والطلبات المقدمة" />
+      <SectionHeading title={t("admin.overview.title")} subtitle={t("admin.overview.sub")} />
 
       {(errorInit || errorUsers) && (
         <div style={{ padding: "0.9rem 1.1rem", marginBottom: "1.5rem", background: "var(--k-c-orange-bg)", border: "1px solid var(--k-c-orange-border)", borderRadius: "0.75rem", fontSize: "0.88rem", color: "var(--k-c-orange)" }}>
@@ -517,23 +626,23 @@ function OverviewSection({
       )}
 
       <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap", marginBottom: "2rem" }}>
-        <StatCard label="إجمالي الطلبات" value={loadingInit ? "—" : (stats?.total ?? initiatives.length)} color="var(--k-teal)" />
-        <StatCard label="مقترحة" value={loadingInit ? "—" : (stats?.byStatus["مقترحة"] ?? 0)} color="var(--k-c-blue)" />
-        <StatCard label="قيد الدراسة" value={loadingInit ? "—" : (stats?.byStatus["قيد الدراسة"] ?? 0)} color="var(--k-c-amber)" />
-        <StatCard label="مقبولة" value={loadingInit ? "—" : (stats?.byStatus["مقبولة"] ?? 0)} color="var(--k-c-teal)" />
-        <StatCard label="مرفوضة" value={loadingInit ? "—" : (stats?.byStatus["مرفوضة"] ?? 0)} color="var(--k-c-orange)" />
-        <StatCard label="المقيّمون" value={loadingUsers ? "—" : (stats?.evaluatorCount ?? 0)} color="var(--k-c-purple)" />
-        <StatCard label="تم تقييمها" value={loadingInit ? "—" : (stats?.evaluatedCount ?? 0)} color="#10b981" sub={`متبقي: ${stats?.remaining ?? 0}`} />
-        <StatCard label="إجمالي المستخدمين" value={loadingUsers ? "—" : users.length} color="#6366f1" />
+        <StatCard label={t("admin.stat.totalReq")} value={loadingInit ? "—" : (stats?.total ?? initiatives.length)} color="var(--k-teal)" />
+        <StatCard label={t("admin.stat.proposed")} value={loadingInit ? "—" : (stats?.byStatus["مقترحة"] ?? 0)} color="var(--k-c-blue)" />
+        <StatCard label={t("admin.stat.review")} value={loadingInit ? "—" : (stats?.byStatus["قيد الدراسة"] ?? 0)} color="var(--k-c-amber)" />
+        <StatCard label={t("admin.stat.accepted")} value={loadingInit ? "—" : (stats?.byStatus["مقبولة"] ?? 0)} color="var(--k-c-teal)" />
+        <StatCard label={t("admin.stat.rejected")} value={loadingInit ? "—" : (stats?.byStatus["مرفوضة"] ?? 0)} color="var(--k-c-orange)" />
+        <StatCard label={t("admin.stat.evaluators")} value={loadingUsers ? "—" : (stats?.evaluatorCount ?? 0)} color="var(--k-c-purple)" />
+        <StatCard label={t("admin.stat.evaluated")} value={loadingInit ? "—" : (stats?.evaluatedCount ?? 0)} color="#10b981" sub={`${t("admin.stat.remaining")}: ${stats?.remaining ?? 0}`} />
+        <StatCard label={t("admin.stat.totalUsers")} value={loadingUsers ? "—" : users.length} color="#6366f1" />
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1.5rem", marginBottom: "2rem" }}>
         <div style={{ background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", borderRadius: "0.85rem", padding: "1.25rem" }}>
           <h3 style={{ fontFamily: "'KFUPM Display', sans-serif", fontSize: "0.9rem", fontWeight: 800, color: "var(--k-fg)", margin: "0 0 1rem" }}>
-            الطلبات حسب التصنيف
+            {t("admin.chart.byCategory")}
           </h3>
           {loadingInit ? (
-            <div style={{ color: "var(--k-fg-faint)", fontSize: "0.9rem" }}>جارٍ التحميل…</div>
+            <div style={{ color: "var(--k-fg-faint)", fontSize: "0.9rem" }}>{t("admin.loading")}</div>
           ) : (
             <ResponsiveContainer width="100%" height={220}>
               <BarChart data={catData} layout="vertical" margin={{ right: 20, left: 0 }}>
@@ -552,10 +661,10 @@ function OverviewSection({
         <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
           <div style={{ background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", borderRadius: "0.85rem", padding: "1.25rem", flex: 1 }}>
             <h3 style={{ fontFamily: "'KFUPM Display', sans-serif", fontSize: "0.9rem", fontWeight: 800, color: "var(--k-fg)", margin: "0 0 1rem" }}>
-              تغطية التقييم
+              {t("admin.chart.coverage")}
             </h3>
             {loadingInit ? (
-              <div style={{ color: "var(--k-fg-faint)", fontSize: "0.9rem" }}>جارٍ التحميل…</div>
+              <div style={{ color: "var(--k-fg-faint)", fontSize: "0.9rem" }}>{t("admin.loading")}</div>
             ) : (
               <ResponsiveContainer width="100%" height={150}>
                 <PieChart>
@@ -572,10 +681,10 @@ function OverviewSection({
 
           <div style={{ background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", borderRadius: "0.85rem", padding: "1.25rem", flex: 1 }}>
             <h3 style={{ fontFamily: "'KFUPM Display', sans-serif", fontSize: "0.9rem", fontWeight: 800, color: "var(--k-fg)", margin: "0 0 1rem" }}>
-              توزيع الحالات
+              {t("admin.chart.byStatus")}
             </h3>
             {loadingInit ? (
-              <div style={{ color: "var(--k-fg-faint)", fontSize: "0.9rem" }}>جارٍ التحميل…</div>
+              <div style={{ color: "var(--k-fg-faint)", fontSize: "0.9rem" }}>{t("admin.loading")}</div>
             ) : (
               <ResponsiveContainer width="100%" height={140}>
                 <BarChart data={statusData}>
@@ -626,11 +735,13 @@ function SubmissionsSection({
   onHighlightClear: () => void;
   adminRole: AdminRole;
 }) {
+  const { t, lang, dir } = useLanguage();
   const [selected, setSelected] = useState<ApiInitiative | null>(null);
   const [sortBy, setSortBy] = useState<"date" | "name" | "status" | "score">("date");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
 
   const isAdminOrSuper = adminRole === "super_admin" || adminRole === "admin";
+
 
   useEffect(() => {
     if (highlightedId !== null) {
@@ -662,7 +773,7 @@ function SubmissionsSection({
 
   const thStyle: React.CSSProperties = {
     padding: "0.65rem 0.85rem",
-    textAlign: "right",
+    textAlign: dir === "rtl" ? "right" : "left",
     fontSize: "0.74rem", fontWeight: 700,
     color: "var(--k-fg-faint)", letterSpacing: "0.03em",
     background: "var(--k-bg-2)",
@@ -696,12 +807,12 @@ function SubmissionsSection({
     <div>
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1.5rem" }}>
         <SectionHeading
-          title="طلبات المبادرات"
-          subtitle={adminRole === "evaluator" ? "اضغط على أي طلب لعرض التفاصيل وتقديم تقييمك" : "اضغط على أي طلب لعرض تفاصيله وتعديله"}
+          title={t("admin.initiatives.title")}
+          subtitle={adminRole === "evaluator" ? t("admin.evalSubTitle") : t("admin.detailsSubTitle")}
         />
         {isAdminOrSuper && (
           <button
-            onClick={() => exportSubmissionsExcel(allInitiatives)}
+            onClick={() => exportSubmissionsExcel(allInitiatives, lang)}
             disabled={allInitiatives.length === 0}
             style={{
               display: "flex", alignItems: "center", gap: "0.5rem",
@@ -718,7 +829,7 @@ function SubmissionsSection({
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
               <path d="M7 1v8M4 6l3 3 3-3M2 11h10" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
-            استخراج Excel
+            {t("admin.exportExcelBtn")}
           </button>
         )}
       </div>
@@ -726,7 +837,7 @@ function SubmissionsSection({
       <div style={{ display: "flex", gap: "0.75rem", marginBottom: "1.25rem", flexWrap: "wrap" }}>
         <input
           type="text"
-          placeholder="بحث بالاسم أو مقدم الطلب أو التصنيف…"
+          placeholder={t("admin.searchPlaceholder")}
           value={search}
           onChange={e => setSearch(e.target.value)}
           style={{
@@ -735,7 +846,7 @@ function SubmissionsSection({
             borderRadius: "0.65rem",
             fontFamily: "'IBM Plex Sans Arabic', sans-serif",
             fontSize: "0.88rem", color: "var(--k-fg)",
-            outline: "none", direction: "rtl",
+            outline: "none", direction: dir,
           }}
         />
         <select
@@ -747,19 +858,19 @@ function SubmissionsSection({
             borderRadius: "0.65rem",
             fontFamily: "'IBM Plex Sans Arabic', sans-serif",
             fontSize: "0.88rem", color: "var(--k-fg)",
-            outline: "none", direction: "rtl",
+            outline: "none", direction: dir,
           }}
         >
-          <option value="">كل الحالات</option>
-          {STATUS_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
+          <option value="">{t("admin.allStatuses")}</option>
+          {STATUS_OPTIONS.map(s => <option key={s} value={s}>{getStatusLabel(s, lang)}</option>)}
         </select>
         {isAdminOrSuper && (
           <div style={{ display: "flex", gap: "0.4rem", alignItems: "center" }}>
-            <span style={{ fontSize: "0.8rem", color: "var(--k-fg-faint)", whiteSpace: "nowrap" }}>نطاق التقييم:</span>
+            <span style={{ fontSize: "0.8rem", color: "var(--k-fg-faint)", whiteSpace: "nowrap" }}>{t("admin.scoreRange")}</span>
             <input
               type="number"
               min="1" max="10"
-              placeholder="أدنى"
+              placeholder={t("admin.minScore")}
               value={minScore}
               onChange={e => setMinScore(e.target.value)}
               style={{
@@ -775,7 +886,7 @@ function SubmissionsSection({
             <input
               type="number"
               min="1" max="10"
-              placeholder="أعلى"
+              placeholder={t("admin.maxScore")}
               value={maxScore}
               onChange={e => setMaxScore(e.target.value)}
               style={{
@@ -792,29 +903,29 @@ function SubmissionsSection({
       </div>
 
       <div style={{ fontSize: "0.8rem", color: "var(--k-fg-faint)", marginBottom: "0.75rem" }}>
-        عرض {sorted.length} من {allInitiatives.length} طلب
+        {t("admin.showingOf", { n: String(sorted.length), total: String(allInitiatives.length) })}
       </div>
 
-      {loading && <div style={{ textAlign: "center", padding: "4rem", color: "var(--k-fg-faint)" }}>جارٍ التحميل…</div>}
+      {loading && <div style={{ textAlign: "center", padding: "4rem", color: "var(--k-fg-faint)" }}>{t("admin.loading")}</div>}
       {error && <div style={{ padding: "1.2rem 1.4rem", background: "var(--k-c-orange-bg)", border: "1px solid var(--k-c-orange-border)", borderRadius: "0.85rem", fontSize: "0.9rem", color: "var(--k-c-orange)" }}>{error}</div>}
       {!loading && !error && sorted.length === 0 && (
-        <div style={{ textAlign: "center", padding: "4rem", color: "var(--k-fg-faint)" }}>لا توجد طلبات مطابقة.</div>
+        <div style={{ textAlign: "center", padding: "4rem", color: "var(--k-fg-faint)" }}>{t("admin.noMatch")}</div>
       )}
 
       {!loading && !error && sorted.length > 0 && (
         <div style={{ overflowX: "auto", border: "1px solid var(--k-divider)", borderRadius: "0.85rem", background: "var(--k-bg-2)" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", direction: "rtl" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", direction: dir }}>
             <thead>
               <tr>
                 <th style={thStyle}>#</th>
-                <SortTh col="name" label="اسم المبادرة" />
-                <th style={thStyle}>مقدّم الطلب</th>
-                {isAdminOrSuper && <th style={thStyle}>الجوال</th>}
-                <th style={thStyle}>التصنيف</th>
-                <SortTh col="status" label="الحالة" />
-                {isAdminOrSuper && <SortTh col="score" label="متوسط التقييم" />}
-                {isAdminOrSuper && <th style={thStyle}>عدد التقييمات</th>}
-                <SortTh col="date" label="تاريخ التقديم" />
+                <SortTh col="name" label={t("admin.colName")} />
+                <th style={thStyle}>{t("admin.colSubmitter")}</th>
+                {isAdminOrSuper && <th style={thStyle}>{t("admin.colPhone")}</th>}
+                <th style={thStyle}>{t("admin.colCategory")}</th>
+                <SortTh col="status" label={t("admin.colStatus")} />
+                {isAdminOrSuper && <SortTh col="score" label={t("admin.colAvgScore")} />}
+                {isAdminOrSuper && <th style={thStyle}>{t("admin.colEvalCount")}</th>}
+                <SortTh col="date" label={t("admin.colDate")} />
                 <th style={thStyle}></th>
               </tr>
             </thead>
@@ -845,7 +956,7 @@ function SubmissionsSection({
                       </td>
                     )}
                     <td style={{ padding: "0.7rem 0.85rem", color: "var(--k-fg-60)", fontSize: "0.85rem" }}>
-                      {CATEGORY_LABELS[item.category] ?? item.category}
+                      {getCategoryLabel(item.category, lang)}
                     </td>
                     <td style={{ padding: "0.7rem 0.85rem" }}><StatusBadge status={item.status} /></td>
                     {isAdminOrSuper && (() => {
@@ -876,7 +987,7 @@ function SubmissionsSection({
                       );
                     })()}
                     <td style={{ padding: "0.7rem 0.85rem", color: "var(--k-fg-60)", fontSize: "0.82rem", whiteSpace: "nowrap" }}>
-                      {formatDate(item.createdAt)}
+                      {formatDate(item.createdAt, lang)}
                     </td>
                     <td style={{ padding: "0.7rem 0.85rem" }}>
                       <button
@@ -891,7 +1002,7 @@ function SubmissionsSection({
                         <svg width="12" height="12" viewBox="0 0 14 14" fill="none">
                           <path d="M9.5 1.5l3 3L4 13H1v-3L9.5 1.5z" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
                         </svg>
-                        {adminRole === "evaluator" ? "تقييم" : "تفاصيل"}
+                        {adminRole === "evaluator" ? t("admin.evaluate") : t("admin.view")}
                       </button>
                     </td>
                   </tr>
@@ -918,13 +1029,15 @@ function SubmissionsSection({
   );
 }
 
-const EVAL_QUESTIONS = [
-  { key: "q_innovation", label: "مستوى الابتكار والأصالة" },
-  { key: "q_impact",     label: "الأثر المتوقع على المجتمع" },
-  { key: "q_feasibility",label: "جدوى التنفيذ وقابليته" },
-  { key: "q_team",       label: "قدرة الفريق وكفاءته" },
-  { key: "q_budget",     label: "ملاءمة الميزانية وكفاءة الإنفاق" },
-];
+function getEvalQuestions(t: (k: string) => string) {
+  return [
+    { key: "q_innovation",  label: t("admin.evalQInnovation") },
+    { key: "q_impact",      label: t("admin.evalQImpact") },
+    { key: "q_feasibility", label: t("admin.evalQFeasibility") },
+    { key: "q_team",        label: t("admin.evalQTeam") },
+    { key: "q_budget",      label: t("admin.evalQBudget") },
+  ];
+}
 
 function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRole, currentUserId }: {
   initiative: ApiInitiative;
@@ -945,6 +1058,8 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
   const [status,      setStatus]      = useState(initiative.status);
   const [teamSize,    setTeamSize]    = useState(initiative.teamSize);
 
+  const { t, lang, dir } = useLanguage();
+  const EVAL_QUESTIONS = getEvalQuestions(t);
   const [evaluations, setEvaluations] = useState<ApiEvaluation[]>([]);
   const [loadingEvals, setLoadingEvals] = useState(true);
   const [evalErr, setEvalErr] = useState("");
@@ -953,8 +1068,9 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
   const defaultComments = Object.fromEntries(EVAL_QUESTIONS.map(q => [q.key, ""]));
   const [scores, setScores]     = useState<Record<string, number>>(defaultScores);
   const [comments, setComments] = useState<Record<string, string>>(defaultComments);
-  const [submitting, setSubmitting] = useState(false);
-  const [submitMsg, setSubmitMsg]   = useState("");
+  const [submitting, setSubmitting]     = useState(false);
+  const [submitMsg, setSubmitMsg]       = useState("");
+  const [submitSuccess, setSubmitSuccess] = useState(false);
 
   const isAdminOrSuper = adminRole === "super_admin" || adminRole === "admin";
   const isEvaluator    = adminRole === "evaluator";
@@ -976,7 +1092,7 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
         setComments(initComments);
         setLoadingEvals(false);
       })
-      .catch(() => { setEvalErr("تعذّر تحميل التقييمات"); setLoadingEvals(false); });
+      .catch(() => { setEvalErr(t("admin.failedLoad")); setLoadingEvals(false); });
   }, [initiative.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submitterFullName = [initiative.submitterFirstName, initiative.submitterLastName].filter(Boolean).join(" ")
@@ -996,7 +1112,7 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
       onSave(updated);
       setEditing(false);
     } catch (e) {
-      setSaveErr(e instanceof Error ? e.message : "تعذّر الحفظ");
+      setSaveErr(e instanceof Error ? e.message : t("admin.failedSave"));
     } finally {
       setSaving(false);
     }
@@ -1008,7 +1124,7 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
       await adminDeleteInitiative(initiative.id);
       onDelete(initiative.id);
     } catch (e) {
-      setSaveErr(e instanceof Error ? e.message : "تعذّر الحذف");
+      setSaveErr(e instanceof Error ? e.message : t("admin.failedDelete"));
       setDeleting(false);
       setConfirmDelete(false);
     }
@@ -1017,7 +1133,7 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
   async function handleSubmitEvaluations() {
     const missing = EVAL_QUESTIONS.filter(q => !comments[q.key]?.trim());
     if (missing.length > 0) {
-      setSubmitMsg(`يرجى إدخال تعليق لجميع المعايير (${missing.map(q => q.label).join("، ")})`);
+      setSubmitMsg(t("admin.evalMissingComment", { list: missing.map(q => q.label).join("، ") }));
       return;
     }
     setSubmitting(true); setSubmitMsg("");
@@ -1033,9 +1149,9 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
       }
       const refreshed = await fetchEvaluations(initiative.id);
       setEvaluations(refreshed);
-      setSubmitMsg("تم حفظ التقييمات بنجاح!");
+      setSubmitMsg(t("admin.evalSuccess")); setSubmitSuccess(true);
     } catch (e) {
-      setSubmitMsg(e instanceof Error ? e.message : "تعذّر حفظ التقييمات");
+      setSubmitMsg(e instanceof Error ? e.message : t("admin.failedLoad")); setSubmitSuccess(false);
     } finally {
       setSubmitting(false);
     }
@@ -1049,7 +1165,7 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
     fontFamily: "'IBM Plex Sans Arabic', sans-serif",
     fontSize: "0.87rem", color: "var(--k-fg)",
     outline: "none", width: "100%", boxSizing: "border-box" as const,
-    direction: "rtl",
+    direction: dir,
   };
 
   function InfoRow({ label, value, edit }: { label: string; value: string; edit?: React.ReactNode }) {
@@ -1066,7 +1182,7 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
     if (!allEvalsGrouped[ev.evaluatorId]) {
       allEvalsGrouped[ev.evaluatorId] = {
         evaluatorId: ev.evaluatorId,
-        evaluatorName: [ev.evaluatorFirstName, ev.evaluatorLastName].filter(Boolean).join(" ") || `مقيّم #${ev.evaluatorId}`,
+        evaluatorName: [ev.evaluatorFirstName, ev.evaluatorLastName].filter(Boolean).join(" ") || (lang === "ar" ? `مقيّم #${ev.evaluatorId}` : `Evaluator #${ev.evaluatorId}`),
         scores: {},
       };
     }
@@ -1096,16 +1212,16 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
           background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", borderRadius: "1.25rem",
           width: "100%", maxWidth: 700, maxHeight: "calc(100vh - 2rem)",
           overflowY: "auto", padding: "2rem",
-          display: "flex", flexDirection: "column", gap: "1.5rem", direction: "rtl",
+          display: "flex", flexDirection: "column", gap: "1.5rem", direction: dir,
         }}
       >
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
           <div>
             <div style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800, fontSize: "1.15rem", color: "var(--k-fg)" }}>
-              {initiative.name || "طلب غير مُسمّى"}
+              {initiative.name || t("admin.noInitiative")}
             </div>
             <div style={{ fontSize: "0.78rem", color: "var(--k-fg-faint)", marginTop: "0.2rem" }}>
-              #{initiative.id} · {formatDate(initiative.createdAt)}
+              #{initiative.id} · {formatDate(initiative.createdAt, lang)}
             </div>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
@@ -1120,37 +1236,37 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
 
         <div style={{ background: "rgba(26,171,181,0.06)", border: "1px solid var(--k-teal-20)", borderRadius: "0.85rem", padding: "0.9rem 1.1rem" }}>
           <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-teal)", letterSpacing: "0.05em", marginBottom: "0.6rem" }}>
-            بيانات مقدّم الطلب
+            {t("admin.submitterData")}
           </div>
-          <InfoRow label="الاسم" value={submitterFullName} />
-          <InfoRow label="الرقم الجامعي" value={initiative.submitterStudentId || "—"} />
-          <InfoRow label="رقم التواصل" value={initiative.submitterPhone || "—"} />
+          <InfoRow label={t("admin.colSubmitterName")} value={submitterFullName} />
+          <InfoRow label={t("admin.colStudentIdShort")} value={initiative.submitterStudentId || "—"} />
+          <InfoRow label={t("admin.colContact")} value={initiative.submitterPhone || "—"} />
         </div>
 
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-fg-faint)", letterSpacing: "0.05em", marginBottom: "0.5rem" }}>بيانات الطلب</div>
-          <InfoRow label="اسم المبادرة" value={name} edit={<input value={name} onChange={e => setName(e.target.value)} style={inp} />} />
-          <InfoRow label="التصنيف" value={CATEGORY_LABELS[initiative.category] ?? initiative.category} />
-          <InfoRow label="حجم الفريق" value={teamSize} edit={<input value={teamSize} onChange={e => setTeamSize(e.target.value)} style={inp} />} />
-          <InfoRow label="الميزانية" value={initiative.budget} />
+          <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-fg-faint)", letterSpacing: "0.05em", marginBottom: "0.5rem" }}>{t("admin.requestData")}</div>
+          <InfoRow label={t("admin.colInitName")} value={name} edit={<input value={name} onChange={e => setName(e.target.value)} style={inp} />} />
+          <InfoRow label={t("admin.colCategory")} value={getCategoryLabel(initiative.category, lang)} />
+          <InfoRow label={t("admin.colTeamSize")} value={teamSize} edit={<input value={teamSize} onChange={e => setTeamSize(e.target.value)} style={inp} />} />
+          <InfoRow label={t("admin.colBudget")} value={initiative.budget} />
           {isAdminOrSuper && (
-            <InfoRow label="الحالة" value={status} edit={
+            <InfoRow label={t("admin.colState")} value={status} edit={
               <select value={status} onChange={e => setStatus(e.target.value)} style={{ ...inp, appearance: "none" }}>
-                {STATUS_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
+                {STATUS_OPTIONS.map(s => <option key={s} value={s}>{getStatusLabel(s, lang)}</option>)}
               </select>
             } />
           )}
-          <InfoRow label="وصف المبادرة" value={description} edit={
+          <InfoRow label={t("admin.colDesc")} value={description} edit={
             <textarea value={description} onChange={e => setDescription(e.target.value)} rows={3} style={{ ...inp, resize: "vertical" as const }} />
           } />
         </div>
 
         {answerEntries.length > 0 && (
           <div>
-            <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-fg-faint)", letterSpacing: "0.05em", marginBottom: "0.5rem" }}>إجابات الاستبيان</div>
+            <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-fg-faint)", letterSpacing: "0.05em", marginBottom: "0.5rem" }}>{t("admin.surveyAnswers")}</div>
             {answerEntries.map(([k, { label, value }]) => (
               <div key={k} style={{ display: "flex", alignItems: "flex-start", gap: "0.75rem", padding: "0.55rem 0", borderBottom: "1px solid var(--k-divider)" }}>
-                <span style={{ width: 145, flexShrink: 0, fontSize: "0.74rem", fontWeight: 700, color: "var(--k-fg-faint)", paddingTop: "0.15rem", lineHeight: 1.5 }}>{label}</span>
+                <span style={{ width: 145, flexShrink: 0, fontSize: "0.74rem", fontWeight: 700, color: "var(--k-fg-faint)", paddingTop: "0.15rem", lineHeight: 1.5 }}>{getAnswerLabel(label, lang)}</span>
                 <span style={{ fontSize: "0.87rem", color: "var(--k-fg)", lineHeight: 1.65, flex: 1 }}>{value}</span>
               </div>
             ))}
@@ -1159,21 +1275,21 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
 
         {initiative.fileUrl && (
           <div>
-            <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-fg-faint)", letterSpacing: "0.05em", marginBottom: "0.5rem" }}>الملف المرفق</div>
+            <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-fg-faint)", letterSpacing: "0.05em", marginBottom: "0.5rem" }}>{t("admin.attachedFile")}</div>
             <iframe
               src={initiative.fileUrl}
               style={{ width: "100%", height: 360, border: "1px solid var(--k-divider)", borderRadius: "0.65rem" }}
-              title="ملف المبادرة"
+              title={t("admin.fileTitle")}
             />
           </div>
         )}
 
         <div>
           <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-teal)", letterSpacing: "0.05em", marginBottom: "0.75rem" }}>
-            {isEvaluator ? "تقييمك للطلب" : "نموذج التقييم"}
+            {isEvaluator ? t("admin.myEval") : t("admin.evalForm")}
           </div>
           {loadingEvals ? (
-            <div style={{ color: "var(--k-fg-faint)", fontSize: "0.88rem" }}>جارٍ تحميل التقييمات…</div>
+            <div style={{ color: "var(--k-fg-faint)", fontSize: "0.88rem" }}>{t("admin.loadingEvals")}</div>
           ) : evalErr ? (
             <div style={{ color: "var(--k-c-orange)", fontSize: "0.88rem" }}>{evalErr}</div>
           ) : (
@@ -1205,7 +1321,7 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
                     </div>
                   </div>
                   <textarea
-                    placeholder="أضف تعليقاً حول هذا المعيار…"
+                    placeholder={t("admin.evalCommentPh")}
                     value={comments[q.key] ?? ""}
                     onChange={e => setComments(c => ({ ...c, [q.key]: e.target.value }))}
                     rows={2}
@@ -1215,7 +1331,7 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
                       borderRadius: "0.5rem",
                       fontFamily: "'IBM Plex Sans Arabic', sans-serif",
                       fontSize: "0.85rem", color: "var(--k-fg)",
-                      outline: "none", resize: "vertical" as const, direction: "rtl",
+                      outline: "none", resize: "vertical" as const, direction: dir,
                       boxSizing: "border-box" as const,
                     }}
                   />
@@ -1224,9 +1340,9 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
               {submitMsg && (
                 <div style={{
                   padding: "0.65rem 0.9rem", borderRadius: "0.5rem",
-                  background: submitMsg.includes("نجاح") ? "var(--k-c-teal-bg)" : "var(--k-c-orange-bg)",
-                  border: `1px solid ${submitMsg.includes("نجاح") ? "var(--k-c-teal-border)" : "var(--k-c-orange-border)"}`,
-                  color: submitMsg.includes("نجاح") ? "var(--k-c-teal)" : "var(--k-c-orange)",
+                  background: submitSuccess ? "var(--k-c-teal-bg)" : "var(--k-c-orange-bg)",
+                  border: `1px solid ${submitSuccess ? "var(--k-c-teal-border)" : "var(--k-c-orange-border)"}`,
+                  color: submitSuccess ? "var(--k-c-teal)" : "var(--k-c-orange)",
                   fontSize: "0.85rem", fontWeight: 600,
                 }}>
                   {submitMsg}
@@ -1244,7 +1360,7 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
                   alignSelf: "flex-start",
                 }}
               >
-                {submitting ? "جارٍ الحفظ…" : "حفظ التقييمات"}
+                {submitting ? t("admin.saving") : t("admin.saveEvals")}
               </button>
             </div>
           )}
@@ -1253,7 +1369,7 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
         {isAdminOrSuper && Object.keys(allEvalsGrouped).length > 0 && (
           <div>
             <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-fg-faint)", letterSpacing: "0.05em", marginBottom: "0.75rem" }}>
-              جميع التقييمات ({Object.keys(allEvalsGrouped).length} مقيّم)
+              {t("admin.allEvals", { n: String(Object.keys(allEvalsGrouped).length) })}
             </div>
             {Object.values(allEvalsGrouped).map(ev => (
               <div key={ev.evaluatorId} style={{
@@ -1288,11 +1404,11 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
         {isAdminOrSuper && (
           confirmDelete ? (
             <div style={{ padding: "1rem 1.1rem", background: "var(--k-c-orange-bg)", border: "1px solid var(--k-c-orange-border)", borderRadius: "0.75rem", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.75rem", flexWrap: "wrap" }}>
-              <span style={{ fontSize: "0.88rem", color: "var(--k-c-orange)", fontWeight: 600 }}>هل أنت متأكد من حذف هذا الطلب؟ لا يمكن التراجع.</span>
+              <span style={{ fontSize: "0.88rem", color: "var(--k-c-orange)", fontWeight: 600 }}>{t("admin.confirmDeleteReq")}</span>
               <div style={{ display: "flex", gap: "0.5rem" }}>
-                <button onClick={() => setConfirmDelete(false)} style={{ padding: "0.45rem 1rem", background: "none", border: "1px solid var(--k-border)", borderRadius: "0.5rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.85rem", color: "var(--k-fg-60)", cursor: "pointer" }}>إلغاء</button>
+                <button onClick={() => setConfirmDelete(false)} style={{ padding: "0.45rem 1rem", background: "none", border: "1px solid var(--k-border)", borderRadius: "0.5rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.85rem", color: "var(--k-fg-60)", cursor: "pointer" }}>{t("admin.cancel")}</button>
                 <button onClick={handleDelete} disabled={deleting} style={{ padding: "0.45rem 1rem", background: "var(--k-c-orange)", color: "#fff", border: "none", borderRadius: "0.5rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.85rem", fontWeight: 700, cursor: deleting ? "default" : "pointer", opacity: deleting ? 0.7 : 1 }}>
-                  {deleting ? "جارٍ الحذف…" : "نعم، احذف"}
+                  {deleting ? t("admin.deleting") : t("admin.confirmYes")}
                 </button>
               </div>
             </div>
@@ -1302,21 +1418,21 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
                 <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
                   <path d="M2 4h10M5 4V2.5h4V4M6 7v4M8 7v4M3 4l.7 7.3a1 1 0 001 .7h4.6a1 1 0 001-.7L11 4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
                 </svg>
-                حذف
+                {t("admin.delete")}
               </button>
               <div style={{ display: "flex", gap: "0.65rem" }}>
                 {editing ? (
                   <>
-                    <button onClick={() => { setName(initiative.name); setDescription(initiative.description); setStatus(initiative.status); setTeamSize(initiative.teamSize); setSaveErr(""); setEditing(false); }} style={{ padding: "0.55rem 1.2rem", background: "none", border: "1px solid var(--k-border)", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", color: "var(--k-fg-60)", cursor: "pointer" }}>إلغاء</button>
+                    <button onClick={() => { setName(initiative.name); setDescription(initiative.description); setStatus(initiative.status); setTeamSize(initiative.teamSize); setSaveErr(""); setEditing(false); }} style={{ padding: "0.55rem 1.2rem", background: "none", border: "1px solid var(--k-border)", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", color: "var(--k-fg-60)", cursor: "pointer" }}>{t("admin.cancel")}</button>
                     <button onClick={handleSave} disabled={saving} style={{ padding: "0.55rem 1.4rem", background: saving ? "rgba(26,171,181,0.45)" : "var(--k-teal)", color: "#fff", border: "none", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", fontWeight: 700, cursor: saving ? "default" : "pointer" }}>
-                      {saving ? "جارٍ الحفظ…" : "حفظ"}
+                      {saving ? t("admin.saving") : t("admin.save")}
                     </button>
                   </>
                 ) : (
                   <>
-                    <button onClick={onClose} style={{ padding: "0.55rem 1.2rem", background: "none", border: "1px solid var(--k-border)", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", color: "var(--k-fg-60)", cursor: "pointer" }}>إغلاق</button>
+                    <button onClick={onClose} style={{ padding: "0.55rem 1.2rem", background: "none", border: "1px solid var(--k-border)", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", color: "var(--k-fg-60)", cursor: "pointer" }}>{t("admin.close")}</button>
                     <button onClick={() => setEditing(true)} style={{ padding: "0.55rem 1.4rem", background: "var(--k-teal)", color: "#fff", border: "none", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", fontWeight: 700, cursor: "pointer" }}>
-                      تعديل
+                      {t("admin.edit")}
                     </button>
                   </>
                 )}
@@ -1326,7 +1442,7 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
         )}
         {!isAdminOrSuper && (
           <div style={{ display: "flex", justifyContent: "flex-end" }}>
-            <button onClick={onClose} style={{ padding: "0.55rem 1.2rem", background: "none", border: "1px solid var(--k-border)", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", color: "var(--k-fg-60)", cursor: "pointer" }}>إغلاق</button>
+            <button onClick={onClose} style={{ padding: "0.55rem 1.2rem", background: "none", border: "1px solid var(--k-border)", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", color: "var(--k-fg-60)", cursor: "pointer" }}>{t("admin.close")}</button>
           </div>
         )}
       </motion.div>
@@ -1349,11 +1465,12 @@ function UsersSection({
   onNavigateToInitiative: (id: number) => void;
   adminRole: AdminRole;
 }) {
+  const { t, lang, dir } = useLanguage();
   const [selectedUser, setSelectedUser] = useState<ApiUser | null>(null);
 
   const thStyle: React.CSSProperties = {
     padding: "0.65rem 0.85rem",
-    textAlign: "right",
+    textAlign: dir === "rtl" ? "right" : "left",
     fontSize: "0.74rem", fontWeight: 700,
     color: "var(--k-fg-faint)", letterSpacing: "0.03em",
     background: "var(--k-bg-2)",
@@ -1364,9 +1481,9 @@ function UsersSection({
   return (
     <div>
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1.5rem" }}>
-        <SectionHeading title="المستخدمون المسجلون" subtitle="إدارة حسابات المستخدمين وتعديل أدوارهم" />
+        <SectionHeading title={t("admin.userTitle")} subtitle={t("admin.userSub")} />
         <button
-          onClick={() => exportUsersExcel(allUsers)}
+          onClick={() => exportUsersExcel(allUsers, lang)}
           disabled={allUsers.length === 0}
           style={{
             display: "flex", alignItems: "center", gap: "0.5rem",
@@ -1383,14 +1500,14 @@ function UsersSection({
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
             <path d="M7 1v8M4 6l3 3 3-3M2 11h10" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
           </svg>
-          استخراج Excel
+          {t("admin.exportExcelBtn")}
         </button>
       </div>
 
       <div style={{ marginBottom: "1.25rem" }}>
         <input
           type="text"
-          placeholder="بحث بالاسم أو البريد أو الجوال…"
+          placeholder={t("admin.searchUserPh")}
           value={search}
           onChange={e => setSearch(e.target.value)}
           style={{
@@ -1399,21 +1516,21 @@ function UsersSection({
             borderRadius: "0.65rem",
             fontFamily: "'IBM Plex Sans Arabic', sans-serif",
             fontSize: "0.9rem", color: "var(--k-fg)",
-            outline: "none", direction: "rtl", boxSizing: "border-box",
+            outline: "none", direction: dir, boxSizing: "border-box",
           }}
         />
       </div>
 
-      {loading && <div style={{ textAlign: "center", padding: "4rem", color: "var(--k-fg-faint)" }}>جارٍ التحميل…</div>}
+      {loading && <div style={{ textAlign: "center", padding: "4rem", color: "var(--k-fg-faint)" }}>{t("admin.loading")}</div>}
       {error && <div style={{ padding: "1.2rem 1.4rem", background: "var(--k-c-orange-bg)", border: "1px solid var(--k-c-orange-border)", borderRadius: "0.85rem", fontSize: "0.9rem", color: "var(--k-c-orange)" }}>{error}</div>}
-      {!loading && !error && users.length === 0 && <div style={{ textAlign: "center", padding: "4rem", color: "var(--k-fg-faint)" }}>لا توجد مستخدمون مطابقون.</div>}
+      {!loading && !error && users.length === 0 && <div style={{ textAlign: "center", padding: "4rem", color: "var(--k-fg-faint)" }}>{t("admin.noUsersMatch")}</div>}
 
       {!loading && !error && users.length > 0 && (
         <div style={{ overflowX: "auto", border: "1px solid var(--k-divider)", borderRadius: "0.85rem", background: "var(--k-bg-2)" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", direction: "rtl" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", direction: dir }}>
             <thead>
               <tr>
-                {["#", "الاسم", "البريد الإلكتروني", "الجوال", "الدور", "الرقم الجامعي", "التخصص", "تاريخ التسجيل", ""].map(h => (
+                {["#", t("admin.colNameUser"), t("admin.colEmailFull"), t("admin.colPhone"), t("admin.colRole"), t("admin.colStudentId"), t("admin.colMajor"), t("admin.colJoined"), ""].map(h => (
                   <th key={h} style={thStyle}>{h}</th>
                 ))}
               </tr>
@@ -1436,12 +1553,12 @@ function UsersSection({
                   <td style={{ padding: "0.7rem 0.85rem", fontWeight: 600, color: "var(--k-fg)" }}>
                     {[u.firstName, u.lastName].filter(Boolean).join(" ") || "—"}
                   </td>
-                  <td style={{ padding: "0.7rem 0.85rem", color: "var(--k-fg-82)", direction: "ltr", textAlign: "right", fontSize: "0.85rem" }}>{u.email}</td>
-                  <td style={{ padding: "0.7rem 0.85rem", color: "var(--k-fg-82)", direction: "ltr", textAlign: "right", fontSize: "0.85rem" }}>{u.phone || "—"}</td>
+                  <td style={{ padding: "0.7rem 0.85rem", color: "var(--k-fg-82)", direction: "ltr", textAlign: dir === "rtl" ? "right" : "left", fontSize: "0.85rem" }}>{u.email}</td>
+                  <td style={{ padding: "0.7rem 0.85rem", color: "var(--k-fg-82)", direction: "ltr", textAlign: dir === "rtl" ? "right" : "left", fontSize: "0.85rem" }}>{u.phone || "—"}</td>
                   <td style={{ padding: "0.7rem 0.85rem" }}><RoleBadge role={u.role} /></td>
                   <td style={{ padding: "0.7rem 0.85rem", color: "var(--k-fg-60)", fontSize: "0.82rem" }}>{u.studentId || "—"}</td>
                   <td style={{ padding: "0.7rem 0.85rem", color: "var(--k-fg-60)", fontSize: "0.82rem", maxWidth: 120, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.major || "—"}</td>
-                  <td style={{ padding: "0.7rem 0.85rem", color: "var(--k-fg-60)", fontSize: "0.82rem", whiteSpace: "nowrap" }}>{formatDate(u.createdAt)}</td>
+                  <td style={{ padding: "0.7rem 0.85rem", color: "var(--k-fg-60)", fontSize: "0.82rem", whiteSpace: "nowrap" }}>{formatDate(u.createdAt, lang)}</td>
                   <td style={{ padding: "0.7rem 0.85rem" }}>
                     <button
                       onClick={e => { e.stopPropagation(); setSelectedUser(u); }}
@@ -1456,7 +1573,7 @@ function UsersSection({
                         <path d="M1 7s2.5-5 6-5 6 5 6 5-2.5 5-6 5-6-5-6-5z" stroke="currentColor" strokeWidth="1.3"/>
                         <circle cx="7" cy="7" r="2" stroke="currentColor" strokeWidth="1.3"/>
                       </svg>
-                      عرض
+                      {t("admin.view")}
                     </button>
                   </td>
                 </tr>
@@ -1492,6 +1609,7 @@ function UserDetailModal({ user, initiatives, onClose, onSave, onDelete, onNavig
   onNavigateToInitiative: (id: number) => void;
   adminRole: AdminRole;
 }) {
+  const { t, lang, dir } = useLanguage();
   const [editing, setEditing] = useState(false);
   const [saving, setSaving]   = useState(false);
   const [saveErr, setSaveErr] = useState("");
@@ -1516,7 +1634,7 @@ function UserDetailModal({ user, initiatives, onClose, onSave, onDelete, onNavig
       onSave(updated);
       setEditing(false);
     } catch (e) {
-      setSaveErr(e instanceof Error ? e.message : "تعذّر الحفظ");
+      setSaveErr(e instanceof Error ? e.message : t("admin.failedSave"));
     } finally {
       setSaving(false);
     }
@@ -1528,7 +1646,7 @@ function UserDetailModal({ user, initiatives, onClose, onSave, onDelete, onNavig
       await adminDeleteUser(user.id);
       onDelete(user.id);
     } catch (e) {
-      setSaveErr(e instanceof Error ? e.message : "تعذّر الحذف");
+      setSaveErr(e instanceof Error ? e.message : t("admin.failedDelete"));
       setDeleting(false);
       setConfirmDelete(false);
     }
@@ -1542,7 +1660,7 @@ function UserDetailModal({ user, initiatives, onClose, onSave, onDelete, onNavig
     fontFamily: "'IBM Plex Sans Arabic', sans-serif",
     fontSize: "0.88rem", color: "var(--k-fg)",
     outline: "none", width: "100%", boxSizing: "border-box" as const,
-    direction: "rtl",
+    direction: dir,
   };
 
   function Row({ label, value, editEl }: { label: string; value: string; editEl?: React.ReactNode }) {
@@ -1573,7 +1691,7 @@ function UserDetailModal({ user, initiatives, onClose, onSave, onDelete, onNavig
         style={{
           background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", borderRadius: "1.4rem",
           padding: "2rem", width: "100%", maxWidth: 540, maxHeight: "90vh", overflowY: "auto",
-          display: "flex", flexDirection: "column", gap: "0", direction: "rtl",
+          display: "flex", flexDirection: "column", gap: "0", direction: dir,
         }}
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1.5rem" }}>
@@ -1592,7 +1710,7 @@ function UserDetailModal({ user, initiatives, onClose, onSave, onDelete, onNavig
                 {[user.firstName, user.lastName].filter(Boolean).join(" ") || user.email}
               </div>
               <div style={{ fontSize: "0.76rem", color: "var(--k-fg-faint)", marginTop: "0.2rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                <span>#{user.id} · انضم {formatDate(user.createdAt)}</span>
+                <span>#{user.id} · {t("admin.joinedDate")} {formatDate(user.createdAt, lang)}</span>
                 <RoleBadge role={user.role} />
               </div>
             </div>
@@ -1604,21 +1722,21 @@ function UserDetailModal({ user, initiatives, onClose, onSave, onDelete, onNavig
           </button>
         </div>
 
-        <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "var(--k-teal)", letterSpacing: "0.06em", padding: "0.9rem 0 0.3rem" }}>المعلومات الأساسية</div>
+        <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "var(--k-teal)", letterSpacing: "0.06em", padding: "0.9rem 0 0.3rem" }}>{t("admin.basicInfo")}</div>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <Row label="الاسم الأول" value={firstName} editEl={<input value={firstName} onChange={e => setFirstName(e.target.value)} style={inp} />} />
-          <Row label="الاسم الأخير" value={lastName} editEl={<input value={lastName} onChange={e => setLastName(e.target.value)} style={inp} />} />
-          <Row label="البريد الإلكتروني" value={email} editEl={<input value={email} onChange={e => setEmail(e.target.value)} style={{ ...inp, direction: "ltr" }} />} />
-          <Row label="الجوال" value={phone} editEl={<input value={phone} onChange={e => setPhone(e.target.value)} style={{ ...inp, direction: "ltr" }} />} />
+          <Row label={t("admin.colFirstName")} value={firstName} editEl={<input value={firstName} onChange={e => setFirstName(e.target.value)} style={inp} />} />
+          <Row label={t("admin.colLastName")} value={lastName} editEl={<input value={lastName} onChange={e => setLastName(e.target.value)} style={inp} />} />
+          <Row label={t("admin.colEmail")} value={email} editEl={<input value={email} onChange={e => setEmail(e.target.value)} style={{ ...inp, direction: "ltr" }} />} />
+          <Row label={t("admin.colPhone")} value={phone} editEl={<input value={phone} onChange={e => setPhone(e.target.value)} style={{ ...inp, direction: "ltr" }} />} />
           <Row
-            label="الدور"
-            value={ROLE_LABELS[user.role ?? ""] ?? user.role ?? "—"}
+            label={t("admin.colRole")}
+            value={getRoleLabel(user.role ?? "", lang) || (user.role ?? "—")}
             editEl={
               <select value={role} onChange={e => setRole(e.target.value)} style={{ ...inp, appearance: "none" }}>
-                <option value="user">مستخدم</option>
-                <option value="evaluator">مقيّم</option>
-                <option value="admin">مدير</option>
-                <option value="super_admin">مدير عام</option>
+                <option value="user">{t("admin.roleUser")}</option>
+                <option value="evaluator">{t("admin.roleEvaluator")}</option>
+                <option value="admin">{t("admin.roleAdmin")}</option>
+                <option value="super_admin">{t("admin.roleSuperAdmin")}</option>
               </select>
             }
           />
@@ -1626,21 +1744,21 @@ function UserDetailModal({ user, initiatives, onClose, onSave, onDelete, onNavig
 
         {(user.studentId || user.major || user.graduationYear) && (
           <Fragment>
-            <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "var(--k-teal)", letterSpacing: "0.06em", padding: "0.9rem 0 0.3rem" }}>البيانات الأكاديمية</div>
+            <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "var(--k-teal)", letterSpacing: "0.06em", padding: "0.9rem 0 0.3rem" }}>{t("admin.academicData")}</div>
             <div style={{ display: "flex", flexDirection: "column" }}>
-              <Row label="الرقم الجامعي" value={user.studentId ?? ""} />
-              <Row label="التخصص" value={user.major ?? ""} />
-              <Row label="سنة التخرج" value={user.graduationYear ?? ""} />
+              <Row label={t("admin.colStudentId")} value={user.studentId ?? ""} />
+              <Row label={t("admin.colMajor")} value={user.major ?? ""} />
+              <Row label={t("admin.colGradYearFull")} value={user.graduationYear ?? ""} />
             </div>
           </Fragment>
         )}
 
-        <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "var(--k-teal)", letterSpacing: "0.06em", padding: "0.9rem 0 0.3rem" }}>حالة المبادرة</div>
+        <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "var(--k-teal)", letterSpacing: "0.06em", padding: "0.9rem 0 0.3rem" }}>{t("admin.initiativeStatus")}</div>
         <div style={{ background: "var(--k-bg)", border: "1px solid var(--k-divider)", borderRadius: "0.85rem", padding: "1rem 1.1rem", marginBottom: "0.5rem" }}>
           {matchedInitiative ? (
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem", flexWrap: "wrap" }}>
               <div>
-                <div style={{ fontSize: "0.76rem", color: "var(--k-fg-faint)", marginBottom: "0.2rem" }}>المبادرة المقدَّمة</div>
+                <div style={{ fontSize: "0.76rem", color: "var(--k-fg-faint)", marginBottom: "0.2rem" }}>{t("admin.submittedInit")}</div>
                 <div style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 700, fontSize: "0.95rem", color: "var(--k-fg)" }}>{matchedInitiative.name}</div>
                 <div style={{ marginTop: "0.35rem" }}><StatusBadge status={matchedInitiative.status} /></div>
               </div>
@@ -1648,12 +1766,12 @@ function UserDetailModal({ user, initiatives, onClose, onSave, onDelete, onNavig
                 onClick={() => { onClose(); onNavigateToInitiative(matchedInitiative.id); }}
                 style={{ display: "flex", alignItems: "center", gap: "0.4rem", padding: "0.55rem 1rem", background: "var(--k-teal)", color: "#fff", border: "none", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.82rem", fontWeight: 700, cursor: "pointer", flexShrink: 0 }}
               >
-                عرض تفاصيل المبادرة
+                {t("admin.viewInitDetails")}
               </button>
             </div>
           ) : (
             <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", color: "var(--k-fg-faint)" }}>
-              <span style={{ fontSize: "0.88rem" }}>لم يتم التقديم على أي مبادرة</span>
+              <span style={{ fontSize: "0.88rem" }}>{t("admin.noInitSubmitted")}</span>
             </div>
           )}
         </div>
@@ -1666,11 +1784,11 @@ function UserDetailModal({ user, initiatives, onClose, onSave, onDelete, onNavig
 
         {confirmDelete ? (
           <div style={{ padding: "1rem 1.1rem", marginTop: "0.5rem", background: "var(--k-c-orange-bg)", border: "1px solid var(--k-c-orange-border)", borderRadius: "0.75rem", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.75rem", flexWrap: "wrap" }}>
-            <span style={{ fontSize: "0.88rem", color: "var(--k-c-orange)", fontWeight: 600 }}>هل أنت متأكد من حذف هذا المستخدم؟ لا يمكن التراجع.</span>
+            <span style={{ fontSize: "0.88rem", color: "var(--k-c-orange)", fontWeight: 600 }}>{t("admin.confirmDeleteUser")}</span>
             <div style={{ display: "flex", gap: "0.5rem" }}>
-              <button onClick={() => setConfirmDelete(false)} style={{ padding: "0.45rem 1rem", background: "none", border: "1px solid var(--k-border)", borderRadius: "0.5rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.85rem", color: "var(--k-fg-60)", cursor: "pointer" }}>إلغاء</button>
+              <button onClick={() => setConfirmDelete(false)} style={{ padding: "0.45rem 1rem", background: "none", border: "1px solid var(--k-border)", borderRadius: "0.5rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.85rem", color: "var(--k-fg-60)", cursor: "pointer" }}>{t("admin.cancel")}</button>
               <button onClick={handleDelete} disabled={deleting} style={{ padding: "0.45rem 1rem", background: "var(--k-c-orange)", color: "#fff", border: "none", borderRadius: "0.5rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.85rem", fontWeight: 700, cursor: deleting ? "default" : "pointer", opacity: deleting ? 0.7 : 1 }}>
-                {deleting ? "جارٍ الحذف…" : "نعم، احذف"}
+                {deleting ? t("admin.deleting") : t("admin.confirmYes")}
               </button>
             </div>
           </div>
@@ -1680,21 +1798,21 @@ function UserDetailModal({ user, initiatives, onClose, onSave, onDelete, onNavig
               <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
                 <path d="M2 4h10M5 4V2.5h4V4M6 7v4M8 7v4M3 4l.7 7.3a1 1 0 001 .7h4.6a1 1 0 001-.7L11 4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
               </svg>
-              حذف المستخدم
+              {t("admin.deleteUser")}
             </button>
             <div style={{ display: "flex", gap: "0.65rem" }}>
               {editing ? (
                 <>
-                  <button onClick={() => { setFirstName(user.firstName); setLastName(user.lastName); setEmail(user.email); setPhone(user.phone); setRole(user.role ?? "user"); setSaveErr(""); setEditing(false); }} style={{ padding: "0.55rem 1.2rem", background: "none", border: "1px solid var(--k-border)", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", color: "var(--k-fg-60)", cursor: "pointer" }}>إلغاء</button>
+                  <button onClick={() => { setFirstName(user.firstName); setLastName(user.lastName); setEmail(user.email); setPhone(user.phone); setRole(user.role ?? "user"); setSaveErr(""); setEditing(false); }} style={{ padding: "0.55rem 1.2rem", background: "none", border: "1px solid var(--k-border)", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", color: "var(--k-fg-60)", cursor: "pointer" }}>{t("admin.cancel")}</button>
                   <button onClick={handleSave} disabled={saving} style={{ padding: "0.55rem 1.4rem", background: saving ? "rgba(26,171,181,0.45)" : "var(--k-teal)", color: "#fff", border: "none", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", fontWeight: 700, cursor: saving ? "default" : "pointer" }}>
-                    {saving ? "جارٍ الحفظ…" : "حفظ التغييرات"}
+                    {saving ? t("admin.saving") : t("admin.saveChanges")}
                   </button>
                 </>
               ) : (
                 <>
-                  <button onClick={onClose} style={{ padding: "0.55rem 1.2rem", background: "none", border: "1px solid var(--k-border)", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", color: "var(--k-fg-60)", cursor: "pointer" }}>إغلاق</button>
+                  <button onClick={onClose} style={{ padding: "0.55rem 1.2rem", background: "none", border: "1px solid var(--k-border)", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", color: "var(--k-fg-60)", cursor: "pointer" }}>{t("admin.close")}</button>
                   <button onClick={() => setEditing(true)} style={{ padding: "0.55rem 1.4rem", background: "var(--k-teal)", color: "#fff", border: "none", borderRadius: "0.6rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", fontWeight: 700, cursor: "pointer" }}>
-                    تعديل
+                    {t("admin.edit")}
                   </button>
                 </>
               )}

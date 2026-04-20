@@ -23,7 +23,7 @@ pnpm workspace monorepo using TypeScript. Student Initiative Department interact
 - **Preview**: `/` (port 23908 in dev)
 - **Stack**: React 19 + Vite 7 + Tailwind CSS v4 + Wouter routing + Three.js + GSAP
 - **Pages**: Home, Guidebook, Story, News, Apply, Submit, Regulations, Sign In/Up, Admin Dashboard, Initiative Leader, Budget Setup
-- **Features**: Arabic RTL, dark/light theme, custom cursor, WebGL hero, animated intro, scroll story
+- **Features**: Bilingual Arabic/English (RTL/LTR), dark/light theme, custom cursor, WebGL hero, animated intro, scroll story
 
 ### `artifacts/api-server` — API Server (`@workspace/api-server`)
 - **Preview**: `/api` (port 8080)

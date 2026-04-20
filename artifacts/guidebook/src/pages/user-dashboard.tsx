@@ -4,13 +4,22 @@ import { Navbar } from "@/components/Navbar";
 import { getUserSession, type UserSession } from "@/pages/sign-in-up";
 import { fetchUserById, type ApiUser } from "@/lib/api";
 import { useUserInitiativeContext } from "@/contexts/UserInitiativeContext";
+import { useLanguage } from "@/lib/i18n";
 
-const STATUS_PAL: Record<string, { c: string; bg: string; b: string; label: string }> = {
-  "مقترحة":    { c: "var(--k-c-blue)",   bg: "var(--k-c-blue-bg)",   b: "var(--k-c-blue-border)",   label: "تم التقديم" },
-  "قيد الدراسة": { c: "var(--k-c-amber)", bg: "var(--k-c-amber-bg)", b: "var(--k-c-amber-border)", label: "قيد الدراسة" },
-  "مقبولة":    { c: "var(--k-c-teal)",   bg: "var(--k-c-teal-bg)",   b: "var(--k-c-teal-border)",   label: "مقبولة" },
-  "مرفوضة":   { c: "var(--k-c-orange)", bg: "var(--k-c-orange-bg)", b: "var(--k-c-orange-border)", label: "مرفوضة" },
-  "مؤجلة":    { c: "var(--k-fg-faint)", bg: "var(--k-bg-2)",        b: "var(--k-divider)",          label: "مؤجلة" },
+const STATUS_KEYS: Record<string, string> = {
+  "مقترحة":      "status.proposed",
+  "قيد الدراسة": "status.underReview",
+  "مقبولة":      "status.accepted",
+  "مرفوضة":      "status.rejected",
+  "مؤجلة":       "status.deferred",
+};
+
+const STATUS_PAL: Record<string, { c: string; bg: string; b: string }> = {
+  "مقترحة":      { c: "var(--k-c-blue)",   bg: "var(--k-c-blue-bg)",   b: "var(--k-c-blue-border)"   },
+  "قيد الدراسة": { c: "var(--k-c-amber)",  bg: "var(--k-c-amber-bg)",  b: "var(--k-c-amber-border)"  },
+  "مقبولة":      { c: "var(--k-c-teal)",   bg: "var(--k-c-teal-bg)",   b: "var(--k-c-teal-border)"   },
+  "مرفوضة":      { c: "var(--k-c-orange)", bg: "var(--k-c-orange-bg)", b: "var(--k-c-orange-border)" },
+  "مؤجلة":       { c: "var(--k-fg-faint)", bg: "var(--k-bg-2)",        b: "var(--k-divider)"          },
 };
 
 export default function UserDashboardPage() {
@@ -18,6 +27,7 @@ export default function UserDashboardPage() {
   const [session, setSession] = useState<UserSession | null>(null);
   const [user, setUser] = useState<ApiUser | null>(null);
   const { initiative, loading: initLoading } = useUserInitiativeContext();
+  const { t, dir } = useLanguage();
 
   useEffect(() => {
     const s = getUserSession();
@@ -27,7 +37,8 @@ export default function UserDashboardPage() {
     }
   }, []);
 
-  const pal = initiative ? (STATUS_PAL[initiative.status] ?? { c: "var(--k-fg-muted)", bg: "var(--k-bg-2)", b: "var(--k-divider)", label: initiative.status }) : null;
+  const pal = initiative ? (STATUS_PAL[initiative.status] ?? null) : null;
+  const statusLabel = initiative ? t(STATUS_KEYS[initiative.status] ?? "status.proposed") : null;
 
   const cardStyle: React.CSSProperties = {
     background: "var(--k-bg-card, var(--k-bg-2))",
@@ -39,7 +50,7 @@ export default function UserDashboardPage() {
   return (
     <div style={{ minHeight: "100vh", background: "var(--k-bg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", display: "flex", flexDirection: "column" }}>
       <Navbar />
-      <div style={{ flex: 1, maxWidth: 760, width: "100%", margin: "0 auto", padding: "2.5rem 1.25rem 5rem", direction: "rtl" }}>
+      <div style={{ flex: 1, maxWidth: 760, width: "100%", margin: "0 auto", padding: "2.5rem 1.25rem 5rem", direction: dir }}>
 
         {/* Greeting */}
         <div style={{ display: "flex", alignItems: "center", gap: "1rem", marginBottom: "2rem" }}>
@@ -53,7 +64,7 @@ export default function UserDashboardPage() {
           </div>
           <div>
             <h1 style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800, fontSize: "1.4rem", color: "var(--k-fg)", margin: 0 }}>
-              أهلًا، {session?.name?.split(" ")[0] ?? ""}
+              {t("user.welcome")}، {session?.name?.split(" ")[0] ?? ""}
             </h1>
             <p style={{ fontSize: "0.84rem", color: "var(--k-fg-muted)", margin: "0.2rem 0 0" }}>
               {session?.email}
@@ -67,34 +78,34 @@ export default function UserDashboardPage() {
           {/* Profile info card */}
           <div style={cardStyle}>
             <div style={{ fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.06em", color: "var(--k-teal)", textTransform: "uppercase", marginBottom: "0.75rem" }}>
-              بياناتي
+              {t("user.myData")}
             </div>
             {user ? (
               <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
                 {[
-                  { label: "الاسم", val: `${user.firstName} ${user.lastName}`.trim() },
-                  { label: "الجنس", val: user.gender === "male" ? "ذكر" : user.gender === "female" ? "أنثى" : "—" },
-                  { label: "التخصص", val: user.major || "—" },
-                  { label: "سنة التخرج", val: user.graduationYear || "—" },
-                ].map(({ label, val }) => (
-                  <div key={label} style={{ display: "flex", justifyContent: "space-between", fontSize: "0.84rem" }}>
-                    <span style={{ color: "var(--k-fg-muted)" }}>{label}</span>
+                  { labelKey: "user.name", val: `${user.firstName} ${user.lastName}`.trim() },
+                  { labelKey: "user.gender", val: user.gender === "male" ? t("user.male") : user.gender === "female" ? t("user.female") : "—" },
+                  { labelKey: "user.major", val: user.major || "—" },
+                  { labelKey: "user.gradYear", val: user.graduationYear || "—" },
+                ].map(({ labelKey, val }) => (
+                  <div key={labelKey} style={{ display: "flex", justifyContent: "space-between", fontSize: "0.84rem" }}>
+                    <span style={{ color: "var(--k-fg-muted)" }}>{t(labelKey)}</span>
                     <span style={{ color: "var(--k-fg)", fontWeight: 500 }}>{val}</span>
                   </div>
                 ))}
               </div>
             ) : (
-              <div style={{ color: "var(--k-fg-faint)", fontSize: "0.84rem" }}>جارٍ التحميل…</div>
+              <div style={{ color: "var(--k-fg-faint)", fontSize: "0.84rem" }}>{t("user.loading")}</div>
             )}
           </div>
 
           {/* Initiative status card */}
           <div style={cardStyle}>
             <div style={{ fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.06em", color: "var(--k-teal)", textTransform: "uppercase", marginBottom: "0.75rem" }}>
-              حالة المبادرة
+              {t("user.initiativeStatus")}
             </div>
             {initLoading ? (
-              <div style={{ color: "var(--k-fg-faint)", fontSize: "0.84rem" }}>جارٍ التحميل…</div>
+              <div style={{ color: "var(--k-fg-faint)", fontSize: "0.84rem" }}>{t("user.loading")}</div>
             ) : initiative && pal ? (
               <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
                 <div style={{ fontWeight: 700, fontSize: "1rem", color: "var(--k-fg)" }}>{initiative.name}</div>
@@ -104,7 +115,7 @@ export default function UserDashboardPage() {
                   borderRadius: "999px", fontSize: "0.78rem", fontWeight: 700,
                   color: pal.c, width: "fit-content",
                 }}>
-                  {pal.label}
+                  {statusLabel}
                 </span>
                 <div style={{ fontSize: "0.8rem", color: "var(--k-fg-muted)", lineHeight: 1.5 }}>
                   {initiative.description?.substring(0, 100)}{initiative.description?.length > 100 ? "…" : ""}
@@ -112,7 +123,7 @@ export default function UserDashboardPage() {
               </div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
-                <div style={{ color: "var(--k-fg-faint)", fontSize: "0.84rem" }}>لم تقدّم مبادرة بعد.</div>
+                <div style={{ color: "var(--k-fg-faint)", fontSize: "0.84rem" }}>{t("user.noInitiative")}</div>
                 <button
                   onClick={() => setLocation("/apply")}
                   style={{
@@ -122,7 +133,7 @@ export default function UserDashboardPage() {
                     fontSize: "0.84rem", fontWeight: 600, cursor: "pointer", width: "fit-content",
                   }}
                 >
-                  قدّم الآن
+                  {t("user.submitNow")}
                 </button>
               </div>
             )}
@@ -132,9 +143,9 @@ export default function UserDashboardPage() {
         {/* Quick action buttons */}
         <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
           {[
-            { label: "الملف الشخصي", path: "/user/profile", icon: "👤" },
-            { label: "مبادرتي", path: "/user/initiative", icon: "🚀" },
-          ].map(({ label, path, icon }) => (
+            { labelKey: "nav.profile", path: "/user/profile", icon: "👤" },
+            { labelKey: "nav.initiative", path: "/user/initiative", icon: "🚀" },
+          ].map(({ labelKey, path, icon }) => (
             <button
               key={path}
               onClick={() => setLocation(path)}
@@ -151,7 +162,7 @@ export default function UserDashboardPage() {
               onMouseLeave={e => { e.currentTarget.style.borderColor = "var(--k-border)"; e.currentTarget.style.color = "var(--k-fg)"; }}
             >
               <span>{icon}</span>
-              {label}
+              {t(labelKey)}
             </button>
           ))}
         </div>

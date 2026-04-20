@@ -19,6 +19,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useLocation } from "wouter";
 import { Navbar } from "@/components/Navbar";
+import { useLanguage } from "@/lib/i18n";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -33,30 +34,10 @@ interface StoryStep {
 }
 
 const STEPS: StoryStep[] = [
-  {
-    tag: "الرؤية",
-    heading: "طموح بلا حدود",
-    body: "قسم المبادرات الطلابية في جامعة الملك فهد للبترول والمعادن منصةٌ تُمكِّن الطلاب من تحويل أفكارهم إلى واقع ملموس يخدم المجتمع.",
-    accent: "#63B3ED",
-  },
-  {
-    tag: "المبادرات",
-    heading: "أفكار تُلهم المجتمع",
-    body: "أكثر من ٥٠ مبادرة طلابية نشطة — من البرامج التقنية إلى المشاريع الاجتماعية — كل مبادرة تبدأ بفكرة جريئة وشغف حقيقي.",
-    accent: "#9F7AEA",
-  },
-  {
-    tag: "الأثر",
-    heading: "مجتمع يُبنى معاً",
-    body: "آلاف الطلاب المستفيدين، وشراكات مع القطاعين الحكومي والخاص، وأثرٌ يمتد خارج أسوار الجامعة نحو المملكة والعالم.",
-    accent: "#38A169",
-  },
-  {
-    tag: "الانضمام",
-    heading: "انضم وكن جزءاً من الأثر",
-    body: "قدّم مبادرتك اليوم وابدأ رحلتك مع فريق متخصص يدعمك في كل خطوة — من الفكرة إلى التنفيذ.",
-    accent: "#ED8936",
-  },
+  { tag: "story.step1.tag", heading: "story.step1.heading", body: "story.step1.body", accent: "#63B3ED" },
+  { tag: "story.step2.tag", heading: "story.step2.heading", body: "story.step2.body", accent: "#9F7AEA" },
+  { tag: "story.step3.tag", heading: "story.step3.heading", body: "story.step3.body", accent: "#38A169" },
+  { tag: "story.step4.tag", heading: "story.step4.heading", body: "story.step4.body", accent: "#ED8936" },
 ];
 
 /** Number of scroll-lengths the pin lasts (e.g. 4 = 400vh extra scroll room) */
@@ -237,6 +218,7 @@ function buildScrollTimeline(
 // ─── 5. REDUCED-MOTION / NO-WEBGL FALLBACK ────────────────────────────────────
 
 function StoryFallback() {
+  const { t, dir } = useLanguage();
   return (
     <div
       style={{
@@ -244,7 +226,7 @@ function StoryFallback() {
         background: "var(--k-bg)",
         color: "var(--k-fg)",
         fontFamily: "'IBM Plex Sans Arabic', 'Segoe UI', sans-serif",
-        direction: "rtl",
+        direction: dir,
         padding: "0 0 80px",
       }}
     >
@@ -264,9 +246,9 @@ function StoryFallback() {
             }}
           >
             <div style={{ position: "absolute", top: 0, right: 0, width: 6, height: "100%", background: s.accent, borderRadius: "0 20px 20px 0" }} />
-            <div style={{ fontSize: 11, letterSpacing: 3, textTransform: "uppercase", color: s.accent, marginBottom: 12, fontWeight: 600 }}>{String(i + 1).padStart(2, "0")} — {s.tag}</div>
-            <h2 style={{ margin: "0 0 16px", fontSize: "clamp(24px, 4vw, 40px)", fontWeight: 800, lineHeight: 1.2 }}>{s.heading}</h2>
-            <p style={{ margin: 0, fontSize: 16, lineHeight: 1.9, color: "var(--k-fg-muted)" }}>{s.body}</p>
+            <div style={{ fontSize: 11, letterSpacing: 3, textTransform: "uppercase", color: s.accent, marginBottom: 12, fontWeight: 600 }}>{String(i + 1).padStart(2, "0")} — {t(s.tag)}</div>
+            <h2 style={{ margin: "0 0 16px", fontSize: "clamp(24px, 4vw, 40px)", fontWeight: 800, lineHeight: 1.2 }}>{t(s.heading)}</h2>
+            <p style={{ margin: 0, fontSize: 16, lineHeight: 1.9, color: "var(--k-fg-muted)" }}>{t(s.body)}</p>
           </div>
         ))}
       </div>
@@ -277,6 +259,7 @@ function StoryFallback() {
 // ─── 6. MAIN WEBGL SCENE COMPONENT ────────────────────────────────────────────
 
 function ScrollStoryScene({ onBack }: { onBack: () => void }) {
+  const { t, dir } = useLanguage();
   const wrapRef  = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const panelRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -511,21 +494,21 @@ function ScrollStoryScene({ onBack }: { onBack: () => void }) {
           key={i}
           className="story-panel"
           ref={(el) => { panelRefs.current[i] = el; }}
-          style={{ zIndex: 10 }}
+          style={{ zIndex: 10, direction: dir }}
         >
           <div className="story-panel__card">
             <div className="story-panel__tag" style={{ color: step.accent }}>
-              {String(i + 1).padStart(2, "0")} — {step.tag}
+              {String(i + 1).padStart(2, "0")} — {t(step.tag)}
             </div>
-            <h2 className="story-panel__heading">{step.heading}</h2>
-            <p className="story-panel__body">{step.body}</p>
+            <h2 className="story-panel__heading">{t(step.heading)}</h2>
+            <p className="story-panel__body">{t(step.body)}</p>
           </div>
         </div>
       ))}
 
       {/* ── SCROLL HINT ──────────────────────────────────────────────────── */}
       <div className="story-scroll-hint" aria-hidden>
-        <span>مرر للأسفل</span>
+        <span>{t("story.scrollHint")}</span>
         <svg width="18" height="28" viewBox="0 0 18 28" fill="none">
           <rect x="1" y="1" width="16" height="26" rx="8" stroke="currentColor" strokeWidth="1.5" />
           <rect x="7.5" y="6" width="3" height="6" rx="1.5" fill="currentColor">
@@ -550,6 +533,7 @@ function ScrollStoryScene({ onBack }: { onBack: () => void }) {
 // ─── 7. BOTTOM REVEAL SECTION ─────────────────────────────────────────────────
 
 function BottomReveal({ onBack }: { onBack: () => void }) {
+  const { t, dir } = useLanguage();
   return (
     <section
       style={{
@@ -561,7 +545,7 @@ function BottomReveal({ onBack }: { onBack: () => void }) {
         justifyContent: "center",
         gap: 32,
         padding: "80px 24px",
-        direction: "rtl",
+        direction: dir,
         fontFamily: "'IBM Plex Sans Arabic', 'Segoe UI', sans-serif",
         textAlign: "center",
       }}
@@ -584,7 +568,7 @@ function BottomReveal({ onBack }: { onBack: () => void }) {
           lineHeight: 1.2,
         }}
       >
-        جاهز لتبدأ رحلتك؟
+        {t("home.cta.title")}
       </h2>
       <p
         style={{
@@ -595,7 +579,7 @@ function BottomReveal({ onBack }: { onBack: () => void }) {
           margin: 0,
         }}
       >
-        انضم إلى مئات الطلاب الذين حوّلوا أفكارهم إلى مبادرات حقيقية تُحدث فرقاً في مجتمعاتهم.
+        {t("home.cta.desc")}
       </p>
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap", justifyContent: "center" }}>
         <button
@@ -613,7 +597,7 @@ function BottomReveal({ onBack }: { onBack: () => void }) {
             fontFamily: "inherit",
           }}
         >
-          قدّم مبادرتك الآن
+          {t("story.applyBtn")}
         </button>
         <button
           onClick={onBack}
@@ -629,7 +613,7 @@ function BottomReveal({ onBack }: { onBack: () => void }) {
             fontFamily: "inherit",
           }}
         >
-          اكتشف المبادرات
+          {t("guidebook.title")}
         </button>
       </div>
     </section>

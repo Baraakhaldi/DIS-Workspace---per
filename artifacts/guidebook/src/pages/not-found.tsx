@@ -1,9 +1,12 @@
 import { AlertCircle } from "lucide-react";
 import { useLocation } from "wouter";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { LanguageToggle } from "@/components/language-toggle";
+import { useLanguage } from "@/lib/i18n";
 
 export default function NotFound() {
   const [, setLocation] = useLocation();
+  const { t } = useLanguage();
 
   return (
     <div
@@ -16,8 +19,9 @@ export default function NotFound() {
         fontFamily: "'IBM Plex Sans Arabic', sans-serif",
       }}
     >
-      <div style={{ padding: "1rem 1.5rem", display: "flex", alignItems: "center" }}>
+      <div style={{ padding: "1rem 1.5rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
         <ThemeToggle />
+        <LanguageToggle />
       </div>
 
       <div
@@ -76,7 +80,7 @@ export default function NotFound() {
               lineHeight: 1.6,
             }}
           >
-            الصفحة التي تبحث عنها غير موجودة أو تم نقلها.
+            {t("notFound.message")}
           </p>
 
           <button
@@ -93,7 +97,7 @@ export default function NotFound() {
               transition: "all 200ms ease",
             }}
           >
-            العودة للرئيسية
+            {t("notFound.back")}
           </button>
         </div>
       </div>

@@ -1,27 +1,35 @@
 import React, { useState } from "react";
 import { useLocation } from "wouter";
 import { Navbar } from "@/components/Navbar";
-import { getUserSession } from "@/pages/sign-in-up";
 import { useUserInitiativeContext } from "@/contexts/UserInitiativeContext";
 import { DRAFT_KEY } from "@/pages/submit-edit";
+import { useLanguage } from "@/lib/i18n";
 
 const EDIT_ID_KEY = "k_submit_edit_id";
 
-const STATUS_PAL: Record<string, { c: string; bg: string; b: string; label: string }> = {
-  "مقترحة":      { c: "var(--k-c-blue)",   bg: "var(--k-c-blue-bg)",   b: "var(--k-c-blue-border)",   label: "تم التقديم" },
-  "قيد الدراسة": { c: "var(--k-c-amber)",  bg: "var(--k-c-amber-bg)",  b: "var(--k-c-amber-border)",  label: "قيد الدراسة" },
-  "مقبولة":      { c: "var(--k-c-teal)",   bg: "var(--k-c-teal-bg)",   b: "var(--k-c-teal-border)",   label: "مقبولة" },
-  "مرفوضة":      { c: "var(--k-c-orange)", bg: "var(--k-c-orange-bg)", b: "var(--k-c-orange-border)", label: "مرفوضة" },
-  "مؤجلة":       { c: "var(--k-fg-faint)", bg: "var(--k-bg-2)",        b: "var(--k-divider)",          label: "مؤجلة" },
+const STATUS_PAL: Record<string, { c: string; bg: string; b: string }> = {
+  "مقترحة":      { c: "var(--k-c-blue)",   bg: "var(--k-c-blue-bg)",   b: "var(--k-c-blue-border)"   },
+  "قيد الدراسة": { c: "var(--k-c-amber)",  bg: "var(--k-c-amber-bg)",  b: "var(--k-c-amber-border)"  },
+  "مقبولة":      { c: "var(--k-c-teal)",   bg: "var(--k-c-teal-bg)",   b: "var(--k-c-teal-border)"   },
+  "مرفوضة":      { c: "var(--k-c-orange)", bg: "var(--k-c-orange-bg)", b: "var(--k-c-orange-border)" },
+  "مؤجلة":       { c: "var(--k-fg-faint)", bg: "var(--k-bg-2)",        b: "var(--k-divider)"          },
 };
 
-const ANSWER_LABELS: Record<string, string> = {
-  q0: "نوع المبادرة", q1: "التقديم لتسجيل", q2: "أصالة المُبادرة",
-  q4: "اسم المُبادرة", q8: "عدد فريق العمل",
-  q9: "وصف المُبادرة", q10: "القضية التي تعالجها المبادرة",
-  q11: "البيانات الداعمة", q12: "عنصر الابتكار",
-  q13: "التمايز عن المبادرات السابقة", q14: "أهداف المُبادرة",
-  q15: "تاريخ الإطلاق", q16: "ملف المُبادرة",
+const STATUS_KEYS: Record<string, string> = {
+  "مقترحة":      "status.proposed",
+  "قيد الدراسة": "status.underReview",
+  "مقبولة":      "status.accepted",
+  "مرفوضة":      "status.rejected",
+  "مؤجلة":       "status.deferred",
+};
+
+const ANSWER_LABEL_KEYS: Record<string, string> = {
+  q0: "submitEdit.rl.q0", q1: "submitEdit.rl.q1", q2: "submitEdit.rl.q2",
+  q4: "submitEdit.rl.q4", q8: "submitEdit.rl.q8",
+  q9: "submitEdit.rl.q9", q10: "submitEdit.rl.q10",
+  q11: "submitEdit.rl.q11", q12: "submitEdit.rl.q12",
+  q13: "submitEdit.rl.q13", q14: "submitEdit.rl.q14",
+  q15: "submitEdit.rl.q15", q16: "submitEdit.rl.q16",
 };
 
 const PAL_COLORS = [
@@ -38,9 +46,14 @@ export default function UserInitiativePage() {
   const [, setLocation] = useLocation();
   const { initiative, loading } = useUserInitiativeContext();
   const [showLockedModal, setShowLockedModal] = useState(false);
+  const { t, dir, lang } = useLanguage();
 
   const pal = initiative
-    ? (STATUS_PAL[initiative.status] ?? { c: "var(--k-fg-muted)", bg: "var(--k-bg-2)", b: "var(--k-divider)", label: initiative.status })
+    ? (STATUS_PAL[initiative.status] ?? { c: "var(--k-fg-muted)", bg: "var(--k-bg-2)", b: "var(--k-divider)" })
+    : null;
+
+  const statusLabel = initiative
+    ? t(STATUS_KEYS[initiative.status] ?? "status.proposed")
     : null;
 
   const canEdit = initiative?.status === "مقترحة";
@@ -74,23 +87,29 @@ export default function UserInitiativePage() {
 
   const answerEntries = Object.entries(answers);
 
+  function formatDateLocale(dateStr: string) {
+    try {
+      return new Date(dateStr).toLocaleDateString(lang === "ar" ? "ar-SA" : "en-US", {
+        year: "numeric", month: "long", day: "numeric",
+      });
+    } catch { return dateStr; }
+  }
+
   return (
     <div style={{ minHeight: "100vh", background: "var(--k-bg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", display: "flex", flexDirection: "column" }}>
       <Navbar />
-      <div style={{ flex: 1, maxWidth: 760, width: "100%", margin: "0 auto", padding: "2.5rem 1.25rem 5rem", direction: "rtl" }}>
+      <div style={{ flex: 1, maxWidth: 760, width: "100%", margin: "0 auto", padding: "2.5rem 1.25rem 5rem", direction: dir }}>
 
-        {/* Back */}
         <button
           onClick={() => setLocation("/user")}
           style={{ background: "none", border: "none", color: "var(--k-fg-muted)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.84rem", cursor: "pointer", padding: 0, marginBottom: "1.5rem" }}
         >
-          ← لوحة التحكم
+          ← {t("userInit.dashboard")}
         </button>
 
         {loading ? (
-          <div style={{ color: "var(--k-fg-faint)", textAlign: "center", padding: "4rem" }}>جارٍ التحميل…</div>
+          <div style={{ color: "var(--k-fg-faint)", textAlign: "center", padding: "4rem" }}>{t("common.loading")}</div>
         ) : !initiative ? (
-          /* Empty state */
           <div style={{
             textAlign: "center", padding: "4rem 2rem",
             background: "var(--k-bg-2)", border: "1px solid var(--k-border)",
@@ -98,10 +117,10 @@ export default function UserInitiativePage() {
           }}>
             <div style={{ fontSize: "3rem", marginBottom: "1rem" }}>🚀</div>
             <h2 style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 700, fontSize: "1.3rem", color: "var(--k-fg)", margin: "0 0 0.75rem" }}>
-              لم تقدّم مبادرة بعد
+              {t("userInit.noInit")}
             </h2>
             <p style={{ fontSize: "0.88rem", color: "var(--k-fg-muted)", margin: "0 0 1.5rem", lineHeight: 1.7 }}>
-              لا توجد مبادرة مرتبطة بحسابك. ابدأ الآن بتقديم مبادرتك!
+              {t("user.noInitiative")}
             </p>
             <button
               onClick={() => setLocation("/apply")}
@@ -113,12 +132,11 @@ export default function UserInitiativePage() {
                 boxShadow: "0 4px 16px rgba(26,171,181,0.3)",
               }}
             >
-              قدّم الآن
+              {t("userInit.submitNow")}
             </button>
           </div>
         ) : (
           <>
-            {/* Initiative header */}
             <div style={{ marginBottom: "1.5rem" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap", marginBottom: "0.5rem" }}>
                 <h1 style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800, fontSize: "1.4rem", color: "var(--k-fg)", margin: 0 }}>
@@ -130,16 +148,15 @@ export default function UserInitiativePage() {
                     background: pal.bg, border: `1px solid ${pal.b}`,
                     borderRadius: "999px", fontSize: "0.76rem", fontWeight: 700, color: pal.c,
                   }}>
-                    {pal.label}
+                    {statusLabel}
                   </span>
                 )}
               </div>
               <p style={{ fontSize: "0.82rem", color: "var(--k-fg-faint)", margin: 0 }}>
-                تاريخ التقديم: {new Date(initiative.createdAt).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}
+                {lang === "ar" ? "تاريخ التقديم:" : "Submitted:"} {formatDateLocale(initiative.createdAt)}
               </p>
             </div>
 
-            {/* Answers card */}
             {answerEntries.length > 0 ? (
               <div style={{
                 background: "var(--k-bg-card, var(--k-bg-2))", border: "1px solid var(--k-border)",
@@ -151,14 +168,15 @@ export default function UserInitiativePage() {
                   background: "linear-gradient(90deg, rgba(26,171,181,0.12), rgba(26,171,181,0.04))",
                   borderBottom: "1px solid var(--k-border)",
                   fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.06em",
-                  color: "var(--k-teal)", textTransform: "uppercase",
+                  color: "var(--k-teal)", textTransform: "uppercase" as const,
                 }}>
-                  إجابات الطلب — {answerEntries.length} سؤال
+                  {t("userInit.answers")} — {answerEntries.length} {lang === "ar" ? "سؤال" : "questions"}
                 </div>
 
                 {answerEntries.map(([key, item], idx) => {
                   const color = PAL_COLORS[idx % PAL_COLORS.length];
-                  const displayLabel = ANSWER_LABELS[key] ?? item.label ?? key;
+                  const labelKey = ANSWER_LABEL_KEYS[key];
+                  const displayLabel = labelKey ? t(labelKey) : (item.label ?? key);
                   return (
                     <div key={key} style={{
                       display: "flex", alignItems: "flex-start", gap: "1rem",
@@ -190,11 +208,10 @@ export default function UserInitiativePage() {
                 padding: "1.5rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)",
                 borderRadius: "1rem", marginBottom: "1.5rem", color: "var(--k-fg-faint)", fontSize: "0.88rem",
               }}>
-                لا توجد تفاصيل إجابات محفوظة لهذه المبادرة.
+                {lang === "ar" ? "لا توجد تفاصيل إجابات محفوظة لهذه المبادرة." : "No saved answer details for this initiative."}
               </div>
             )}
 
-            {/* Edit button */}
             <button
               onClick={handleEditClick}
               style={{
@@ -209,13 +226,12 @@ export default function UserInitiativePage() {
                 transition: "all 150ms",
               }}
             >
-              تعديل التقديم
+              {t("userInit.edit")}
             </button>
           </>
         )}
       </div>
 
-      {/* Locked modal */}
       {showLockedModal && initiative && pal && (
         <div
           onClick={() => setShowLockedModal(false)}
@@ -230,15 +246,15 @@ export default function UserInitiativePage() {
             style={{
               background: "var(--k-bg-2)", border: "1px solid var(--k-border)",
               borderRadius: "1.25rem", padding: "2rem", maxWidth: 420, width: "100%",
-              direction: "rtl", textAlign: "center",
+              direction: dir, textAlign: "center",
             }}
           >
             <div style={{ fontSize: "2.5rem", marginBottom: "1rem" }}>🔒</div>
             <h2 style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 700, fontSize: "1.2rem", color: "var(--k-fg)", margin: "0 0 0.75rem" }}>
-              لا يمكن التعديل
+              {t("user.cannotEdit")}
             </h2>
             <p style={{ fontSize: "0.88rem", color: "var(--k-fg-muted)", lineHeight: 1.7, margin: "0 0 0.75rem" }}>
-              انتقل طلبك إلى مرحلة:
+              {lang === "ar" ? "انتقل طلبك إلى مرحلة:" : "Your request has moved to:"}
             </p>
             <span style={{
               display: "inline-block", padding: "0.3rem 1rem",
@@ -246,10 +262,10 @@ export default function UserInitiativePage() {
               borderRadius: "999px", fontSize: "0.82rem", fontWeight: 700, color: pal.c,
               marginBottom: "1rem",
             }}>
-              {pal.label}
+              {statusLabel}
             </span>
             <p style={{ fontSize: "0.82rem", color: "var(--k-fg-muted)", lineHeight: 1.6, margin: "0 0 1.5rem" }}>
-              لا يمكن تعديل الطلب بعد انتقاله من مرحلة التقديم الأولية.
+              {t("user.cannotEditDesc")}
             </p>
             <button
               onClick={() => setShowLockedModal(false)}
@@ -260,7 +276,7 @@ export default function UserInitiativePage() {
                 fontSize: "0.9rem", fontWeight: 700, cursor: "pointer",
               }}
             >
-              حسنًا
+              {t("user.ok")}
             </button>
           </div>
         </div>

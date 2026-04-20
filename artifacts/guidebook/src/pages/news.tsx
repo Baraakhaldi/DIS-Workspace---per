@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Navbar } from "@/components/Navbar";
 import { fetchNews } from "@/lib/api";
 import type { NewsArticle } from "@workspace/api-zod";
+import { useLanguage } from "@/lib/i18n";
 
 const CATEGORY_COLORS: Record<string, { bg: string; color: string }> = {
   أكاديمي: { bg: "var(--k-c-blue-bg)", color: "var(--k-c-blue)" },
@@ -12,9 +13,9 @@ const CATEGORY_COLORS: Record<string, { bg: string; color: string }> = {
   "رعاية الطلاب": { bg: "var(--k-c-pink-bg)", color: "var(--k-c-pink)" },
 };
 
-function formatDate(dateStr: string): string {
+function formatDate(dateStr: string, lang: string): string {
   try {
-    return new Intl.DateTimeFormat("ar-SA", {
+    return new Intl.DateTimeFormat(lang === "ar" ? "ar-SA" : "en-US", {
       year: "numeric",
       month: "long",
       day: "numeric",
@@ -25,10 +26,12 @@ function formatDate(dateStr: string): string {
 }
 
 function CategoryBadge({ category }: { category: string }) {
+  const { t } = useLanguage();
   const colors = CATEGORY_COLORS[category] ?? {
     bg: "var(--k-c-blue-bg)",
     color: "var(--k-c-blue)",
   };
+  const label = t(`news.cat.${category}`) || category;
   return (
     <span
       style={{
@@ -42,19 +45,18 @@ function CategoryBadge({ category }: { category: string }) {
         letterSpacing: "0.01em",
       }}
     >
-      {category}
+      {label}
     </span>
   );
 }
 
-function ArticleCard({ article }: { article: NewsArticle }) {
+function ArticleCard({ article, lang }: { article: NewsArticle; lang: string }) {
   return (
     <div
       className="glass-card"
       style={{
         borderRadius: "1.25rem",
         padding: "1.5rem 1.75rem",
-        direction: "rtl",
         display: "flex",
         flexDirection: "column",
         gap: "0.6rem",
@@ -85,7 +87,7 @@ function ArticleCard({ article }: { article: NewsArticle }) {
             fontVariantNumeric: "tabular-nums",
           }}
         >
-          {formatDate(article.date)}
+          {formatDate(article.date, lang)}
         </span>
       </div>
 
@@ -129,53 +131,12 @@ function SkeletonCard() {
       }}
     >
       <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
-        <div
-          style={{
-            width: 64,
-            height: 22,
-            borderRadius: 999,
-            background: "var(--k-surface-2)",
-            opacity: 0.5,
-          }}
-        />
-        <div
-          style={{
-            width: 90,
-            height: 16,
-            borderRadius: 8,
-            background: "var(--k-surface-2)",
-            opacity: 0.35,
-            marginRight: "auto",
-          }}
-        />
+        <div style={{ width: 64, height: 22, borderRadius: 999, background: "var(--k-surface-2)", opacity: 0.5 }} />
+        <div style={{ width: 90, height: 16, borderRadius: 8, background: "var(--k-surface-2)", opacity: 0.35, marginRight: "auto" }} />
       </div>
-      <div
-        style={{
-          height: 20,
-          width: "70%",
-          borderRadius: 8,
-          background: "var(--k-surface-2)",
-          opacity: 0.45,
-        }}
-      />
-      <div
-        style={{
-          height: 14,
-          width: "100%",
-          borderRadius: 8,
-          background: "var(--k-surface-2)",
-          opacity: 0.3,
-        }}
-      />
-      <div
-        style={{
-          height: 14,
-          width: "85%",
-          borderRadius: 8,
-          background: "var(--k-surface-2)",
-          opacity: 0.25,
-        }}
-      />
+      <div style={{ height: 20, width: "70%", borderRadius: 8, background: "var(--k-surface-2)", opacity: 0.45 }} />
+      <div style={{ height: 14, width: "100%", borderRadius: 8, background: "var(--k-surface-2)", opacity: 0.3 }} />
+      <div style={{ height: 14, width: "85%", borderRadius: 8, background: "var(--k-surface-2)", opacity: 0.25 }} />
     </div>
   );
 }
@@ -184,6 +145,7 @@ export default function NewsPage() {
   const [articles, setArticles] = useState<NewsArticle[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const { t, dir, lang } = useLanguage();
 
   useEffect(() => {
     fetchNews()
@@ -192,14 +154,14 @@ export default function NewsPage() {
         setLoading(false);
       })
       .catch((err: Error) => {
-        setError(err.message ?? "حدث خطأ أثناء تحميل الأخبار");
+        setError(err.message ?? t("news.error"));
         setLoading(false);
       });
   }, []);
 
   return (
     <div
-      dir="rtl"
+      dir={dir}
       style={{
         minHeight: "100vh",
         width: "100%",
@@ -220,12 +182,7 @@ export default function NewsPage() {
           padding: "2.5rem 1.25rem 4rem",
         }}
       >
-        <div
-          style={{
-            direction: "rtl",
-            marginBottom: "2rem",
-          }}
-        >
+        <div style={{ marginBottom: "2rem" }}>
           <h1
             style={{
               fontFamily: "'KFUPM Display', sans-serif",
@@ -236,7 +193,7 @@ export default function NewsPage() {
               letterSpacing: "-0.02em",
             }}
           >
-            الأخبار والمستجدات
+            {t("news.title")}
           </h1>
           <p
             style={{
@@ -246,13 +203,12 @@ export default function NewsPage() {
               lineHeight: 1.6,
             }}
           >
-            آخر الإعلانات والفعاليات الطلابية
+            {t("news.subtitle")}
           </p>
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-          {loading &&
-            Array.from({ length: 4 }).map((_, i) => <SkeletonCard key={i} />)}
+          {loading && Array.from({ length: 4 }).map((_, i) => <SkeletonCard key={i} />)}
 
           {!loading && error && (
             <div
@@ -261,7 +217,6 @@ export default function NewsPage() {
                 borderRadius: "1.25rem",
                 padding: "2rem",
                 textAlign: "center",
-                direction: "rtl",
                 color: "var(--k-fg-muted)",
                 fontSize: "0.9rem",
               }}
@@ -270,11 +225,9 @@ export default function NewsPage() {
             </div>
           )}
 
-          {!loading &&
-            !error &&
-            articles.map((article) => (
-              <ArticleCard key={article.id} article={article} />
-            ))}
+          {!loading && !error && articles.map((article) => (
+            <ArticleCard key={article.id} article={article} lang={lang} />
+          ))}
 
           {!loading && !error && articles.length === 0 && (
             <div
@@ -283,12 +236,11 @@ export default function NewsPage() {
                 borderRadius: "1.25rem",
                 padding: "2rem",
                 textAlign: "center",
-                direction: "rtl",
                 color: "var(--k-fg-muted)",
                 fontSize: "0.9rem",
               }}
             >
-              لا توجد أخبار حالياً
+              {t("news.empty")}
             </div>
           )}
         </div>

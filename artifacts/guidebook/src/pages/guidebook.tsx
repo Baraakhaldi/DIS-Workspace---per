@@ -3,6 +3,7 @@ import { useLocation, Link } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import { Navbar } from "@/components/Navbar";
 import { getUserSession } from "@/pages/sign-in-up";
+import { useLanguage } from "@/lib/i18n";
 
 // ─── PAL 7-colour rotating palette ────────────────────────────────────────────
 
@@ -38,241 +39,217 @@ type Chapter = {
   sections: Section[];
 };
 
-const CHAPTERS: Chapter[] = [
+function getChapters(t: (k: string) => string): Chapter[] { return [
   {
     num: 1,
-    title: "المقدمة",
-    subtitle: "نظرة عامة على الدليل وأهدافه",
+    title: t("guidebook.c1.title"),
+    subtitle: t("guidebook.c1.subtitle"),
     sections: [
-      {
-        id: "1.1",
-        title: "صفحة المقدمة",
-        desc: "مدخل إلى دليل القائد وما يمكن توقعه من هذا الكتيب الشامل.",
-      },
+      { id: "1.1", title: t("guidebook.c1.s1.title"), desc: t("guidebook.c1.s1.desc") },
     ],
   },
   {
     num: 2,
-    title: "أسس انسجام العمادة",
-    subtitle: "الركائز التي تقوم عليها وحدة العمادة وتماسكها",
+    title: t("guidebook.c2.title"),
+    subtitle: t("guidebook.c2.subtitle"),
     sections: [
       {
-        id: "2.1",
-        title: "إعداد الميزانية",
-        desc: "التخطيط المالي للحدث وتوزيع الموارد بما يضمن تحقيق الأهداف ضمن الإمكانات المتاحة.",
+        id: "2.1", title: t("guidebook.c2.s1.title"), desc: t("guidebook.c2.s1.desc"),
         href: "/guidebook/chapter-2/budget-setup",
         subsections: [
-          { id: "2.1.1", title: "التخطيط للميزانية" },
-          { id: "2.1.2", title: "البنود الأساسية وغير الأساسية" },
-          { id: "2.1.3", title: "أفضل وأسوأ السيناريوهات" },
-          { id: "2.1.4", title: "عرض الاحتياجات بشكل مقنع" },
+          { id: "2.1.1", title: t("guidebook.c2.s1.sub1") },
+          { id: "2.1.2", title: t("guidebook.c2.s1.sub2") },
+          { id: "2.1.3", title: t("guidebook.c2.s1.sub3") },
+          { id: "2.1.4", title: t("guidebook.c2.s1.sub4") },
         ],
       },
       {
-        id: "2.2",
-        title: "إطار الأدوار والمسؤوليات",
-        desc: "تحديد الأدوار بوضوح وتوزيع المسؤوليات لضمان المساءلة وتجنّب تداخل المهام.",
+        id: "2.2", title: t("guidebook.c2.s2.title"), desc: t("guidebook.c2.s2.desc"),
         subsections: [
-          { id: "2.2.1", title: "تحديد الأدوار" },
-          { id: "2.2.2", title: "تحديد المسؤوليات" },
-          { id: "2.2.3", title: "مصفوفة توزيع المسؤوليات (RAM)" },
-          { id: "2.2.4", title: "مؤشرات الأداء الرئيسية (KPIs)" },
-          { id: "2.2.5", title: "الجدول التنفيذي" },
+          { id: "2.2.1", title: t("guidebook.c2.s2.sub1") },
+          { id: "2.2.2", title: t("guidebook.c2.s2.sub2") },
+          { id: "2.2.3", title: t("guidebook.c2.s2.sub3") },
+          { id: "2.2.4", title: t("guidebook.c2.s2.sub4") },
+          { id: "2.2.5", title: t("guidebook.c2.s2.sub5") },
         ],
       },
       {
-        id: "2.3",
-        title: "آلية التواصل ومصفوفة التصعيد",
-        desc: "إرساء قنوات تواصل فعّالة وبروتوكولات تصعيد واضحة تحافظ على انسيابية العمل.",
+        id: "2.3", title: t("guidebook.c2.s3.title"), desc: t("guidebook.c2.s3.desc"),
         subsections: [
-          { id: "2.3.1", title: "تدفق التواصل" },
-          { id: "2.3.2", title: "مستويات التصعيد" },
-          { id: "2.3.3", title: "بنية المصفوفة" },
-          { id: "2.3.4", title: "الإبلاغ عن المشكلات وحلها" },
+          { id: "2.3.1", title: t("guidebook.c2.s3.sub1") },
+          { id: "2.3.2", title: t("guidebook.c2.s3.sub2") },
+          { id: "2.3.3", title: t("guidebook.c2.s3.sub3") },
+          { id: "2.3.4", title: t("guidebook.c2.s3.sub4") },
         ],
       },
     ],
   },
   {
     num: 3,
-    title: "هيكل الفريق",
-    subtitle: "بناء فريق متكامل الأدوار ومتناسق العمل",
+    title: t("guidebook.c3.title"),
+    subtitle: t("guidebook.c3.subtitle"),
     sections: [
       {
-        id: "3.1",
-        title: "من الرؤية إلى الوظائف: تقييم احتياجاتك",
-        desc: "ترجمة رؤية الحدث إلى وظائف وأدوار محددة تنبثق من متطلبات المشروع الحقيقية.",
+        id: "3.1", title: t("guidebook.c3.s1.title"), desc: t("guidebook.c3.s1.desc"),
         subsections: [
-          { id: "3.1.1", title: "فهم رؤية الحدث" },
-          { id: "3.1.2", title: "تحديد الوظائف المطلوبة" },
-          { id: "3.1.3", title: "تقييم احتياجات الفريق" },
+          { id: "3.1.1", title: t("guidebook.c3.s1.sub1") },
+          { id: "3.1.2", title: t("guidebook.c3.s1.sub2") },
+          { id: "3.1.3", title: t("guidebook.c3.s1.sub3") },
         ],
       },
       {
-        id: "3.2",
-        title: "الفرق متعددة الوظائف مقابل الفرق الوظيفية",
-        desc: "مقارنة نماذج تشكيل الفرق واختيار الأنسب بحسب طبيعة الحدث وأهدافه.",
+        id: "3.2", title: t("guidebook.c3.s2.title"), desc: t("guidebook.c3.s2.desc"),
         subsections: [
-          { id: "3.2.1", title: "الفرق متعددة الوظائف" },
-          { id: "3.2.2", title: "الفرق الوظيفية" },
-          { id: "3.2.3", title: "الملكية الشاملة من البداية إلى النهاية" },
+          { id: "3.2.1", title: t("guidebook.c3.s2.sub1") },
+          { id: "3.2.2", title: t("guidebook.c3.s2.sub2") },
+          { id: "3.2.3", title: t("guidebook.c3.s2.sub3") },
         ],
       },
       {
-        id: "3.3",
-        title: "القائد المتحفز",
-        desc: "السمات والممارسات التي تميّز القائد المؤثر في فريقه وتجعله نموذجًا يُحتذى.",
+        id: "3.3", title: t("guidebook.c3.s3.title"), desc: t("guidebook.c3.s3.desc"),
         subsections: [
-          { id: "3.3.1", title: "العقلية القيادية وتحديد الاتجاه" },
-          { id: "3.3.2", title: "بين الكفاءة والتحفيز" },
-          { id: "3.3.3", title: "الملكية والمساءلة" },
-          { id: "3.3.4", title: "صناديق ملكية الوظائف" },
-          { id: "3.3.5", title: "تحديد الأولويات وإدارة التدفق" },
-          { id: "3.3.6", title: "حماية الجودة والهوية" },
-          { id: "3.3.7", title: "إزالة العوائق" },
-          { id: "3.3.8", title: "تحفيز الفريق وإشراكه" },
+          { id: "3.3.1", title: t("guidebook.c3.s3.sub1") },
+          { id: "3.3.2", title: t("guidebook.c3.s3.sub2") },
+          { id: "3.3.3", title: t("guidebook.c3.s3.sub3") },
+          { id: "3.3.4", title: t("guidebook.c3.s3.sub4") },
+          { id: "3.3.5", title: t("guidebook.c3.s3.sub5") },
+          { id: "3.3.6", title: t("guidebook.c3.s3.sub6") },
+          { id: "3.3.7", title: t("guidebook.c3.s3.sub7") },
+          { id: "3.3.8", title: t("guidebook.c3.s3.sub8") },
         ],
       },
     ],
   },
   {
     num: 4,
-    title: "مقدمة في إدارة المشاريع",
-    subtitle: "المبادئ والأدوات الأساسية لإدارة المشاريع بكفاءة",
+    title: t("guidebook.c4.title"),
+    subtitle: t("guidebook.c4.subtitle"),
     sections: [
       {
-        id: "4.1",
-        title: "دورة حياة المشروع",
-        desc: "المراحل المتسلسلة التي يمر بها أي مشروع من البداية حتى الإغلاق وآليات الانتقال بينها.",
+        id: "4.1", title: t("guidebook.c4.s1.title"), desc: t("guidebook.c4.s1.desc"),
         subsections: [
-          { id: "4.1.1", title: "مراحل المشروع" },
-          { id: "4.1.2", title: "بوابات المشروع" },
-          { id: "4.1.3", title: "نقاط اتخاذ القرار" },
+          { id: "4.1.1", title: t("guidebook.c4.s1.sub1") },
+          { id: "4.1.2", title: t("guidebook.c4.s1.sub2") },
+          { id: "4.1.3", title: t("guidebook.c4.s1.sub3") },
         ],
       },
       {
-        id: "4.2",
-        title: "سير العمل مع DSA",
-        desc: "توافق سير العمل مع متطلبات وتوقعات DSA لضمان تحقيق معايير الجودة المطلوبة.",
+        id: "4.2", title: t("guidebook.c4.s2.title"), desc: t("guidebook.c4.s2.desc"),
         subsections: [
-          { id: "4.2.1", title: "مواءمة سير العمل مع احتياجات DSA" },
-          { id: "4.2.2", title: "متطلبات فعالية القادة" },
-          { id: "4.2.3", title: "احتياجات وتوقعات DSA" },
+          { id: "4.2.1", title: t("guidebook.c4.s2.sub1") },
+          { id: "4.2.2", title: t("guidebook.c4.s2.sub2") },
+          { id: "4.2.3", title: t("guidebook.c4.s2.sub3") },
         ],
       },
       {
-        id: "4.3",
-        title: "تفصيل سير العمل",
-        desc: "الغوص في تفاصيل العمليات وتسلسل المهام باستخدام الأساليب والأدوات المناسبة.",
+        id: "4.3", title: t("guidebook.c4.s3.title"), desc: t("guidebook.c4.s3.desc"),
         subsections: [
-          { id: "4.3.1", title: "الأساليب والبرامج" },
-          { id: "4.3.2", title: "رسم العمليات" },
-          { id: "4.3.3", title: "تسلسل المهام" },
+          { id: "4.3.1", title: t("guidebook.c4.s3.sub1") },
+          { id: "4.3.2", title: t("guidebook.c4.s3.sub2") },
+          { id: "4.3.3", title: t("guidebook.c4.s3.sub3") },
         ],
       },
       {
-        id: "4.4",
-        title: "تطوير القيادة",
-        desc: "نماذج وممارسات التعلم المستمر التي تُنمّي كفاءة القائد وتُعزّز قدرته على قيادة التغيير.",
+        id: "4.4", title: t("guidebook.c4.s4.title"), desc: t("guidebook.c4.s4.desc"),
         subsections: [
-          { id: "4.4.1", title: "التعلم المستمر" },
-          { id: "4.4.2", title: "تعليم الآخرين" },
-          { id: "4.4.3", title: "نموذج ADKAR" },
+          { id: "4.4.1", title: t("guidebook.c4.s4.sub1") },
+          { id: "4.4.2", title: t("guidebook.c4.s4.sub2") },
+          { id: "4.4.3", title: t("guidebook.c4.s4.sub3") },
         ],
       },
     ],
   },
   {
     num: 5,
-    title: "مسؤوليات الفريق",
-    subtitle: "المهام الجوهرية الموزّعة على لجان الفريق طوال رحلة المشروع",
+    title: t("guidebook.c5.title"),
+    subtitle: t("guidebook.c5.subtitle"),
     sections: [
       {
-        id: "5.1",
-        title: "القادة ومديرو المشروع",
-        desc: "الإشراف الشامل على المشروع وضمان التنسيق بين اللجان والتوثيق الدقيق للمخرجات.",
+        id: "5.1", title: t("guidebook.c5.s1.title"), desc: t("guidebook.c5.s1.desc"),
         subsections: [
-          { id: "5.1.1", title: "الإشراف العام على المشروع" },
-          { id: "5.1.2", title: "إدارة الجدول الزمني والمعالم" },
-          { id: "5.1.3", title: "التنسيق بين اللجان" },
-          { id: "5.1.4", title: "التوثيق والتقارير" },
+          { id: "5.1.1", title: t("guidebook.c5.s1.sub1") },
+          { id: "5.1.2", title: t("guidebook.c5.s1.sub2") },
+          { id: "5.1.3", title: t("guidebook.c5.s1.sub3") },
+          { id: "5.1.4", title: t("guidebook.c5.s1.sub4") },
         ],
       },
       {
-        id: "5.2",
-        title: "لجنة العمليات",
-        desc: "تنفيذ يوم الحدث وإدارة سيره الميداني بما يضمن تجربة سلسة لجميع المشاركين.",
+        id: "5.2", title: t("guidebook.c5.s2.title"), desc: t("guidebook.c5.s2.desc"),
         subsections: [
-          { id: "5.2.1", title: "تنفيذ يوم الحدث" },
-          { id: "5.2.2", title: "إدارة سير الحدث" },
+          { id: "5.2.1", title: t("guidebook.c5.s2.sub1") },
+          { id: "5.2.2", title: t("guidebook.c5.s2.sub2") },
         ],
       },
       {
-        id: "5.3",
-        title: "لجنة اللوجستيات",
-        desc: "إدارة الموارد المادية والنقل والإقامة وجميع المستلزمات اللازمة لنجاح الحدث.",
+        id: "5.3", title: t("guidebook.c5.s3.title"), desc: t("guidebook.c5.s3.desc"),
         subsections: [
-          { id: "5.3.1", title: "إدارة الموارد" },
-          { id: "5.3.2", title: "النقل والإقامة" },
-          { id: "5.3.3", title: "إدارة المستلزمات والمعدات" },
+          { id: "5.3.1", title: t("guidebook.c5.s3.sub1") },
+          { id: "5.3.2", title: t("guidebook.c5.s3.sub2") },
+          { id: "5.3.3", title: t("guidebook.c5.s3.sub3") },
         ],
       },
       {
-        id: "5.4",
-        title: "لجنة التسويق",
-        desc: "الترويج للحدث وبناء هويته البصرية وتنفيذ الحملات التسويقية الميدانية والرقمية.",
+        id: "5.4", title: t("guidebook.c5.s4.title"), desc: t("guidebook.c5.s4.desc"),
         subsections: [
-          { id: "5.4.1", title: "الترويج للفعالية" },
-          { id: "5.4.2", title: "الهوية البصرية والعلامة التجارية" },
-          { id: "5.4.3", title: "التصميم والعمل الإبداعي" },
-          { id: "5.4.4", title: "التسويق الميداني" },
+          { id: "5.4.1", title: t("guidebook.c5.s4.sub1") },
+          { id: "5.4.2", title: t("guidebook.c5.s4.sub2") },
+          { id: "5.4.3", title: t("guidebook.c5.s4.sub3") },
+          { id: "5.4.4", title: t("guidebook.c5.s4.sub4") },
         ],
       },
       {
-        id: "5.5",
-        title: "لجنة العلاقات العامة",
-        desc: "إدارة صورة الحدث وعلاقاته الإعلامية وضمان تغطية إعلامية واسعة وإيجابية.",
+        id: "5.5", title: t("guidebook.c5.s5.title"), desc: t("guidebook.c5.s5.desc"),
         subsections: [
-          { id: "5.5.1", title: "صورة الحدث وسمعته" },
-          { id: "5.5.2", title: "العلاقات الإعلامية والتغطية الصحفية" },
-          { id: "5.5.3", title: "البيانات الصحفية والمواد الإعلامية" },
-          { id: "5.5.4", title: "شؤون المتحدثين" },
+          { id: "5.5.1", title: t("guidebook.c5.s5.sub1") },
+          { id: "5.5.2", title: t("guidebook.c5.s5.sub2") },
+          { id: "5.5.3", title: t("guidebook.c5.s5.sub3") },
+          { id: "5.5.4", title: t("guidebook.c5.s5.sub4") },
         ],
       },
       {
-        id: "5.6",
-        title: "لجنة التقنية",
-        desc: "توفير البنية التقنية للحدث من صوت وإضاءة وبث مباشر ودعم تقنية المعلومات.",
+        id: "5.6", title: t("guidebook.c5.s6.title"), desc: t("guidebook.c5.s6.desc"),
         subsections: [
-          { id: "5.6.1", title: "الصوت والإضاءة" },
-          { id: "5.6.2", title: "البث المباشر والتسجيل" },
-          { id: "5.6.3", title: "دعم تقنية المعلومات والاتصال" },
-          { id: "5.6.4", title: "إدارة العروض التقديمية" },
+          { id: "5.6.1", title: t("guidebook.c5.s6.sub1") },
+          { id: "5.6.2", title: t("guidebook.c5.s6.sub2") },
+          { id: "5.6.3", title: t("guidebook.c5.s6.sub3") },
+          { id: "5.6.4", title: t("guidebook.c5.s6.sub4") },
         ],
       },
       {
-        id: "5.7",
-        title: "لجنة الجالا",
-        desc: "تخطيط وتنظيم وتنفيذ حفل الختام بأعلى معايير الاحترافية والضيافة.",
+        id: "5.7", title: t("guidebook.c5.s7.title"), desc: t("guidebook.c5.s7.desc"),
         subsections: [
-          { id: "5.7.1", title: "تخطيط الفعالية" },
-          { id: "5.7.2", title: "تنظيم الفعالية" },
-          { id: "5.7.3", title: "تنفيذ الفعالية" },
+          { id: "5.7.1", title: t("guidebook.c5.s7.sub1") },
+          { id: "5.7.2", title: t("guidebook.c5.s7.sub2") },
+          { id: "5.7.3", title: t("guidebook.c5.s7.sub3") },
         ],
       },
       {
-        id: "5.8",
-        title: "لجنة المالية والرعايات",
-        desc: "إدارة الميزانية وتأمين الرعايات والشراكات وضمان الاستدامة المالية للحدث.",
+        id: "5.8", title: t("guidebook.c5.s8.title"), desc: t("guidebook.c5.s8.desc"),
         subsections: [
-          { id: "5.8.1", title: "الميزانية والتقارير المالية" },
-          { id: "5.8.2", title: "الرعايات والشراكات" },
-          { id: "5.8.3", title: "التذاكر والإيرادات" },
+          { id: "5.8.1", title: t("guidebook.c5.s8.sub1") },
+          { id: "5.8.2", title: t("guidebook.c5.s8.sub2") },
+          { id: "5.8.3", title: t("guidebook.c5.s8.sub3") },
         ],
       },
     ],
   },
-];
+]; }
+
+// ─── Section card footer with i18n ────────────────────────────────────────────
+
+function SectionCardFooter({ pal, hasHref }: { pal: typeof PAL[number]; hasHref: boolean }) {
+  const { t } = useLanguage();
+  return (
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: "0.35rem", gap: "0.5rem" }}>
+      <span style={{ fontSize: "0.78rem", color: pal.c, fontWeight: 600, opacity: 0.8 }}>
+        {t("guidebook.moreTopic")}
+      </span>
+      <span style={{ background: pal.bg, border: `1px solid ${pal.b}`, borderRadius: "999px", padding: "0.28rem 0.85rem", fontSize: "0.8rem", fontWeight: 600, color: pal.c, opacity: hasHref ? 1 : 0.5 }}>
+        {t("guidebook.readMore")}
+      </span>
+    </div>
+  );
+}
 
 // ─── Section card ──────────────────────────────────────────────────────────────
 
@@ -398,33 +375,7 @@ function SectionCard({ section, palIdx }: { section: Section; palIdx: number }) 
       )}
 
       {/* Footer */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          marginTop: "0.35rem",
-          gap: "0.5rem",
-        }}
-      >
-        <span style={{ fontSize: "0.78rem", color: pal.c, fontWeight: 600, opacity: 0.8 }}>
-          موضوع أكثر
-        </span>
-        <span
-          style={{
-            background: pal.bg,
-            border: `1px solid ${pal.b}`,
-            borderRadius: "999px",
-            padding: "0.28rem 0.85rem",
-            fontSize: "0.8rem",
-            fontWeight: 600,
-            color: pal.c,
-            opacity: section.href ? 1 : 0.5,
-          }}
-        >
-          اقرأ أكثر
-        </span>
-      </div>
+      <SectionCardFooter pal={pal} hasHref={!!section.href} />
     </>
   );
 
@@ -456,6 +407,7 @@ function ChapterAccordion({
   onToggle: () => void;
   sectionOffset: number;
 }) {
+  const { dir } = useLanguage();
   return (
     <div>
       {/* Chapter header row */}
@@ -471,8 +423,8 @@ function ChapterAccordion({
           alignItems: "center",
           gap: "1rem",
           fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-          textAlign: "right",
-          direction: "rtl",
+          textAlign: dir === "rtl" ? "right" : "left",
+          direction: dir,
         }}
       >
         {/* Chapter number badge — links to the chapter sub-page */}
@@ -500,7 +452,7 @@ function ChapterAccordion({
         </Link>
 
         {/* Title block */}
-        <div style={{ flex: 1, textAlign: "right" }}>
+        <div style={{ flex: 1, textAlign: dir === "rtl" ? "right" : "left" }}>
           <div
             style={{
               fontSize: "1.05rem",
@@ -596,6 +548,8 @@ function ChapterAccordion({
 export default function GuidebookPage() {
   const [location, navigate] = useLocation();
   const [openChapters, setOpenChapters] = useState<Set<number>>(new Set());
+  const { t, dir } = useLanguage();
+  const CHAPTERS = getChapters(t);
 
   const session = getUserSession();
 
@@ -651,7 +605,7 @@ export default function GuidebookPage() {
 
   return (
     <div
-      dir="rtl"
+      dir={dir}
       style={{
         minHeight: "100vh",
         background: "var(--k-bg)",
@@ -801,7 +755,7 @@ export default function GuidebookPage() {
                 letterSpacing: "0.04em",
               }}
             >
-              منصة القائد في الحدث الأكاديمي
+              {t("guidebook.badge")}
             </span>
           </div>
 
@@ -816,7 +770,7 @@ export default function GuidebookPage() {
               margin: "0 0 1.25rem",
             }}
           >
-            أهلاً {firstName}
+            {t("guidebook.hello")} {firstName}
           </h1>
 
           {/* Description */}
@@ -830,7 +784,7 @@ export default function GuidebookPage() {
               marginInline: "auto",
             }}
           >
-            مرجعك الشامل لقيادة المبادرة الأكاديمية — من التخطيط والتنسيق، إلى إدارة الفريق والتقييم. تصفّح الفصول أدناه للاطلاع على كل مرحلة بالتفصيل.
+            {t("guidebook.heroDesc")}
           </p>
         </div>
       </div>
@@ -861,7 +815,7 @@ export default function GuidebookPage() {
               textTransform: "uppercase",
             }}
           >
-            فهرس الفصول
+            {t("guidebook.chapters")}
           </p>
           <button
             onClick={toggleAll}
@@ -880,7 +834,7 @@ export default function GuidebookPage() {
             onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.filter = "brightness(1.15)"; }}
             onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.filter = "none"; }}
           >
-            {allOpen ? "طي الكل" : "فتح الكل"}
+            {allOpen ? t("guidebook.closeAll") : t("guidebook.openAll")}
           </button>
         </div>
 
