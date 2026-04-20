@@ -86,10 +86,8 @@ export default function UserProfilePage() {
     const e: Record<string, string> = {};
     const AR_RE = /^[\u0600-\u06FF\s]+$/;
     const EN_RE = /^[A-Za-z\s]+$/;
-    if (!firstName.trim()) e.firstName = dir === "rtl" ? "الاسم الأول مطلوب" : "First name is required";
-    else if (!AR_RE.test(firstName.trim())) e.firstName = t("profile.errFirstNameArOnly");
-    if (!lastName.trim())  e.lastName  = dir === "rtl" ? "الاسم الأخير مطلوب" : "Last name is required";
-    else if (!AR_RE.test(lastName.trim()))  e.lastName  = t("profile.errLastNameArOnly");
+    if (firstName.trim() && !AR_RE.test(firstName.trim())) e.firstName = t("profile.errFirstNameArOnly");
+    if (lastName.trim()  && !AR_RE.test(lastName.trim()))  e.lastName  = t("profile.errLastNameArOnly");
     if (!firstNameEn.trim()) e.firstNameEn = t("profile.errFirstNameEn");
     else if (!EN_RE.test(firstNameEn.trim())) e.firstNameEn = t("profile.errFirstNameEnOnly");
     if (!lastNameEn.trim())  e.lastNameEn  = t("profile.errLastNameEn");
@@ -180,8 +178,7 @@ export default function UserProfilePage() {
                     const AR_RE = /^[\u0600-\u06FF\s]+$/;
                     setErrors(prev => {
                       const e = { ...prev };
-                      if (!firstName.trim()) e.firstName = dir === "rtl" ? "الاسم الأول مطلوب" : "First name is required";
-                      else if (!AR_RE.test(firstName.trim())) e.firstName = t("profile.errFirstNameArOnly");
+                      if (firstName.trim() && !AR_RE.test(firstName.trim())) e.firstName = t("profile.errFirstNameArOnly");
                       else delete e.firstName;
                       return e;
                     });
@@ -195,8 +192,7 @@ export default function UserProfilePage() {
                     const AR_RE = /^[\u0600-\u06FF\s]+$/;
                     setErrors(prev => {
                       const e = { ...prev };
-                      if (!lastName.trim()) e.lastName = dir === "rtl" ? "الاسم الأخير مطلوب" : "Last name is required";
-                      else if (!AR_RE.test(lastName.trim())) e.lastName = t("profile.errLastNameArOnly");
+                      if (lastName.trim() && !AR_RE.test(lastName.trim())) e.lastName = t("profile.errLastNameArOnly");
                       else delete e.lastName;
                       return e;
                     });

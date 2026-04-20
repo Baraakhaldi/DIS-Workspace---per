@@ -165,12 +165,12 @@ router.post("/users", async (req, res) => {
   const AR_RE = /^[\u0600-\u06FF\s]+$/;
   const EN_RE = /^[A-Za-z\s]+$/;
 
-  if (typeof firstName !== "string" || !firstName.trim() || !AR_RE.test(firstName.trim())) {
-    res.status(400).json({ error: "firstNameAr must be non-empty and contain Arabic characters only", field: "firstName" });
+  if (typeof firstName === "string" && firstName.trim() && !AR_RE.test(firstName.trim())) {
+    res.status(400).json({ error: "firstName must contain Arabic characters only", field: "firstName" });
     return;
   }
-  if (typeof lastName !== "string" || !lastName.trim() || !AR_RE.test(lastName.trim())) {
-    res.status(400).json({ error: "lastNameAr must be non-empty and contain Arabic characters only", field: "lastName" });
+  if (typeof lastName === "string" && lastName.trim() && !AR_RE.test(lastName.trim())) {
+    res.status(400).json({ error: "lastName must contain Arabic characters only", field: "lastName" });
     return;
   }
   if (typeof firstNameEn !== "string" || !firstNameEn.trim() || !EN_RE.test(firstNameEn.trim())) {
@@ -354,14 +354,14 @@ router.patch("/users/:id", requireUserAuth, async (req, res) => {
   const PATCH_EN_RE = /^[A-Za-z\s]+$/;
 
   if ("firstName" in body && typeof body.firstName === "string") {
-    if (!body.firstName.trim() || !PATCH_AR_RE.test(body.firstName.trim())) {
+    if (body.firstName.trim() && !PATCH_AR_RE.test(body.firstName.trim())) {
       res.status(400).json({ error: "firstName must contain Arabic characters only", field: "firstName" });
       return;
     }
     updates.firstName = body.firstName;
   }
   if ("lastName" in body && typeof body.lastName === "string") {
-    if (!body.lastName.trim() || !PATCH_AR_RE.test(body.lastName.trim())) {
+    if (body.lastName.trim() && !PATCH_AR_RE.test(body.lastName.trim())) {
       res.status(400).json({ error: "lastName must contain Arabic characters only", field: "lastName" });
       return;
     }

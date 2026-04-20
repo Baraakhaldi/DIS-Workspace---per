@@ -163,8 +163,8 @@ export default function SignUpPage() {
     const AR_RE = /^[\u0600-\u06FF\s]+$/;
     const EN_RE = /^[A-Za-z\s]+$/;
     let nameOk = true;
-    if (!firstName.trim()) { setFirstNameErr(t("signup.errFirstName")); nameOk = false; } else if (!AR_RE.test(firstName.trim())) { setFirstNameErr(t("signup.errFirstNameArOnly")); nameOk = false; } else { setFirstNameErr(""); }
-    if (!lastName.trim())  { setLastNameErr(t("signup.errLastName")); nameOk = false; }  else if (!AR_RE.test(lastName.trim()))  { setLastNameErr(t("signup.errLastNameArOnly")); nameOk = false; }  else { setLastNameErr(""); }
+    if (firstName.trim() && !AR_RE.test(firstName.trim())) { setFirstNameErr(t("signup.errFirstNameArOnly")); nameOk = false; } else { setFirstNameErr(""); }
+    if (lastName.trim()  && !AR_RE.test(lastName.trim()))  { setLastNameErr(t("signup.errLastNameArOnly")); nameOk = false; }  else { setLastNameErr(""); }
     if (!firstNameEn.trim()) { setFirstNameEnErr(t("signup.errFirstNameEn")); nameOk = false; } else if (!EN_RE.test(firstNameEn.trim())) { setFirstNameEnErr(t("signup.errFirstNameEnOnly")); nameOk = false; } else { setFirstNameEnErr(""); }
     if (!lastNameEn.trim())  { setLastNameEnErr(t("signup.errLastNameEn")); nameOk = false; }  else if (!EN_RE.test(lastNameEn.trim()))  { setLastNameEnErr(t("signup.errLastNameEnOnly")); nameOk = false; }  else { setLastNameEnErr(""); }
     if (!nameOk) return;
@@ -733,8 +733,7 @@ export default function SignUpPage() {
                         onChange={e => { setFirstName(e.target.value); setFirstNameErr(""); }}
                         onBlur={() => {
                           const AR_RE = /^[\u0600-\u06FF\s]+$/;
-                          if (!firstName.trim()) setFirstNameErr(t("signup.errFirstName"));
-                          else if (!AR_RE.test(firstName.trim())) setFirstNameErr(t("signup.errFirstNameArOnly"));
+                          if (firstName.trim() && !AR_RE.test(firstName.trim())) setFirstNameErr(t("signup.errFirstNameArOnly"));
                           else setFirstNameErr("");
                         }}
                         placeholder={t("signup.firstNamePh")} style={{ ...inputStyle, borderColor: firstNameErr ? "rgba(239,68,68,0.6)" : undefined }} />
@@ -747,8 +746,7 @@ export default function SignUpPage() {
                         onChange={e => { setLastName(e.target.value); setLastNameErr(""); }}
                         onBlur={() => {
                           const AR_RE = /^[\u0600-\u06FF\s]+$/;
-                          if (!lastName.trim()) setLastNameErr(t("signup.errLastName"));
-                          else if (!AR_RE.test(lastName.trim())) setLastNameErr(t("signup.errLastNameArOnly"));
+                          if (lastName.trim() && !AR_RE.test(lastName.trim())) setLastNameErr(t("signup.errLastNameArOnly"));
                           else setLastNameErr("");
                         }}
                         placeholder={t("signup.lastNamePh")} style={{ ...inputStyle, borderColor: lastNameErr ? "rgba(239,68,68,0.6)" : undefined }} />
