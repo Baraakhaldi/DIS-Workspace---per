@@ -16,6 +16,7 @@ import {
   type ApiInitiative, type ApiUser, type ApiEvaluation, type AdminStats, type InitiativeScores,
 } from "@/lib/api";
 import { isAdminAuthenticated, getStoredAdminRole } from "./admin-login";
+import { LanguageToggle } from "@/components/language-toggle";
 
 const EXPORT_COLS_SUBMISSIONS: Record<string, { ar: string; en: string }> = {
   num:       { ar: "#",               en: "#" },
@@ -437,25 +438,28 @@ export default function AdminDashboardPage() {
             <RoleBadge role={adminRole} />
           )}
         </div>
-        <button
-          onClick={logout}
-          style={{
-            display: "flex", alignItems: "center", gap: "0.4rem",
-            background: "transparent",
-            border: "1px solid var(--k-border-weak)",
-            borderRadius: "0.5rem",
-            padding: "0.35rem 0.8rem",
-            fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-            fontSize: "0.8rem", fontWeight: 600,
-            color: "var(--k-fg-60)",
-            cursor: "pointer",
-          }}
-        >
-          <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
-            <path d="M5 2H3a1 1 0 00-1 1v8a1 1 0 001 1h2M9 10l3-3-3-3M12 7H5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
-          </svg>
-          {t("admin.logout")}
-        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          <LanguageToggle />
+          <button
+            onClick={logout}
+            style={{
+              display: "flex", alignItems: "center", gap: "0.4rem",
+              background: "transparent",
+              border: "1px solid var(--k-border-weak)",
+              borderRadius: "0.5rem",
+              padding: "0.35rem 0.8rem",
+              fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+              fontSize: "0.8rem", fontWeight: 600,
+              color: "var(--k-fg-60)",
+              cursor: "pointer",
+            }}
+          >
+            <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
+              <path d="M5 2H3a1 1 0 00-1 1v8a1 1 0 001 1h2M9 10l3-3-3-3M12 7H5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+            {t("admin.logout")}
+          </button>
+        </div>
       </div>
 
       <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
