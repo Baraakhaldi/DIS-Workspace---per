@@ -124,7 +124,14 @@ export default function UserProfilePage() {
       });
       setUser(updated);
       const newName = `${updated.firstName} ${updated.lastName}`.trim();
-      const newSession = { ...session, name: newName };
+      const newSession = {
+        ...session,
+        name: newName,
+        firstName: updated.firstName ?? null,
+        lastName: updated.lastName ?? null,
+        firstNameEn: updated.firstNameEn ?? null,
+        lastNameEn: updated.lastNameEn ?? null,
+      };
       localStorage.setItem(USER_KEY, JSON.stringify(newSession));
       setSession(newSession);
       window.dispatchEvent(new Event("storage"));

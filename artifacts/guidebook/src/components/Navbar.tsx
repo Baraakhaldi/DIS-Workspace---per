@@ -10,7 +10,7 @@ import {
   SheetTrigger,
   SheetClose,
 } from "@/components/ui/sheet";
-import { getUserSession, signOut, type UserSession } from "@/pages/sign-in-up";
+import { getUserSession, signOut, getDisplayName, getDisplayInitial, type UserSession } from "@/pages/sign-in-up";
 import { useUserInitiativeContext } from "@/contexts/UserInitiativeContext";
 import { useLanguage } from "@/lib/i18n";
 
@@ -48,7 +48,7 @@ export function Navbar({ items }: NavbarProps) {
   const [dropOpen, setDropOpen] = useState(false);
   const dropRef = useRef<HTMLDivElement>(null);
   const { initiative } = useUserInitiativeContext();
-  const { t, dir } = useLanguage();
+  const { t } = useLanguage();
 
   useEffect(() => {
     setSession(getUserSession());
@@ -92,7 +92,7 @@ export function Navbar({ items }: NavbarProps) {
       initial={{ opacity: 0, y: -16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-      dir={dir}
+      dir="ltr"
       className="px-4 md:px-10"
       style={{
         position: "sticky",
@@ -131,7 +131,6 @@ export function Navbar({ items }: NavbarProps) {
           transform: "translateX(-50%)",
           alignItems: "center",
           gap: "2rem",
-          direction: dir,
         }}
       >
         {defaultItems.map((item) => {
@@ -181,7 +180,6 @@ export function Navbar({ items }: NavbarProps) {
                   border: "none",
                   cursor: "pointer",
                   padding: "0.2rem 0",
-                  direction: dir,
                 }}
               >
                 <div style={{
@@ -194,14 +192,14 @@ export function Navbar({ items }: NavbarProps) {
                   fontFamily: "'KFUPM Display', sans-serif",
                   fontWeight: 800, fontSize: "0.9rem", color: "var(--k-teal)",
                 }}>
-                  {session.name.charAt(0).toUpperCase()}
+                  {getDisplayInitial(session)}
                 </div>
-                <div style={{ textAlign: dir === "rtl" ? "right" : "left" }}>
+                <div style={{ textAlign: "left" }}>
                   <div style={{
                     fontFamily: "'IBM Plex Sans Arabic', sans-serif",
                     fontWeight: 600, fontSize: "0.85rem",
                     color: "var(--k-fg)", lineHeight: 1.2, whiteSpace: "nowrap",
-                  }}>{session.name}</div>
+                  }}>{getDisplayName(session)}</div>
                   {pal ? (
                     <span style={{
                       display: "inline-block",
@@ -254,7 +252,6 @@ export function Navbar({ items }: NavbarProps) {
                       backdropFilter: "blur(16px)",
                       WebkitBackdropFilter: "blur(16px)",
                       zIndex: 100,
-                      direction: dir,
                     }}
                   >
                     <div style={{
@@ -270,11 +267,11 @@ export function Navbar({ items }: NavbarProps) {
                           fontFamily: "'KFUPM Display', sans-serif",
                           fontWeight: 800, fontSize: "0.85rem", color: "var(--k-teal)", flexShrink: 0,
                         }}>
-                          {session.name.charAt(0).toUpperCase()}
+                          {getDisplayInitial(session)}
                         </div>
                         <div>
                           <div style={{ fontSize: "0.84rem", fontWeight: 700, color: "var(--k-fg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif" }}>
-                            {session.name}
+                            {getDisplayName(session)}
                           </div>
                           <div style={{ fontSize: "0.72rem", color: "var(--k-fg-faint)", fontFamily: "'IBM Plex Sans Arabic', sans-serif" }}>
                             {session.email}
@@ -307,7 +304,7 @@ export function Navbar({ items }: NavbarProps) {
                         key={path}
                         onClick={() => { setDropOpen(false); setLocation(path); }}
                         style={{
-                          width: "100%", textAlign: dir === "rtl" ? "right" : "left",
+                          width: "100%", textAlign: "left",
                           padding: "0.5rem 0.8rem",
                           background: "none", border: "none", borderRadius: "0.5rem",
                           fontFamily: "'IBM Plex Sans Arabic', sans-serif",
@@ -328,7 +325,7 @@ export function Navbar({ items }: NavbarProps) {
                     <button
                       onClick={handleSignOut}
                       style={{
-                        width: "100%", textAlign: dir === "rtl" ? "right" : "left",
+                        width: "100%", textAlign: "left",
                         padding: "0.5rem 0.8rem",
                         background: "none", border: "none", borderRadius: "0.5rem",
                         fontFamily: "'IBM Plex Sans Arabic', sans-serif",
@@ -396,16 +393,16 @@ export function Navbar({ items }: NavbarProps) {
                 display: "flex", flexDirection: "column", paddingTop: "4rem", gap: "0.5rem",
               }}
             >
-              <nav style={{ display: "flex", flexDirection: "column", alignItems: dir === "rtl" ? "flex-end" : "flex-start", gap: "0.25rem", direction: dir }}>
+              <nav style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "0.25rem" }}>
 
                 {session && (
                   <div style={{
                     width: "100%", padding: "0.75rem 1rem",
                     background: "var(--k-teal-07)", borderRadius: "0.75rem",
-                    marginBottom: "0.5rem", direction: dir,
+                    marginBottom: "0.5rem",
                   }}>
                     <div style={{ fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontWeight: 700, fontSize: "0.95rem", color: "var(--k-fg)", marginBottom: "0.2rem" }}>
-                      {session.name}
+                      {getDisplayName(session)}
                     </div>
                     <span style={{
                       display: "inline-block", padding: "0.15rem 0.6rem",
@@ -427,7 +424,7 @@ export function Navbar({ items }: NavbarProps) {
                         onClick={() => handleItemClick(item.action)}
                         style={{
                           background: isActive ? "var(--k-teal-18)" : "none",
-                          border: "none", width: "100%", textAlign: dir === "rtl" ? "right" : "left",
+                          border: "none", width: "100%", textAlign: "left",
                           padding: "0.85rem 1rem",
                           fontFamily: "'IBM Plex Sans Arabic', sans-serif",
                           fontSize: "1.05rem",

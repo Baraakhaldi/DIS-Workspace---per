@@ -11,6 +11,10 @@ export interface UserSession {
   email: string;
   position: string | null;
   token: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  firstNameEn?: string | null;
+  lastNameEn?: string | null;
 }
 
 export function isUserAuthenticated(): boolean {
@@ -26,7 +30,21 @@ export function getUserSession(): UserSession | null {
 }
 
 export function getUserName(): string {
-  return getUserSession()?.name ?? "";
+  return getDisplayName(getUserSession());
+}
+
+export function getDisplayName(session: UserSession | null): string {
+  if (!session) return "";
+  const ar = `${(session.firstName ?? "").trim()} ${(session.lastName ?? "").trim()}`.trim();
+  if (ar) return ar;
+  const en = `${(session.firstNameEn ?? "").trim()} ${(session.lastNameEn ?? "").trim()}`.trim();
+  if (en) return en;
+  return session.name ?? "";
+}
+
+export function getDisplayInitial(session: UserSession | null): string {
+  const name = getDisplayName(session);
+  return name ? name.charAt(0).toUpperCase() : "";
 }
 
 export function getUserToken(): string {
@@ -82,6 +100,10 @@ export default function SignInPage() {
         email: data.email,
         position: data.position,
         token: data.token,
+        firstName: data.firstName ?? null,
+        lastName: data.lastName ?? null,
+        firstNameEn: data.firstNameEn ?? null,
+        lastNameEn: data.lastNameEn ?? null,
       };
       localStorage.setItem(USER_KEY, JSON.stringify(session));
       dispatchAuthChange();
