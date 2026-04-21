@@ -276,6 +276,10 @@ export default function SignUpPage() {
         email,
         position: user.position ?? null,
         token,
+        firstName: firstName.trim() || null,
+        lastName: lastName.trim() || null,
+        firstNameEn: firstNameEn.trim() || null,
+        lastNameEn: lastNameEn.trim() || null,
       };
       localStorage.setItem(USER_KEY, JSON.stringify(session));
       dispatchAuthChange();

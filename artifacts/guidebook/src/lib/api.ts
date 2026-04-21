@@ -369,6 +369,10 @@ export interface LoginUserResponse {
   name: string;
   email: string;
   position: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  firstNameEn?: string | null;
+  lastNameEn?: string | null;
 }
 
 export async function loginUser(email: string, password: string): Promise<LoginUserResponse> {

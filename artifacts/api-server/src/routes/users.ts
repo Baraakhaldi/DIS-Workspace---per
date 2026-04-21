@@ -65,6 +65,10 @@ router.post("/auth/user", async (req, res) => {
       name: `${user.firstName} ${user.lastName}`.trim(),
       email: user.email,
       position: user.position ?? null,
+      firstName: user.firstName ?? null,
+      lastName: user.lastName ?? null,
+      firstNameEn: user.firstNameEn ?? null,
+      lastNameEn: user.lastNameEn ?? null,
     });
   } catch (e) {
     console.error("[auth/user POST]", e);
