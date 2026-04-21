@@ -1,0 +1,179 @@
+Fix the edit behavior in /user/initiative so edits happen directly inside the same page instead of redirecting the user to /submit.
+
+====================================
+CURRENT PROBLEM
+====================================
+
+Right now, when the user opens:
+- /user/initiative
+
+and tries to edit one of the initiative fields/lists/questions, the system redirects them to:
+- /submit
+
+This is incorrect.
+
+Additionally:
+- The /submit page is currently being used incorrectly for editing
+- While in reality, /submit should only be used for the FIRST TIME application submission
+
+====================================
+MAIN OBJECTIVE
+====================================
+
+Refactor the system so that:
+
+- /submit is used ONLY for first-time initiative application
+- /user/initiative is the ONLY place where users can edit their submitted initiative
+- Editing must happen directly inside /user/initiative without any redirect
+
+====================================
+IMPORTANT FLOW RULE (CRITICAL)
+====================================
+
+- /submit = First-time submission only
+- /user/initiative = Edit + manage existing submission
+
+That is why:
+- If a user already submitted an initiative and tries to access /submit,
+  a popup message should appear informing them that they already applied
+- Add to the message if the user wants to edit he can go to the user dashboard (/user/intitiative) page, where you will have a button there to redirect the user into the user/initiative page.
+- This popup exists intentionally and should NOT be removed
+- It reinforces that editing is not allowed via /submit
+
+
+====================================
+EXPECTED BEHAVIOR
+====================================
+
+- Editing should happen directly inside /user/initiative
+- The user should remain on the same page while editing
+- The page should act as the initiative management/edit page for the logged-in user
+- No redirect to /submit under any circumstance for editing
+
+====================================
+1) DIRECT EDITING IN /user/initiative
+====================================
+
+Required behavior:
+- When the user edits any editable field inside /user/initiative:
+  - do NOT redirect to /submit
+  - keep the user inside /user/initiative
+  - allow editing directly in the same page
+
+Possible UX patterns:
+- inline editing
+- edit mode inside cards/sections
+- modal editing inside the same page
+
+Key rule:
+- /submit must NEVER be used for editing
+
+====================================
+2) DATABASE SYNCHRONIZATION
+====================================
+
+Any change made by the user in /user/initiative must be synchronized immediately and correctly with the database.
+
+Requirements:
+- update the correct initiative record
+- persist the new values in the database
+- re-fetch or update local state after save
+- ensure the updated values remain visible after refresh
+- keep the data consistent across the system
+
+====================================
+3) SYNC WITH OTHER SYSTEM PARTS
+====================================
+
+When the user updates initiative data from /user/initiative, the changes must also reflect in:
+
+- the database
+- the admin dashboard initiative-related data
+- any other page that reads from the same initiative record
+
+Use the existing single source of truth and do not create separate unsynced copies.
+
+====================================
+4) EDIT PERMISSION RULE BASED ON STATUS
+====================================
+
+Validate this condition strictly:
+
+- If the initiative status is NOT "Applied":
+  - the user must NOT be allowed to edit it
+  - show a popup message explaining editing is not allowed
+  - DO NOT redirect to /submit
+
+- If the initiative status IS "Applied":
+  - the user IS allowed to edit it
+
+In other words:
+- only initiatives with status = Applied are editable from /user/initiative
+- all other statuses must be locked from editing
+
+Examples of non-editable statuses:
+- Under Review
+- Evaluated
+- Accepted
+- Rejected
+- Any other non-Applied state
+
+====================================
+5) SUBMIT PAGE BEHAVIOR (IMPORTANT)
+====================================
+
+If a user who already submitted an initiative tries to access /submit:
+
+- Show a popup message such as:
+  "لقد قمت بتقديم مبادرة مسبقًا"
+  "يمكنك تعديل بيانات المبادرة من صفحة المبادرة الخاصة بك"
+
+- Do NOT allow re-submission
+- Do NOT treat /submit as an edit page
+
+====================================
+6) SAVE / UPDATE UX
+====================================
+
+When the user edits data and saves:
+- show success feedback
+- remain on /user/initiative
+- reflect updated values immediately
+
+Suggested Arabic success message:
+- "تم تحديث بيانات المبادرة بنجاح"
+
+If save fails:
+- show a clear error message
+- keep the user on the same page
+
+====================================
+7) THINGS TO CHECK / FIX
+====================================
+
+Please audit and fix:
+- edit action handlers
+- route behavior causing redirect to /submit
+- initiative edit mode logic
+- database update logic
+- user-to-initiative mapping
+- status-based permission checks
+- frontend state update after save
+- API/backend update permissions
+- synchronization with admin-side data
+
+====================================
+8) EXPECTED RESULT
+====================================
+
+After the fix:
+- Editing from /user/initiative happens directly in the same page
+- The user is no longer redirected to /submit
+- /submit is used ONLY for first-time applications
+- Popup appears in /submit if user already applied
+- Saved changes update the database correctly
+- Changes stay synchronized across the system
+- Editing is allowed only when initiative status = Applied
+- If status is not Applied, editing is blocked properly without redirect
+
+
