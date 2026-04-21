@@ -404,7 +404,10 @@ export async function updateUserSelf(id: number, payload: UserSelfUpdatePayload)
 }
 
 export async function getMyInitiative(userId: number): Promise<ApiInitiative | null> {
-  const res = await fetch(`${BASE}/initiatives/user/${userId}`);
+  const token = getUserToken();
+  const headers: Record<string, string> = {};
+  if (token) headers["x-user-token"] = token;
+  const res = await fetch(`${BASE}/initiatives/user/${userId}`, { headers });
   if (!res.ok) return null;
   const data = await res.json();
   return data as ApiInitiative | null;
