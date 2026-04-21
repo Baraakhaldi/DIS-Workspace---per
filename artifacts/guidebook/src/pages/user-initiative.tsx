@@ -1,9 +1,11 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import { useLocation } from "wouter";
 import { Navbar } from "@/components/Navbar";
 import { useUserInitiativeContext } from "@/contexts/UserInitiativeContext";
-import { userUpdateInitiative } from "@/lib/api";
+import { userUpdateInitiative, SessionExpiredError } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
+
+// ─── Status palette ───────────────────────────────────────────────────────────
 
 const STATUS_PAL: Record<string, { c: string; bg: string; b: string }> = {
   "مقترحة":      { c: "var(--k-c-blue)",   bg: "var(--k-c-blue-bg)",   b: "var(--k-c-blue-border)"   },
@@ -22,12 +24,12 @@ const STATUS_KEYS: Record<string, string> = {
 };
 
 const ANSWER_LABEL_KEYS: Record<string, string> = {
-  q0: "submitEdit.rl.q0", q1: "submitEdit.rl.q1", q2: "submitEdit.rl.q2",
-  q4: "submitEdit.rl.q4", q8: "submitEdit.rl.q8",
-  q9: "submitEdit.rl.q9", q10: "submitEdit.rl.q10",
-  q11: "submitEdit.rl.q11", q12: "submitEdit.rl.q12",
-  q13: "submitEdit.rl.q13", q14: "submitEdit.rl.q14",
-  q15: "submitEdit.rl.q15", q16: "submitEdit.rl.q16",
+  q0: "submit.q0.q", q1: "submit.q1.q", q2: "submit.q2.q",
+  q4: "submit.q4.q", q8: "submit.q8.q",
+  q9: "submit.q9.q", q10: "submit.q10.q",
+  q11: "submit.q11.q", q12: "submit.q12.q",
+  q13: "submit.q13.q", q14: "submit.q14.q",
+  q15: "submit.q15.q", q16: "submit.q16.q",
 };
 
 const PAL_COLORS = [
@@ -40,25 +42,123 @@ const PAL_COLORS = [
   { c: "var(--k-c-pink)",   bg: "var(--k-c-pink-bg)",   b: "var(--k-c-pink-border)"   },
 ];
 
+// ─── MCQ option data (static, both AR and EN) ─────────────────────────────────
+
+type MCQOpt = { value: string; ar: string; en: string };
+
+const MCQ_OPTIONS: Record<"q0" | "q1" | "q2", MCQOpt[]> = {
+  q0: [
+    { value: "sports",      ar: "رياضية",                              en: "Sports" },
+    { value: "business",    ar: "ريادة أعمال",                         en: "Business" },
+    { value: "interactive", ar: "تفاعلية",                             en: "Interactive" },
+    { value: "competition", ar: "مسابقات",                             en: "Competitions" },
+    { value: "educational", ar: "تعليمية",                             en: "Educational" },
+    { value: "cultural",    ar: "ثقافية",                              en: "Cultural" },
+    { value: "social",      ar: "اجتماعية",                            en: "Social" },
+    { value: "voluntary",   ar: "تطوعية",                              en: "Voluntary" },
+    { value: "tech",        ar: "تقنية",                               en: "Technology" },
+    { value: "other",       ar: "أخرى",                                en: "Other" },
+  ],
+  q1: [
+    { value: "ongoing", ar: "مُبادرة مستمرة",          en: "Ongoing Initiative" },
+    { value: "event",   ar: "مُبادرة بشكل حدث",         en: "Event-Based Initiative" },
+    { value: "local",   ar: "مُبادرة بشراكة محلية",     en: "Local Partnership Initiative" },
+    { value: "global",  ar: "مُبادرة بشراكة عالمية",    en: "Global Partnership Initiative" },
+    { value: "other",   ar: "أخرى",                      en: "Other" },
+  ],
+  q2: [
+    { value: "new",      ar: "مُبادرة جديدة",                    en: "New Initiative" },
+    { value: "inspired", ar: "مُبادرة مستلهمة من حدث",            en: "Event-Inspired Initiative" },
+    { value: "renewal",  ar: "مُبادرة لحدث سابق بنسخة جديدة",    en: "Renewed Previous Event Initiative" },
+    { value: "other",    ar: "أخرى",                               en: "Other" },
+  ],
+};
+
+function findMCQKey(qId: "q0" | "q1" | "q2", storedValue: string): string {
+  if (!storedValue) return "";
+  const opts = MCQ_OPTIONS[qId];
+  const match = opts.find(o =>
+    o.ar === storedValue || o.en === storedValue || o.value === storedValue
+  );
+  return match?.value ?? "";
+}
+
+function getMCQLabel(qId: "q0" | "q1" | "q2", key: string, lang: "ar" | "en"): string {
+  const match = MCQ_OPTIONS[qId].find(o => o.value === key);
+  return match ? match[lang] : key;
+}
+
+// ─── Question definitions ─────────────────────────────────────────────────────
+
+interface EditQuestion {
+  id: string;
+  num: number;
+  labelKey: string;
+  type: "mcq" | "text" | "number" | "textarea" | "date" | "file";
+  descKey?: string;
+  placeholderKey?: string;
+  required: boolean;
+  min?: number;
+}
+
+const EDIT_QUESTIONS: EditQuestion[] = [
+  { id: "q0",  num: 1,  labelKey: "submit.q0.q",  type: "mcq",      required: true },
+  { id: "q1",  num: 2,  labelKey: "submit.q1.q",  type: "mcq",      required: true },
+  { id: "q2",  num: 3,  labelKey: "submit.q2.q",  type: "mcq",      required: true },
+  { id: "q4",  num: 4,  labelKey: "submit.q4.q",  type: "text",     required: true, placeholderKey: "submit.q4.placeholder" },
+  { id: "q8",  num: 5,  labelKey: "submit.q8.q",  type: "number",   required: true, descKey: "submit.q8.desc", placeholderKey: "submit.q8.placeholder", min: 10 },
+  { id: "q9",  num: 6,  labelKey: "submit.q9.q",  type: "textarea", required: true, descKey: "submit.q9.desc", placeholderKey: "submit.q9.placeholder" },
+  { id: "q10", num: 7,  labelKey: "submit.q10.q", type: "textarea", required: true, descKey: "submit.q10.desc", placeholderKey: "submit.q10.placeholder" },
+  { id: "q11", num: 8,  labelKey: "submit.q11.q", type: "textarea", required: true, descKey: "submit.q11.desc", placeholderKey: "submit.q11.placeholder" },
+  { id: "q12", num: 9,  labelKey: "submit.q12.q", type: "textarea", required: true, placeholderKey: "submit.q12.placeholder" },
+  { id: "q13", num: 10, labelKey: "submit.q13.q", type: "textarea", required: true, descKey: "submit.q13.desc", placeholderKey: "submit.q13.placeholder" },
+  { id: "q14", num: 11, labelKey: "submit.q14.q", type: "textarea", required: true, descKey: "submit.q14.desc", placeholderKey: "submit.q14.placeholder" },
+  { id: "q15", num: 12, labelKey: "submit.q15.q", type: "date",     required: true },
+  { id: "q16", num: 13, labelKey: "submit.q16.q", type: "file",     required: false, descKey: "submit.q16.desc" },
+];
+
+// ─── Shared input styles ──────────────────────────────────────────────────────
+
+const inputBase: React.CSSProperties = {
+  width: "100%", boxSizing: "border-box",
+  padding: "0.75rem 1rem",
+  fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+  fontSize: "0.92rem", color: "var(--k-fg)",
+  background: "var(--k-bg)",
+  border: "1.5px solid var(--k-border)",
+  borderRadius: "0.65rem",
+  outline: "none",
+  transition: "border-color 0.15s, background 0.15s",
+  direction: "rtl",
+};
+
+// ─── Main component ───────────────────────────────────────────────────────────
+
 export default function UserInitiativePage() {
   const [, setLocation] = useLocation();
   const { initiative, loading, reload } = useUserInitiativeContext();
+  const { t, dir, lang } = useLanguage();
+
+  // ── view state ──
   const [showLockedModal, setShowLockedModal] = useState(false);
+  const [saveSuccess, setSaveSuccess] = useState(false);
+
+  // ── edit state ──
   const [editMode, setEditMode] = useState(false);
   const [editAnswers, setEditAnswers] = useState<Record<string, string>>({});
+  const [editFileObj, setEditFileObj] = useState<File | null>(null);
+  const [fileError, setFileError] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
-  const [saveSuccess, setSaveSuccess] = useState(false);
-  const { t, dir, lang } = useLanguage();
+  const [sessionExpired, setSessionExpired] = useState(false);
+  const [validationErrors, setValidationErrors] = useState<string[]>([]);
+  const [q8Error, setQ8Error] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const pal = initiative
     ? (STATUS_PAL[initiative.status] ?? { c: "var(--k-fg-muted)", bg: "var(--k-bg-2)", b: "var(--k-divider)" })
     : null;
-
-  const statusLabel = initiative
-    ? t(STATUS_KEYS[initiative.status] ?? "status.proposed")
-    : null;
-
+  const statusLabel = initiative ? t(STATUS_KEYS[initiative.status] ?? "status.proposed") : null;
   const canEdit = initiative?.status === "مقترحة";
 
   function parseAnswers(): Record<string, { label: string; value: string }> {
@@ -67,47 +167,99 @@ export default function UserInitiativePage() {
   }
 
   function handleEditClick() {
-    if (!canEdit) {
-      setShowLockedModal(true);
-      return;
+    if (!canEdit) { setShowLockedModal(true); return; }
+    const stored = parseAnswers();
+
+    const init: Record<string, string> = {};
+    for (const q of EDIT_QUESTIONS) {
+      const raw = stored[q.id]?.value ?? "";
+      if (q.type === "mcq" && ["q0", "q1", "q2"].includes(q.id)) {
+        init[q.id] = findMCQKey(q.id as "q0" | "q1" | "q2", raw);
+      } else {
+        init[q.id] = raw;
+      }
     }
-    const parsed = parseAnswers();
-    const stringMap: Record<string, string> = {};
-    for (const [k, v] of Object.entries(parsed)) {
-      stringMap[k] = typeof v === "object" ? (v.value ?? "") : String(v);
-    }
-    setEditAnswers(stringMap);
+    setEditAnswers(init);
+    setEditFileObj(null);
+    setFileError("");
     setSaveError("");
+    setSessionExpired(false);
+    setValidationErrors([]);
+    setQ8Error("");
     setEditMode(true);
   }
 
+  function handleFileChange(file: File) {
+    const MAX = 10 * 1024 * 1024;
+    if (file.size > MAX) {
+      setFileError(t("userInit.fileSizeError"));
+      return;
+    }
+    setFileError("");
+    setEditFileObj(file);
+    setEditAnswers(prev => ({ ...prev, q16: file.name }));
+  }
+
+  function validate(): string[] {
+    const missing: string[] = [];
+    for (const q of EDIT_QUESTIONS) {
+      if (!q.required) continue;
+      const val = (editAnswers[q.id] ?? "").trim();
+      if (!val) missing.push(q.id);
+    }
+    const ts = parseInt(editAnswers["q8"] ?? "0", 10);
+    if (!missing.includes("q8") && (isNaN(ts) || ts < 10)) {
+      missing.push("q8_min");
+    }
+    return missing;
+  }
+
   async function handleSave() {
-    if (!initiative) return;
+    const errors = validate();
+    if (errors.length > 0) {
+      setValidationErrors(errors);
+      return;
+    }
+    setValidationErrors([]);
     setSaving(true);
     setSaveError("");
+    setSessionExpired(false);
     try {
-      const parsed = parseAnswers();
-      const updated: Record<string, { label: string; value: string }> = {};
-      for (const [k, v] of Object.entries(parsed)) {
-        updated[k] = {
-          label: typeof v === "object" ? (v.label ?? k) : k,
-          value: editAnswers[k] ?? (typeof v === "object" ? v.value : String(v)) ?? "",
-        };
+      const answersJson: Record<string, { label: string; value: string }> = {};
+      for (const q of EDIT_QUESTIONS) {
+        let value = editAnswers[q.id] ?? "";
+        if (q.type === "mcq" && ["q0", "q1", "q2"].includes(q.id)) {
+          value = getMCQLabel(q.id as "q0" | "q1" | "q2", value, lang);
+        }
+        answersJson[q.id] = { label: q.id, value };
       }
-      await userUpdateInitiative(initiative.id, { answers: JSON.stringify(updated) });
+
+      const getStr = (id: string) => editAnswers[id] ?? "";
+      const mcqVal = (id: "q0" | "q1" | "q2") =>
+        getMCQLabel(id, editAnswers[id] ?? "", lang);
+
+      await userUpdateInitiative(initiative!.id, {
+        answers:     JSON.stringify(answersJson),
+        name:        getStr("q4") || (lang === "ar" ? "بدون اسم" : "Untitled"),
+        description: getStr("q9"),
+        category:    mcqVal("q0") || mcqVal("q1") || "other",
+        teamSize:    getStr("q8") || (lang === "ar" ? "غير محدد" : "Unspecified"),
+        budget:      getStr("q10") || (lang === "ar" ? "غير محدد" : "Unspecified"),
+      });
       await reload();
       setEditMode(false);
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 3500);
-    } catch {
-      setSaveError(t("userInit.saveFailed"));
+    } catch (e) {
+      if (e instanceof SessionExpiredError) {
+        setSessionExpired(true);
+      } else {
+        setSaveError(t("userInit.saveFailed"));
+      }
     } finally {
       setSaving(false);
     }
   }
-
-  const answers = parseAnswers();
-  const answerEntries = Object.entries(answers);
 
   function formatDateLocale(dateStr: string) {
     try {
@@ -117,21 +269,225 @@ export default function UserInitiativePage() {
     } catch { return dateStr; }
   }
 
-  const inputStyle: React.CSSProperties = {
-    width: "100%",
-    padding: "0.65rem 0.9rem",
-    background: "var(--k-bg)",
-    border: "1px solid var(--k-border)",
-    borderRadius: "0.65rem",
-    fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-    fontSize: "0.88rem",
-    color: "var(--k-fg)",
-    outline: "none",
-    resize: "vertical" as const,
-    boxSizing: "border-box" as const,
-    direction: "rtl",
-  };
+  const answers = parseAnswers();
+  const answerEntries = Object.entries(answers);
 
+  // ─── Question input renderer ─────────────────────────────────────────────
+  function renderInput(q: EditQuestion) {
+    const value = editAnswers[q.id] ?? "";
+    const hasError = validationErrors.includes(q.id) || (q.id === "q8" && validationErrors.includes("q8_min"));
+    const borderColor = hasError ? "var(--k-c-orange)" : "var(--k-border)";
+    const focusBorder = hasError ? "var(--k-c-orange)" : "var(--k-teal)";
+
+    if (q.type === "mcq") {
+      const qId = q.id as "q0" | "q1" | "q2";
+      const opts = MCQ_OPTIONS[qId];
+      return (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+          {opts.map(opt => {
+            const selected = value === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => {
+                  setEditAnswers(prev => ({ ...prev, [q.id]: opt.value }));
+                  setValidationErrors(prev => prev.filter(e => e !== q.id));
+                }}
+                style={{
+                  padding: "0.5rem 1rem",
+                  borderRadius: "999px",
+                  border: selected ? "1.5px solid var(--k-teal)" : `1.5px solid ${borderColor}`,
+                  background: selected ? "rgba(26,171,181,0.14)" : "var(--k-bg)",
+                  color: selected ? "var(--k-teal)" : "var(--k-fg)",
+                  fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                  fontSize: "0.85rem", fontWeight: selected ? 700 : 400,
+                  cursor: "pointer",
+                  transition: "all 0.15s",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {opt[lang]}
+              </button>
+            );
+          })}
+        </div>
+      );
+    }
+
+    if (q.type === "text") {
+      return (
+        <input
+          type="text"
+          value={value}
+          placeholder={q.placeholderKey ? t(q.placeholderKey) : ""}
+          onChange={e => {
+            setEditAnswers(prev => ({ ...prev, [q.id]: e.target.value }));
+            if (e.target.value.trim()) setValidationErrors(prev => prev.filter(x => x !== q.id));
+          }}
+          style={{ ...inputBase, borderColor, resize: undefined }}
+          onFocus={e => { e.currentTarget.style.borderColor = focusBorder; }}
+          onBlur={e => { e.currentTarget.style.borderColor = (editAnswers[q.id] ?? "").trim() ? "var(--k-border)" : borderColor; }}
+        />
+      );
+    }
+
+    if (q.type === "number") {
+      return (
+        <>
+          <input
+            type="number"
+            value={value}
+            min={q.min}
+            placeholder={q.placeholderKey ? t(q.placeholderKey) : ""}
+            onChange={e => {
+              setEditAnswers(prev => ({ ...prev, [q.id]: e.target.value }));
+              setValidationErrors(prev => prev.filter(x => x !== q.id && x !== "q8_min"));
+              setQ8Error("");
+            }}
+            onBlur={() => {
+              const ts = parseInt(editAnswers["q8"] ?? "", 10);
+              if (!isNaN(ts) && ts < 10) {
+                setQ8Error(t("submit.minTeam"));
+              } else {
+                setQ8Error("");
+              }
+            }}
+            style={{ ...inputBase, width: 160, direction: "ltr", textAlign: "center", borderColor, resize: undefined }}
+            onFocus={e => { e.currentTarget.style.borderColor = focusBorder; }}
+          />
+          {q8Error && (
+            <div style={{ fontSize: "0.8rem", color: "var(--k-c-orange)", marginTop: "0.3rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif" }}>
+              {q8Error}
+            </div>
+          )}
+        </>
+      );
+    }
+
+    if (q.type === "textarea") {
+      return (
+        <textarea
+          rows={4}
+          value={value}
+          placeholder={q.placeholderKey ? t(q.placeholderKey) : ""}
+          onChange={e => {
+            setEditAnswers(prev => ({ ...prev, [q.id]: e.target.value }));
+            if (e.target.value.trim()) setValidationErrors(prev => prev.filter(x => x !== q.id));
+          }}
+          style={{ ...inputBase, resize: "vertical", borderColor }}
+          onFocus={e => { e.currentTarget.style.borderColor = focusBorder; }}
+          onBlur={e => { e.currentTarget.style.borderColor = (editAnswers[q.id] ?? "").trim() ? "var(--k-border)" : borderColor; }}
+        />
+      );
+    }
+
+    if (q.type === "date") {
+      const parts = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      const year  = parts?.[1] ?? (value ? value : "");
+      const month = parts?.[2] ?? "";
+      const day   = parts?.[3] ?? "";
+      const emit = (d: string, m: string, y: string) => {
+        if (d && m && y) {
+          const val = `${y}-${m.padStart(2,"0")}-${d.padStart(2,"0")}`;
+          setEditAnswers(prev => ({ ...prev, [q.id]: val }));
+          setValidationErrors(prev => prev.filter(x => x !== q.id));
+        }
+      };
+      const numSt: React.CSSProperties = {
+        width: 72, padding: "0.6rem 0.5rem", textAlign: "center", direction: "ltr",
+        fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "1rem", color: "var(--k-fg)",
+        background: "var(--k-bg)", border: `1.5px solid ${borderColor}`, borderRadius: "0.65rem",
+        outline: "none", boxSizing: "border-box",
+      };
+      return (
+        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", direction: "ltr" }}>
+          <input
+            type="number" min={1} max={31} placeholder={lang === "ar" ? "يوم" : "Day"} defaultValue={day || undefined}
+            style={numSt}
+            onChange={e => emit(e.target.value, month, year)}
+            onFocus={e => { e.currentTarget.style.borderColor = "var(--k-teal)"; }}
+            onBlur={e => { e.currentTarget.style.borderColor = borderColor; }}
+          />
+          <span style={{ color: "var(--k-fg-faint)", fontSize: "1.1rem" }}>/</span>
+          <input
+            type="number" min={1} max={12} placeholder={lang === "ar" ? "شهر" : "Month"} defaultValue={month || undefined}
+            style={numSt}
+            onChange={e => emit(day, e.target.value, year)}
+            onFocus={e => { e.currentTarget.style.borderColor = "var(--k-teal)"; }}
+            onBlur={e => { e.currentTarget.style.borderColor = borderColor; }}
+          />
+          <span style={{ color: "var(--k-fg-faint)", fontSize: "1.1rem" }}>/</span>
+          <input
+            type="number" min={2024} max={2030} placeholder={lang === "ar" ? "سنة" : "Year"} defaultValue={year || undefined}
+            style={{ ...numSt, width: 100 }}
+            onChange={e => emit(day, month, e.target.value)}
+            onFocus={e => { e.currentTarget.style.borderColor = "var(--k-teal)"; }}
+            onBlur={e => { e.currentTarget.style.borderColor = borderColor; }}
+          />
+        </div>
+      );
+    }
+
+    if (q.type === "file") {
+      const currentFilename = editAnswers["q16"] ?? "";
+      return (
+        <div>
+          {currentFilename && (
+            <div style={{
+              display: "flex", alignItems: "center", gap: "0.5rem",
+              padding: "0.6rem 0.9rem", marginBottom: "0.75rem",
+              background: "var(--k-c-teal-bg)", border: "1px solid var(--k-c-teal-border)",
+              borderRadius: "0.65rem", fontSize: "0.84rem", color: "var(--k-c-teal)",
+              fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+            }}>
+              <span>📄</span>
+              <span style={{ flex: 1, wordBreak: "break-all" }}>{currentFilename}</span>
+              <span style={{ fontSize: "0.75rem", opacity: 0.7 }}>{t("userInit.currentFile")}</span>
+            </div>
+          )}
+          <div
+            onClick={() => fileInputRef.current?.click()}
+            onDragOver={e => { e.preventDefault(); }}
+            onDrop={e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) handleFileChange(f); }}
+            style={{
+              padding: "1.25rem", border: `1.5px dashed ${fileError ? "var(--k-c-orange)" : "var(--k-border)"}`,
+              borderRadius: "0.75rem", cursor: "pointer", textAlign: "center",
+              background: "var(--k-bg-2)", transition: "border-color 0.15s",
+              fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+            }}
+          >
+            <div style={{ fontSize: "1.5rem", marginBottom: "0.35rem" }}>📎</div>
+            <div style={{ fontSize: "0.85rem", color: "var(--k-fg-muted)" }}>
+              <span style={{ color: "var(--k-teal)", fontWeight: 600 }}>
+                {t("submit.fileChoose")}
+              </span>
+              {" "}{t("submit.fileDrag")}
+            </div>
+            <div style={{ fontSize: "0.74rem", color: "var(--k-fg-faint)", marginTop: "0.25rem" }}>
+              {t("submit.maxFileSize")} · .pdf, .doc, .docx, .pptx, .ppt
+            </div>
+          </div>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,.doc,.docx,.pptx,.ppt"
+            style={{ display: "none" }}
+            onChange={e => { const f = e.target.files?.[0]; if (f) handleFileChange(f); }}
+          />
+          {fileError && (
+            <div style={{ fontSize: "0.8rem", color: "var(--k-c-orange)", marginTop: "0.4rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif" }}>
+              {fileError}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    return null;
+  }
+
+  // ─── Render ───────────────────────────────────────────────────────────────
   return (
     <div style={{ minHeight: "100vh", background: "var(--k-bg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", display: "flex", flexDirection: "column" }}>
       <Navbar />
@@ -146,13 +502,13 @@ export default function UserInitiativePage() {
           color: "var(--k-c-teal)", boxShadow: "0 4px 20px rgba(0,0,0,0.15)",
           display: "flex", alignItems: "center", gap: "0.5rem",
           fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+          whiteSpace: "nowrap",
         }}>
           ✓ {t("userInit.saveSuccess")}
         </div>
       )}
 
       <div style={{ flex: 1, maxWidth: 760, width: "100%", margin: "0 auto", padding: "2.5rem 1.25rem 5rem", direction: dir }}>
-
         <button
           onClick={() => setLocation("/user")}
           style={{ background: "none", border: "none", color: "var(--k-fg-muted)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.84rem", cursor: "pointer", padding: 0, marginBottom: "1.5rem" }}
@@ -161,7 +517,7 @@ export default function UserInitiativePage() {
         </button>
 
         {loading ? (
-          <div style={{ color: "var(--k-fg-faint)", textAlign: "center", padding: "4rem" }}>{t("common.loading")}</div>
+          <div style={{ color: "var(--k-fg-faint)", textAlign: "center", padding: "4rem" }}>{lang === "ar" ? "جارٍ التحميل…" : "Loading…"}</div>
         ) : !initiative ? (
           <div style={{
             textAlign: "center", padding: "4rem 2rem",
@@ -190,6 +546,7 @@ export default function UserInitiativePage() {
           </div>
         ) : (
           <>
+            {/* Initiative header */}
             <div style={{ marginBottom: "1.5rem" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap", marginBottom: "0.5rem" }}>
                 <h1 style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800, fontSize: "1.4rem", color: "var(--k-fg)", margin: 0 }}>
@@ -210,9 +567,10 @@ export default function UserInitiativePage() {
               </p>
             </div>
 
+            {/* Answers card */}
             {answerEntries.length > 0 ? (
               <div style={{
-                background: "var(--k-bg-card, var(--k-bg-2))", border: "1px solid var(--k-border)",
+                background: "var(--k-bg-2)", border: "1px solid var(--k-border)",
                 borderRadius: "1.25rem", overflow: "hidden", marginBottom: "1.5rem",
                 boxShadow: "0 4px 24px rgba(0,0,0,0.1)",
               }}>
@@ -225,7 +583,6 @@ export default function UserInitiativePage() {
                 }}>
                   {t("userInit.answers")} — {answerEntries.length} {lang === "ar" ? "سؤال" : "questions"}
                 </div>
-
                 {answerEntries.map(([key, item], idx) => {
                   const color = PAL_COLORS[idx % PAL_COLORS.length];
                   const labelKey = ANSWER_LABEL_KEYS[key];
@@ -285,130 +642,189 @@ export default function UserInitiativePage() {
         )}
       </div>
 
-      {/* ── In-page Edit Modal ── */}
+      {/* ── Full Edit Modal ────────────────────────────────────────────────────── */}
       {editMode && initiative && (
         <div
-          onClick={() => { if (!saving) setEditMode(false); }}
           style={{
-            position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)",
+            position: "fixed", inset: 0, background: "rgba(0,0,0,0.65)",
             backdropFilter: "blur(4px)",
             display: "flex", alignItems: "center", justifyContent: "center",
-            zIndex: 200, padding: "1.5rem",
+            zIndex: 200, padding: "1rem",
           }}
         >
           <div
-            onClick={e => e.stopPropagation()}
             style={{
               background: "var(--k-bg)", border: "1px solid var(--k-border)",
-              borderRadius: "1.25rem", padding: "0",
-              maxWidth: 640, width: "100%",
-              maxHeight: "88vh", display: "flex", flexDirection: "column",
-              boxShadow: "0 16px 60px rgba(0,0,0,0.4)",
+              borderRadius: "1.25rem",
+              maxWidth: 680, width: "100%",
+              maxHeight: "92vh", display: "flex", flexDirection: "column",
+              boxShadow: "0 20px 80px rgba(0,0,0,0.5)",
               direction: dir,
             }}
           >
-            {/* Header */}
+            {/* Modal header */}
             <div style={{
-              padding: "1.25rem 1.5rem",
+              padding: "1.1rem 1.5rem",
               borderBottom: "1px solid var(--k-border)",
               display: "flex", alignItems: "center", justifyContent: "space-between",
               flexShrink: 0,
             }}>
-              <h2 style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 700, fontSize: "1.1rem", color: "var(--k-fg)", margin: 0 }}>
+              <h2 style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 700, fontSize: "1.05rem", color: "var(--k-fg)", margin: 0 }}>
                 ✏️ {t("userInit.editMode")}
               </h2>
               <button
-                onClick={() => setEditMode(false)}
-                disabled={saving}
-                style={{ background: "none", border: "none", cursor: "pointer", color: "var(--k-fg-muted)", fontSize: "1.25rem", padding: "0.2rem", lineHeight: 1 }}
+                onClick={() => { if (!saving) setEditMode(false); }}
+                style={{ background: "none", border: "none", cursor: "pointer", color: "var(--k-fg-muted)", fontSize: "1.3rem", padding: "0.2rem", lineHeight: 1 }}
               >
                 ×
               </button>
             </div>
 
-            {/* Scrollable fields */}
-            <div style={{ flex: 1, overflowY: "auto", padding: "1.25rem 1.5rem", display: "flex", flexDirection: "column", gap: "1.25rem" }}>
-              {answerEntries.map(([key, item], idx) => {
-                const labelKey = ANSWER_LABEL_KEYS[key];
-                const displayLabel = labelKey ? t(labelKey) : (item.label ?? key);
-                const isShort = ["q8", "q15"].includes(key);
-                const isFile = key === "q16";
-                if (isFile) return null;
+            {/* Scrollable body */}
+            <div style={{ flex: 1, overflowY: "auto", padding: "1.25rem 1.5rem", display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+              {EDIT_QUESTIONS.map((q, idx) => {
+                const hasError = validationErrors.includes(q.id) || (q.id === "q8" && validationErrors.includes("q8_min"));
                 return (
-                  <div key={key}>
-                    <label style={{
-                      display: "block", fontSize: "0.78rem", fontWeight: 700,
-                      color: "var(--k-fg-faint)", marginBottom: "0.4rem",
-                      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-                    }}>
-                      {String(idx + 1).padStart(2, "0")}. {displayLabel}
-                    </label>
-                    {isShort ? (
-                      <input
-                        type="text"
-                        value={editAnswers[key] ?? ""}
-                        onChange={e => setEditAnswers(prev => ({ ...prev, [key]: e.target.value }))}
-                        style={{ ...inputStyle, resize: undefined }}
-                      />
-                    ) : (
-                      <textarea
-                        rows={3}
-                        value={editAnswers[key] ?? ""}
-                        onChange={e => setEditAnswers(prev => ({ ...prev, [key]: e.target.value }))}
-                        style={inputStyle}
-                      />
-                    )}
+                  <div key={q.id}>
+                    {/* Question label */}
+                    <div style={{ marginBottom: "0.5rem" }}>
+                      <div style={{ display: "flex", alignItems: "baseline", gap: "0.5rem", marginBottom: q.descKey ? "0.2rem" : 0 }}>
+                        <span style={{
+                          flexShrink: 0, width: 22, height: 22, borderRadius: "50%",
+                          background: hasError ? "rgba(239,68,68,0.12)" : PAL_COLORS[idx % PAL_COLORS.length].bg,
+                          border: `1.5px solid ${hasError ? "rgba(239,68,68,0.4)" : PAL_COLORS[idx % PAL_COLORS.length].b}`,
+                          display: "inline-flex", alignItems: "center", justifyContent: "center",
+                          fontSize: "0.65rem", fontWeight: 700,
+                          color: hasError ? "rgba(239,68,68,0.85)" : PAL_COLORS[idx % PAL_COLORS.length].c,
+                          lineHeight: 1,
+                        }}>
+                          {String(q.num).padStart(2, "0")}
+                        </span>
+                        <label style={{
+                          fontSize: "0.85rem", fontWeight: 700,
+                          color: hasError ? "rgba(239,68,68,0.85)" : "var(--k-fg)",
+                          fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                          cursor: "default",
+                        }}>
+                          {t(q.labelKey)}
+                          {q.required && (
+                            <span style={{ color: "var(--k-c-orange)", marginRight: "0.25rem", fontWeight: 400, fontSize: "0.75rem" }}>
+                              *
+                            </span>
+                          )}
+                        </label>
+                      </div>
+                      {q.descKey && (
+                        <p style={{ fontSize: "0.78rem", color: "var(--k-fg-faint)", margin: "0.2rem 0 0 2rem", lineHeight: 1.5, fontFamily: "'IBM Plex Sans Arabic', sans-serif" }}>
+                          {t(q.descKey)}
+                        </p>
+                      )}
+                      {hasError && q.id !== "q8" && (
+                        <p style={{ fontSize: "0.76rem", color: "rgba(239,68,68,0.85)", margin: "0.2rem 0 0 2rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif" }}>
+                          ← {t("userInit.required")}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Input */}
+                    {renderInput(q)}
                   </div>
                 );
               })}
             </div>
 
-            {/* Footer */}
+            {/* Modal footer */}
             <div style={{
               padding: "1rem 1.5rem",
               borderTop: "1px solid var(--k-border)",
               flexShrink: 0,
-              display: "flex", gap: "0.75rem", justifyContent: "flex-end",
-              flexDirection: dir === "rtl" ? "row-reverse" : "row",
             }}>
-              {saveError && (
-                <span style={{ flex: 1, fontSize: "0.82rem", color: "var(--k-c-orange)", alignSelf: "center", fontFamily: "'IBM Plex Sans Arabic', sans-serif" }}>
-                  {saveError}
-                </span>
+              {/* Session expired */}
+              {sessionExpired && (
+                <div style={{
+                  padding: "0.65rem 1rem", marginBottom: "0.75rem",
+                  background: "var(--k-c-orange-bg)", border: "1px solid var(--k-c-orange-border)",
+                  borderRadius: "0.65rem", fontSize: "0.84rem", color: "var(--k-c-orange)",
+                  fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                  display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap",
+                }}>
+                  <span>{t("userInit.sessionExpired")}</span>
+                  <button
+                    onClick={() => setLocation("/sign-in?returnTo=/user/initiative")}
+                    style={{
+                      padding: "0.3rem 1rem", background: "var(--k-c-orange)", color: "#fff",
+                      border: "none", borderRadius: "999px",
+                      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                      fontSize: "0.82rem", fontWeight: 700, cursor: "pointer",
+                    }}
+                  >
+                    {t("userInit.signIn")}
+                  </button>
+                </div>
               )}
-              <button
-                onClick={() => setEditMode(false)}
-                disabled={saving}
-                style={{
-                  padding: "0.65rem 1.5rem", background: "none",
-                  border: "1px solid var(--k-border)", borderRadius: "999px",
+
+              {/* Generic error */}
+              {saveError && !sessionExpired && (
+                <div style={{
+                  padding: "0.6rem 1rem", marginBottom: "0.75rem",
+                  background: "var(--k-c-orange-bg)", border: "1px solid var(--k-c-orange-border)",
+                  borderRadius: "0.65rem", fontSize: "0.84rem", color: "var(--k-c-orange)",
                   fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-                  fontSize: "0.9rem", color: "var(--k-fg-muted)", cursor: "pointer", fontWeight: 500,
-                }}
-              >
-                {t("userInit.cancel")}
-              </button>
-              <button
-                onClick={handleSave}
-                disabled={saving}
-                style={{
-                  padding: "0.65rem 1.75rem",
-                  background: saving ? "var(--k-teal-18)" : "var(--k-teal)",
-                  color: saving ? "var(--k-teal)" : "#fff",
-                  border: "none", borderRadius: "999px",
+                }}>
+                  {saveError}
+                </div>
+              )}
+
+              {/* Validation error summary */}
+              {validationErrors.length > 0 && (
+                <div style={{
+                  padding: "0.6rem 1rem", marginBottom: "0.75rem",
+                  background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.3)",
+                  borderRadius: "0.65rem", fontSize: "0.84rem", color: "rgba(239,68,68,0.9)",
                   fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-                  fontSize: "0.9rem", fontWeight: 700, cursor: saving ? "wait" : "pointer",
-                  transition: "all 150ms",
-                }}
-              >
-                {saving ? "..." : t("userInit.save")}
-              </button>
+                }}>
+                  {t("userInit.validationError")}
+                </div>
+              )}
+
+              {/* Buttons */}
+              <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
+                <button
+                  onClick={() => setEditMode(false)}
+                  disabled={saving}
+                  style={{
+                    padding: "0.65rem 1.5rem", background: "none",
+                    border: "1px solid var(--k-border)", borderRadius: "999px",
+                    fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                    fontSize: "0.9rem", color: "var(--k-fg-muted)", cursor: "pointer", fontWeight: 500,
+                  }}
+                >
+                  {t("userInit.cancel")}
+                </button>
+                <button
+                  onClick={handleSave}
+                  disabled={saving}
+                  style={{
+                    padding: "0.65rem 1.75rem",
+                    background: saving ? "rgba(26,171,181,0.3)" : "var(--k-teal)",
+                    color: saving ? "var(--k-teal)" : "#fff",
+                    border: "none", borderRadius: "999px",
+                    fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                    fontSize: "0.9rem", fontWeight: 700,
+                    cursor: saving ? "wait" : "pointer",
+                    transition: "all 150ms",
+                    minWidth: 120,
+                  }}
+                >
+                  {saving ? (lang === "ar" ? "جارٍ الحفظ…" : "Saving…") : t("userInit.save")}
+                </button>
+              </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* ── Locked Modal (non-editable status) ── */}
+      {/* ── Locked Modal ─────────────────────────────────────────────────────── */}
       {showLockedModal && initiative && pal && (
         <div
           onClick={() => setShowLockedModal(false)}

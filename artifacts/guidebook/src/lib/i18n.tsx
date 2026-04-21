@@ -843,7 +843,15 @@ const translations: Dict = {
   "userInit.save":            { ar: "حفظ التعديلات",        en: "Save Changes" },
   "userInit.cancel":          { ar: "إلغاء",               en: "Cancel" },
   "userInit.saveSuccess":     { ar: "تم تحديث بيانات المبادرة بنجاح", en: "Initiative data updated successfully" },
-  "userInit.saveFailed":      { ar: "فشل حفظ التعديلات، حاول مجدداً", en: "Failed to save changes, please try again" },
+  "userInit.saveFailed":      { ar: "حدث خطأ أثناء حفظ التعديلات، يرجى المحاولة مرة أخرى", en: "An error occurred while saving, please try again" },
+  "userInit.sessionExpired":  { ar: "انتهت جلستك — يرجى تسجيل الدخول مجددًا", en: "Your session has expired — please sign in again" },
+  "userInit.signIn":          { ar: "تسجيل الدخول",        en: "Sign In" },
+  "userInit.validationError": { ar: "يرجى ملء جميع الحقول المطلوبة قبل الحفظ", en: "Please fill all required fields before saving" },
+  "userInit.requiredMissing": { ar: "حقول ناقصة", en: "Missing fields" },
+  "userInit.currentFile":     { ar: "الملف الحالي:", en: "Current file:" },
+  "userInit.changeFile":      { ar: "تغيير الملف", en: "Change File" },
+  "userInit.fileSizeError":   { ar: "الملف يتجاوز 10MB", en: "File exceeds 10MB" },
+  "userInit.required":        { ar: "مطلوب", en: "Required" },
 
   // ── Not Found ─────────────────────────────────────────────────────────────
   "notFound.message":         { ar: "الصفحة التي تبحث عنها غير موجودة أو تم نقلها.", en: "The page you are looking for does not exist or has been moved." },
