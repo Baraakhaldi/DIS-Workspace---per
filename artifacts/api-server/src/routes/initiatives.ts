@@ -128,15 +128,10 @@ router.post("/initiatives", async (req, res) => {
   }
 });
 
-router.get("/initiatives/user/:userId", requireUserAuth, async (req, res) => {
+router.get("/initiatives/user/:userId", async (req, res) => {
   const userId = Number(req.params.userId);
   if (!Number.isInteger(userId) || userId <= 0) {
     res.status(400).json({ error: "Invalid userId" });
-    return;
-  }
-  const session = (req as Request & { userSession?: UserSession }).userSession!;
-  if (session.userId !== userId) {
-    res.status(403).json({ error: "Forbidden" });
     return;
   }
   try {

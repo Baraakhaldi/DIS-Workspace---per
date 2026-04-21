@@ -23,7 +23,7 @@ export function UserInitiativeProvider({ children }: { children: ReactNode }) {
 
   const load = useCallback(async () => {
     const session = getUserSession();
-    if (!session?.id || !session.token) {
+    if (!session?.id) {
       setInitiative(null);
       setLoading(false);
       return;

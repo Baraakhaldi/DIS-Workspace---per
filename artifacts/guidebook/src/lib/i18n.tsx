@@ -433,7 +433,7 @@ const translations: Dict = {
   "submit.maxFileSize":       { ar: "الحد الأقصى للملف: 10 ميجابايت", en: "Max file size: 10 MB" },
   "submit.fileSizeError":     { ar: "الملف يتجاوز 10MB",         en: "File exceeds 10MB" },
   "submit.alreadySubmitted":  { ar: "لقد قمت بتقديم طلب مسبقًا", en: "You have already submitted an application" },
-  "submit.alreadySubmittedDesc": { ar: "لقد قمت بتقديم طلب مبادرة مسبقًا، ولا يمكن تقديم طلب جديد في الوقت الحالي.", en: "You have already submitted an initiative application and cannot submit a new one at this time." },
+  "submit.alreadySubmittedDesc": { ar: "لقد قمت بتقديم طلب مبادرة مسبقًا، ولا يمكن تقديم طلب جديد في الوقت الحالي. يمكنك تعديل بيانات مبادرتك من صفحة مبادرتي.", en: "You have already submitted an initiative application and cannot submit a new one at this time. You can edit your initiative from My Initiative page." },
   "submit.viewInitiative":    { ar: "عرض مبادرتي",        en: "View My Initiative" },
   "submit.loading":           { ar: "جارٍ التحميل…",      en: "Loading…" },
   "submit.notAuth":           { ar: "يجب تسجيل الدخول للمتابعة", en: "You must be signed in to continue" },
@@ -839,6 +839,11 @@ const translations: Dict = {
   "userInit.statusHistory":   { ar: "سجل الحالة",          en: "Status History" },
   "userInit.feedback":        { ar: "الملاحظات",            en: "Feedback" },
   "userInit.noFeedback":      { ar: "لا توجد ملاحظات حتى الآن", en: "No feedback yet" },
+  "userInit.editMode":        { ar: "تعديل المبادرة",       en: "Edit Initiative" },
+  "userInit.save":            { ar: "حفظ التعديلات",        en: "Save Changes" },
+  "userInit.cancel":          { ar: "إلغاء",               en: "Cancel" },
+  "userInit.saveSuccess":     { ar: "تم تحديث بيانات المبادرة بنجاح", en: "Initiative data updated successfully" },
+  "userInit.saveFailed":      { ar: "فشل حفظ التعديلات، حاول مجدداً", en: "Failed to save changes, please try again" },
 
   // ── Not Found ─────────────────────────────────────────────────────────────
   "notFound.message":         { ar: "الصفحة التي تبحث عنها غير موجودة أو تم نقلها.", en: "The page you are looking for does not exist or has been moved." },
