@@ -847,9 +847,7 @@ const translations: Dict = {
   "userInit.sessionExpired":  { ar: "انتهت جلستك — يرجى تسجيل الدخول مجددًا", en: "Your session has expired — please sign in again" },
   "userInit.signIn":          { ar: "تسجيل الدخول",        en: "Sign In" },
   "userInit.validationError": { ar: "يرجى ملء جميع الحقول المطلوبة قبل الحفظ", en: "Please fill all required fields before saving" },
-  "userInit.requiredMissing": { ar: "حقول ناقصة", en: "Missing fields" },
   "userInit.currentFile":     { ar: "الملف الحالي:", en: "Current file:" },
-  "userInit.changeFile":      { ar: "تغيير الملف", en: "Change File" },
   "userInit.fileSizeError":   { ar: "الملف يتجاوز 10MB", en: "File exceeds 10MB" },
   "userInit.required":        { ar: "مطلوب", en: "Required" },
 
