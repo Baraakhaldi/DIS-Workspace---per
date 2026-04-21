@@ -1,0 +1,210 @@
+Fix and fully refactor the initiative edit experience inside /user/initiative (flashcard edit mode).
+
+====================================
+CURRENT PROBLEM
+====================================
+
+1. When the user tries to edit any initiative data and save:
+   - The system returns:
+     "فشل في حفظ التعديلات، حاول مجددًا"
+   - Changes are not saved successfully
+
+2. The edit form does NOT properly reflect the original question types from the Submit page:
+   - question types are not wrong.
+   Example: Multiple choice questions are broken (they are writing type in the flashcard edit)
+   - Constraints and regulations are not enforced
+
+3. The edit UI does not match the structure of the original Submit form
+
+4. Question 13 (file upload) is missing entirely from the edit page
+
+====================================
+MAIN OBJECTIVE
+====================================
+
+Make /user/initiative a fully functional and reliable edit interface that:
+
+- Matches the original Submit form structure
+- Supports all question types correctly
+- Saves data successfully without errors
+- Enforces all constraints and regulations
+- Includes file upload (Question 13)
+
+====================================
+1) FIX SAVE FAILURE (CRITICAL)
+====================================
+
+Fix the issue causing:
+"فشل في حفظ التعديلات، حاول مجددًا"
+
+Required:
+- Debug API / backend update logic
+- Ensure correct initiative record is being updated
+- Ensure user has permission to update
+- Fix payload structure if incorrect
+- Validate request/response handling
+- Ensure proper success response is returned
+
+Expected:
+- Changes are saved successfully
+- No failure message unless there is a real error or validate the Constraints and regulations
+
+
+====================================
+2) MATCH SUBMIT FORM STRUCTURE
+====================================
+
+The edit flashcard must replicate the same structure as the original Submit form.
+
+Requirements:
+- Same questions
+- Same order
+- Same type
+- Same logic
+- Same validation rules
+
+The edit page should feel like:
+→ "Submit page but in edit mode"
+
+====================================
+3) SUPPORT ALL QUESTION TYPES
+====================================
+
+Ensure each question is rendered based on its original type:
+
+- MCQ (single choice)
+- Multiple choice (multi-select)
+- Text / essay (long answer)
+- Short text inputs
+- Number inputs
+- Date fields
+- File upload (Question 13)
+
+Each type must:
+- Render correctly
+- Accept valid input
+- Save correctly to database
+
+====================================
+4) MCQ LOGIC
+====================================
+
+For questions that originally had options:
+
+- Display the same options used in Submit
+- Allow:
+  - single selection for MCQ
+- Pre-fill with the user's previous answers
+- Ensure selections update correctly
+
+====================================
+5) APPLY CONSTRAINTS & REGULATIONS
+====================================
+
+All validation rules from Submit must also apply here:
+
+Examples:
+- Minimum team size
+- Required fields
+- Input formats
+- Selection limits
+- Any business logic constraints
+
+Requirements:
+- Block invalid edits
+- Show clear validation messages
+- Ensure consistency with Regulations page
+
+====================================
+6) ADD FILE UPLOAD (QUESTION 13)
+====================================
+
+Add Question 13 back into edit page:
+
+- Allow user to:
+  - Upload new file
+  - Replace existing file
+
+Constraints:
+- Max size = 10 MB
+- Required if previously required
+
+Behavior:
+- If user updates file → replace old file
+- the block should be pre-filled with the old version. 
+
+====================================
+7) DATA CONSISTENCY
+====================================
+
+Ensure:
+- All answers match correct question types
+- Data stored in correct format
+- No mismatch between:
+  - question type
+  - stored answer
+  - displayed UI
+
+====================================
+8) PREFILL EXISTING DATA
+====================================
+
+When opening edit mode:
+
+- All fields must be pre-filled with existing answers
+- Including:
+  - text inputs
+  - selected options
+  - uploaded file (show file name and if clicked on the file, preview)
+
+====================================
+9) UX IMPROVEMENTS
+====================================
+
+- Keep flashcard layout clean and structured
+- Group related questions logically
+- Show clear section titles
+- Provide smooth editing experience
+
+Success message:
+- "تم تحديث بيانات المبادرة بنجاح"
+
+Error message (only if real failure):
+- "حدث خطأ أثناء حفظ التعديلات، يرجى المحاولة مرة أخرى"
+
+====================================
+10) SYNC WITH SYSTEM
+====================================
+
+After saving:
+- Data updates in database
+- Reflect changes in:
+  - /user/initiative
+  - admin dashboard (submission view)
+  - any related UI
+
+====================================
+11) THINGS TO FIX
+====================================
+
+- Broken save handler
+- Incorrect API request
+- Missing question types
+- Missing file upload
+- Broken validation logic
+- Missing constraints
+- Data mapping issues
+
+====================================
+EXPECTED RESULT
+====================================
+
+After fix:
+- Editing works without failure
+- All question types behave correctly
+- MCQ and multi-select work properly
+- Constraints are enforced
+- File upload is available and functional
+- Data is saved and synced correctly
+- Edit page fully mirrors Submit page behavior
+
