@@ -97,6 +97,7 @@ interface EditQuestion {
   type: "mcq" | "text" | "number" | "textarea" | "date" | "file";
   descKey?: string;
   placeholderKey?: string;
+  hintDetailKey?: string;
   required: boolean;
   min?: number;
 }
@@ -107,12 +108,12 @@ const EDIT_QUESTIONS: EditQuestion[] = [
   { id: "q2",  num: 3,  labelKey: "submit.q2.q",  type: "mcq",      required: true },
   { id: "q4",  num: 4,  labelKey: "submit.q4.q",  type: "text",     required: true, placeholderKey: "submit.q4.placeholder" },
   { id: "q8",  num: 5,  labelKey: "submit.q8.q",  type: "number",   required: true, descKey: "submit.q8.desc", placeholderKey: "submit.q8.placeholder", min: 10 },
-  { id: "q9",  num: 6,  labelKey: "submit.q9.q",  type: "textarea", required: true, descKey: "submit.q9.desc", placeholderKey: "submit.q9.placeholder" },
-  { id: "q10", num: 7,  labelKey: "submit.q10.q", type: "textarea", required: true, descKey: "submit.q10.desc", placeholderKey: "submit.q10.placeholder" },
-  { id: "q11", num: 8,  labelKey: "submit.q11.q", type: "textarea", required: true, descKey: "submit.q11.desc", placeholderKey: "submit.q11.placeholder" },
-  { id: "q12", num: 9,  labelKey: "submit.q12.q", type: "textarea", required: true, placeholderKey: "submit.q12.placeholder" },
-  { id: "q13", num: 10, labelKey: "submit.q13.q", type: "textarea", required: true, descKey: "submit.q13.desc", placeholderKey: "submit.q13.placeholder" },
-  { id: "q14", num: 11, labelKey: "submit.q14.q", type: "textarea", required: true, descKey: "submit.q14.desc", placeholderKey: "submit.q14.placeholder" },
+  { id: "q9",  num: 6,  labelKey: "submit.q9.q",  type: "textarea", required: true, descKey: "submit.q9.desc",  placeholderKey: "submit.q9.placeholder",  hintDetailKey: "submit.q9.hintDetail" },
+  { id: "q10", num: 7,  labelKey: "submit.q10.q", type: "textarea", required: true, descKey: "submit.q10.desc", placeholderKey: "submit.q10.placeholder", hintDetailKey: "submit.q10.hintDetail" },
+  { id: "q11", num: 8,  labelKey: "submit.q11.q", type: "textarea", required: true, descKey: "submit.q11.desc", placeholderKey: "submit.q11.placeholder", hintDetailKey: "submit.q11.hintDetail" },
+  { id: "q12", num: 9,  labelKey: "submit.q12.q", type: "textarea", required: true, placeholderKey: "submit.q12.placeholder", hintDetailKey: "submit.q12.hintDetail" },
+  { id: "q13", num: 10, labelKey: "submit.q13.q", type: "textarea", required: true, descKey: "submit.q13.desc", placeholderKey: "submit.q13.placeholder", hintDetailKey: "submit.q13.hintDetail" },
+  { id: "q14", num: 11, labelKey: "submit.q14.q", type: "textarea", required: true, descKey: "submit.q14.desc", placeholderKey: "submit.q14.placeholder", hintDetailKey: "submit.q14.hintDetail" },
   { id: "q15", num: 12, labelKey: "submit.q15.q", type: "date",     required: true },
   { id: "q16", num: 13, labelKey: "submit.q16.q", type: "file",     required: false, descKey: "submit.q16.desc" },
 ];
@@ -139,7 +140,11 @@ function DateInputEdit({ value, onChange, hasError }: {
   };
 
   const emit = (d: string, m: string, y: string) => {
-    if (d && m && y) onChange(`${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`);
+    if (d && m && y) {
+      onChange(`${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`);
+    } else {
+      onChange("");
+    }
   };
 
   return (
@@ -267,10 +272,19 @@ export default function UserInitiativePage() {
     }
     const dateStr = (editAnswers["q15"] ?? "").trim();
     if (!missing.includes("q15") && dateStr) {
-      const yearNum = parseInt(dateStr.split("-")[0] ?? "", 10);
-      if (isNaN(yearNum) || yearNum < 2024 || yearNum > 2030) {
-        missing.push("q15_range");
+      const [yStr, mStr, dStr] = dateStr.split("-");
+      const yearNum  = parseInt(yStr  ?? "", 10);
+      const monthNum = parseInt(mStr  ?? "", 10);
+      const dayNum   = parseInt(dStr  ?? "", 10);
+      let dateInvalid = isNaN(yearNum) || yearNum < 2024 || yearNum > 2030;
+      if (!dateInvalid) {
+        const check = new Date(yearNum, monthNum - 1, dayNum);
+        dateInvalid =
+          check.getFullYear() !== yearNum ||
+          check.getMonth() !== monthNum - 1 ||
+          check.getDate() !== dayNum;
       }
+      if (dateInvalid) missing.push("q15_range");
     }
     const fileObj = editFileObj;
     if (fileObj && fileObj.size > 10 * 1024 * 1024) {
@@ -777,6 +791,25 @@ export default function UserInitiativePage() {
 
                     {/* Input */}
                     {renderInput(q)}
+
+                    {/* Submit-parity hint detail for textareas */}
+                    {q.hintDetailKey && (
+                      <div style={{
+                        marginTop: "0.5rem",
+                        padding: "0.5rem 0.75rem",
+                        background: "rgba(26,171,181,0.06)",
+                        border: "1px solid rgba(26,171,181,0.18)",
+                        borderRadius: "0.5rem",
+                        fontSize: "0.76rem",
+                        color: "var(--k-fg-muted)",
+                        fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                        lineHeight: 1.5,
+                        display: "flex", gap: "0.4rem", alignItems: "flex-start",
+                      }}>
+                        <span style={{ color: "var(--k-teal)", flexShrink: 0 }}>💡</span>
+                        <span>{t(q.hintDetailKey)}</span>
+                      </div>
+                    )}
                   </div>
                 );
               })}
