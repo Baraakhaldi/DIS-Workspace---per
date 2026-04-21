@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { adminLogin, getAdminRole, getAdminToken } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { LanguageToggle } from "@/components/language-toggle";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 const SESSION_KEY = "k_admin_auth";
 
@@ -55,7 +56,8 @@ export default function AdminLoginPage() {
         position: "relative",
       }}
     >
-      <div style={{ position: "absolute", top: "1.25rem", insetInlineEnd: "1.25rem" }}>
+      <div style={{ position: "absolute", top: "1.25rem", insetInlineEnd: "1.25rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
+        <ThemeToggle />
         <LanguageToggle />
       </div>
       <div style={{

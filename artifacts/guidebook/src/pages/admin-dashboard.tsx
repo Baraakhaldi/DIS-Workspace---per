@@ -17,6 +17,7 @@ import {
 } from "@/lib/api";
 import { isAdminAuthenticated, getStoredAdminRole } from "./admin-login";
 import { LanguageToggle } from "@/components/language-toggle";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 const EXPORT_COLS_SUBMISSIONS: Record<string, { ar: string; en: string }> = {
   num:       { ar: "#",               en: "#" },
@@ -439,6 +440,7 @@ export default function AdminDashboardPage() {
           )}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          <ThemeToggle />
           <LanguageToggle />
           <button
             onClick={logout}
