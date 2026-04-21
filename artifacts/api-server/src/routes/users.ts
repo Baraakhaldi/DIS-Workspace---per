@@ -20,6 +20,11 @@ function generateToken(): string {
   return crypto.randomBytes(32).toString("hex");
 }
 
+export function lookupUserSession(token: unknown): { userId: number; email: string } | undefined {
+  if (typeof token !== "string" || !token) return undefined;
+  return userSessions.get(token);
+}
+
 export function requireUserAuth(req: Request, res: Response, next: NextFunction) {
   const token = req.headers["x-user-token"];
   if (typeof token !== "string") {

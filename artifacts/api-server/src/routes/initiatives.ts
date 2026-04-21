@@ -2,7 +2,7 @@ import { Router, type IRouter, type Request } from "express";
 import { db, initiativesTable, usersTable } from "@workspace/db";
 import { desc, eq } from "drizzle-orm";
 import { requireAdminAuth, requireRole } from "./adminAuth";
-import { requireUserAuth } from "./users";
+import { requireUserAuth, lookupUserSession } from "./users";
 
 interface UserSession { userId: number; email: string; }
 
@@ -132,6 +132,15 @@ router.get("/initiatives/user/:userId", async (req, res) => {
   const userId = Number(req.params.userId);
   if (!Number.isInteger(userId) || userId <= 0) {
     res.status(400).json({ error: "Invalid userId" });
+    return;
+  }
+  // Optional auth: if a valid token is present, enforce ownership.
+  // If the token is absent or expired (e.g. after a server restart) we fall
+  // through and still return the row so the page doesn't go blank.
+  const rawToken = req.headers["x-user-token"];
+  const session = lookupUserSession(rawToken);
+  if (session && session.userId !== userId) {
+    res.status(403).json({ error: "Forbidden" });
     return;
   }
   try {
