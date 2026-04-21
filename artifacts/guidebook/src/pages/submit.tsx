@@ -1795,17 +1795,30 @@ export default function SubmitPage() {
             }}>
               {t("submit.alreadySubmittedDesc")}
             </p>
-            <button
-              onClick={() => setLocation("/")}
-              style={{
-                padding: "0.7rem 2rem", background: "var(--k-teal)", color: "var(--k-bg)",
-                border: "none", borderRadius: "999px",
-                fontFamily: "'KFUPM Display', sans-serif",
-                fontSize: "0.95rem", fontWeight: 700, cursor: "pointer",
-              }}
-            >
-              {t("nav.home")}
-            </button>
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem", alignItems: "center" }}>
+              <button
+                onClick={() => setLocation("/user/initiative")}
+                style={{
+                  padding: "0.7rem 2rem", background: "var(--k-teal)", color: "var(--k-bg)",
+                  border: "none", borderRadius: "999px",
+                  fontFamily: "'KFUPM Display', sans-serif",
+                  fontSize: "0.95rem", fontWeight: 700, cursor: "pointer", width: "100%",
+                }}
+              >
+                {t("submit.viewInitiative")}
+              </button>
+              <button
+                onClick={() => setLocation("/")}
+                style={{
+                  padding: "0.65rem 2rem", background: "none", color: "var(--k-fg-muted)",
+                  border: "1px solid var(--k-border)", borderRadius: "999px",
+                  fontFamily: "'KFUPM Display', sans-serif",
+                  fontSize: "0.9rem", fontWeight: 500, cursor: "pointer", width: "100%",
+                }}
+              >
+                {t("nav.home")}
+              </button>
+            </div>
           </div>
         </div>
       )}

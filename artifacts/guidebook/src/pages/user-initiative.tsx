@@ -2,10 +2,8 @@ import React, { useState } from "react";
 import { useLocation } from "wouter";
 import { Navbar } from "@/components/Navbar";
 import { useUserInitiativeContext } from "@/contexts/UserInitiativeContext";
-import { DRAFT_KEY } from "@/pages/submit-edit";
+import { userUpdateInitiative } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
-
-const EDIT_ID_KEY = "k_submit_edit_id";
 
 const STATUS_PAL: Record<string, { c: string; bg: string; b: string }> = {
   "مقترحة":      { c: "var(--k-c-blue)",   bg: "var(--k-c-blue-bg)",   b: "var(--k-c-blue-border)"   },
@@ -44,8 +42,13 @@ const PAL_COLORS = [
 
 export default function UserInitiativePage() {
   const [, setLocation] = useLocation();
-  const { initiative, loading } = useUserInitiativeContext();
+  const { initiative, loading, reload } = useUserInitiativeContext();
   const [showLockedModal, setShowLockedModal] = useState(false);
+  const [editMode, setEditMode] = useState(false);
+  const [editAnswers, setEditAnswers] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [saveSuccess, setSaveSuccess] = useState(false);
   const { t, dir, lang } = useLanguage();
 
   const pal = initiative
@@ -58,33 +61,52 @@ export default function UserInitiativePage() {
 
   const canEdit = initiative?.status === "مقترحة";
 
+  function parseAnswers(): Record<string, { label: string; value: string }> {
+    if (!initiative?.answers) return {};
+    try { return JSON.parse(initiative.answers); } catch { return {}; }
+  }
+
   function handleEditClick() {
     if (!canEdit) {
       setShowLockedModal(true);
       return;
     }
-    try {
-      const parsed: Record<string, { label: string; value: string }> = initiative?.answers
-        ? JSON.parse(initiative.answers)
-        : {};
-      const draftAnswers: Record<string, string> = {};
-      for (const [k, v] of Object.entries(parsed)) {
-        draftAnswers[k] = typeof v === "object" ? (v.value ?? "") : String(v);
-      }
-      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ answers: draftAnswers }));
-      sessionStorage.setItem(EDIT_ID_KEY, String(initiative!.id));
-    } catch {
-      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ answers: {} }));
-      if (initiative) sessionStorage.setItem(EDIT_ID_KEY, String(initiative.id));
+    const parsed = parseAnswers();
+    const stringMap: Record<string, string> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      stringMap[k] = typeof v === "object" ? (v.value ?? "") : String(v);
     }
-    setLocation("/submit/edit");
+    setEditAnswers(stringMap);
+    setSaveError("");
+    setEditMode(true);
   }
 
-  let answers: Record<string, { label: string; value: string }> = {};
-  if (initiative?.answers) {
-    try { answers = JSON.parse(initiative.answers); } catch {}
+  async function handleSave() {
+    if (!initiative) return;
+    setSaving(true);
+    setSaveError("");
+    try {
+      const parsed = parseAnswers();
+      const updated: Record<string, { label: string; value: string }> = {};
+      for (const [k, v] of Object.entries(parsed)) {
+        updated[k] = {
+          label: typeof v === "object" ? (v.label ?? k) : k,
+          value: editAnswers[k] ?? (typeof v === "object" ? v.value : String(v)) ?? "",
+        };
+      }
+      await userUpdateInitiative(initiative.id, { answers: JSON.stringify(updated) });
+      await reload();
+      setEditMode(false);
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 3500);
+    } catch {
+      setSaveError(t("userInit.saveFailed"));
+    } finally {
+      setSaving(false);
+    }
   }
 
+  const answers = parseAnswers();
   const answerEntries = Object.entries(answers);
 
   function formatDateLocale(dateStr: string) {
@@ -95,9 +117,40 @@ export default function UserInitiativePage() {
     } catch { return dateStr; }
   }
 
+  const inputStyle: React.CSSProperties = {
+    width: "100%",
+    padding: "0.65rem 0.9rem",
+    background: "var(--k-bg)",
+    border: "1px solid var(--k-border)",
+    borderRadius: "0.65rem",
+    fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+    fontSize: "0.88rem",
+    color: "var(--k-fg)",
+    outline: "none",
+    resize: "vertical" as const,
+    boxSizing: "border-box" as const,
+    direction: "rtl",
+  };
+
   return (
     <div style={{ minHeight: "100vh", background: "var(--k-bg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", display: "flex", flexDirection: "column" }}>
       <Navbar />
+
+      {/* Success banner */}
+      {saveSuccess && (
+        <div style={{
+          position: "fixed", top: "4.5rem", left: "50%", transform: "translateX(-50%)",
+          zIndex: 300, padding: "0.75rem 1.5rem",
+          background: "var(--k-c-teal-bg)", border: "1px solid var(--k-c-teal-border)",
+          borderRadius: "999px", fontSize: "0.88rem", fontWeight: 600,
+          color: "var(--k-c-teal)", boxShadow: "0 4px 20px rgba(0,0,0,0.15)",
+          display: "flex", alignItems: "center", gap: "0.5rem",
+          fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+        }}>
+          ✓ {t("userInit.saveSuccess")}
+        </div>
+      )}
+
       <div style={{ flex: 1, maxWidth: 760, width: "100%", margin: "0 auto", padding: "2.5rem 1.25rem 5rem", direction: dir }}>
 
         <button
@@ -232,6 +285,130 @@ export default function UserInitiativePage() {
         )}
       </div>
 
+      {/* ── In-page Edit Modal ── */}
+      {editMode && initiative && (
+        <div
+          onClick={() => { if (!saving) setEditMode(false); }}
+          style={{
+            position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)",
+            backdropFilter: "blur(4px)",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            zIndex: 200, padding: "1.5rem",
+          }}
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            style={{
+              background: "var(--k-bg)", border: "1px solid var(--k-border)",
+              borderRadius: "1.25rem", padding: "0",
+              maxWidth: 640, width: "100%",
+              maxHeight: "88vh", display: "flex", flexDirection: "column",
+              boxShadow: "0 16px 60px rgba(0,0,0,0.4)",
+              direction: dir,
+            }}
+          >
+            {/* Header */}
+            <div style={{
+              padding: "1.25rem 1.5rem",
+              borderBottom: "1px solid var(--k-border)",
+              display: "flex", alignItems: "center", justifyContent: "space-between",
+              flexShrink: 0,
+            }}>
+              <h2 style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 700, fontSize: "1.1rem", color: "var(--k-fg)", margin: 0 }}>
+                ✏️ {t("userInit.editMode")}
+              </h2>
+              <button
+                onClick={() => setEditMode(false)}
+                disabled={saving}
+                style={{ background: "none", border: "none", cursor: "pointer", color: "var(--k-fg-muted)", fontSize: "1.25rem", padding: "0.2rem", lineHeight: 1 }}
+              >
+                ×
+              </button>
+            </div>
+
+            {/* Scrollable fields */}
+            <div style={{ flex: 1, overflowY: "auto", padding: "1.25rem 1.5rem", display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+              {answerEntries.map(([key, item], idx) => {
+                const labelKey = ANSWER_LABEL_KEYS[key];
+                const displayLabel = labelKey ? t(labelKey) : (item.label ?? key);
+                const isShort = ["q8", "q15"].includes(key);
+                const isFile = key === "q16";
+                if (isFile) return null;
+                return (
+                  <div key={key}>
+                    <label style={{
+                      display: "block", fontSize: "0.78rem", fontWeight: 700,
+                      color: "var(--k-fg-faint)", marginBottom: "0.4rem",
+                      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                    }}>
+                      {String(idx + 1).padStart(2, "0")}. {displayLabel}
+                    </label>
+                    {isShort ? (
+                      <input
+                        type="text"
+                        value={editAnswers[key] ?? ""}
+                        onChange={e => setEditAnswers(prev => ({ ...prev, [key]: e.target.value }))}
+                        style={{ ...inputStyle, resize: undefined }}
+                      />
+                    ) : (
+                      <textarea
+                        rows={3}
+                        value={editAnswers[key] ?? ""}
+                        onChange={e => setEditAnswers(prev => ({ ...prev, [key]: e.target.value }))}
+                        style={inputStyle}
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Footer */}
+            <div style={{
+              padding: "1rem 1.5rem",
+              borderTop: "1px solid var(--k-border)",
+              flexShrink: 0,
+              display: "flex", gap: "0.75rem", justifyContent: "flex-end",
+              flexDirection: dir === "rtl" ? "row-reverse" : "row",
+            }}>
+              {saveError && (
+                <span style={{ flex: 1, fontSize: "0.82rem", color: "var(--k-c-orange)", alignSelf: "center", fontFamily: "'IBM Plex Sans Arabic', sans-serif" }}>
+                  {saveError}
+                </span>
+              )}
+              <button
+                onClick={() => setEditMode(false)}
+                disabled={saving}
+                style={{
+                  padding: "0.65rem 1.5rem", background: "none",
+                  border: "1px solid var(--k-border)", borderRadius: "999px",
+                  fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                  fontSize: "0.9rem", color: "var(--k-fg-muted)", cursor: "pointer", fontWeight: 500,
+                }}
+              >
+                {t("userInit.cancel")}
+              </button>
+              <button
+                onClick={handleSave}
+                disabled={saving}
+                style={{
+                  padding: "0.65rem 1.75rem",
+                  background: saving ? "var(--k-teal-18)" : "var(--k-teal)",
+                  color: saving ? "var(--k-teal)" : "#fff",
+                  border: "none", borderRadius: "999px",
+                  fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                  fontSize: "0.9rem", fontWeight: 700, cursor: saving ? "wait" : "pointer",
+                  transition: "all 150ms",
+                }}
+              >
+                {saving ? "..." : t("userInit.save")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Locked Modal (non-editable status) ── */}
       {showLockedModal && initiative && pal && (
         <div
           onClick={() => setShowLockedModal(false)}
