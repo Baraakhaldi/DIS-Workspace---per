@@ -413,12 +413,16 @@ export async function getMyInitiative(userId: number): Promise<ApiInitiative | n
   return data as ApiInitiative | null;
 }
 
+export class SessionExpiredError extends Error {
+  constructor() { super("session_expired"); this.name = "SessionExpiredError"; }
+}
+
 export async function userUpdateInitiative(id: number, payload: { answers?: string; name?: string; description?: string; category?: string; teamSize?: string; budget?: string }): Promise<ApiInitiative> {
-  return json<ApiInitiative>(
-    await fetch(`${BASE}/initiatives/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json", "x-user-token": getUserToken() },
-      body: JSON.stringify(payload),
-    }),
-  );
+  const res = await fetch(`${BASE}/initiatives/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", "x-user-token": getUserToken() },
+    body: JSON.stringify(payload),
+  });
+  if (res.status === 401) throw new SessionExpiredError();
+  return json<ApiInitiative>(res);
 }
