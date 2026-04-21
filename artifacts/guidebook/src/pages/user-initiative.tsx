@@ -117,6 +117,60 @@ const EDIT_QUESTIONS: EditQuestion[] = [
   { id: "q16", num: 13, labelKey: "submit.q16.q", type: "file",     required: false, descKey: "submit.q16.desc" },
 ];
 
+// ─── Controlled date input component ─────────────────────────────────────────
+
+function DateInputEdit({ value, onChange, hasError }: {
+  value: string;
+  onChange: (v: string) => void;
+  hasError: boolean;
+}) {
+  const { lang } = useLanguage();
+  const parts = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const [day,   setDay]   = useState(parts?.[3] ?? "");
+  const [month, setMonth] = useState(parts?.[2] ?? "");
+  const [year,  setYear]  = useState(parts?.[1] ?? "");
+
+  const bc = hasError ? "rgba(239,68,68,0.5)" : "var(--k-border)";
+  const numSt: React.CSSProperties = {
+    width: 72, padding: "0.6rem 0.5rem", textAlign: "center", direction: "ltr",
+    fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "1rem", color: "var(--k-fg)",
+    background: "var(--k-bg)", border: `1.5px solid ${bc}`, borderRadius: "0.65rem",
+    outline: "none", boxSizing: "border-box", transition: "border-color 0.15s",
+  };
+
+  const emit = (d: string, m: string, y: string) => {
+    if (d && m && y) onChange(`${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`);
+  };
+
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", direction: "ltr" }}>
+      <input
+        type="number" min={1} max={31} value={day}
+        placeholder={lang === "ar" ? "يوم" : "Day"} style={numSt}
+        onChange={e => { setDay(e.target.value); emit(e.target.value, month, year); }}
+        onFocus={e => { e.currentTarget.style.borderColor = "var(--k-teal)"; }}
+        onBlur={e => { e.currentTarget.style.borderColor = bc; }}
+      />
+      <span style={{ color: "var(--k-fg-faint)", fontSize: "1.1rem" }}>/</span>
+      <input
+        type="number" min={1} max={12} value={month}
+        placeholder={lang === "ar" ? "شهر" : "Month"} style={numSt}
+        onChange={e => { setMonth(e.target.value); emit(day, e.target.value, year); }}
+        onFocus={e => { e.currentTarget.style.borderColor = "var(--k-teal)"; }}
+        onBlur={e => { e.currentTarget.style.borderColor = bc; }}
+      />
+      <span style={{ color: "var(--k-fg-faint)", fontSize: "1.1rem" }}>/</span>
+      <input
+        type="number" min={2024} max={2030} value={year}
+        placeholder={lang === "ar" ? "سنة" : "Year"} style={{ ...numSt, width: 100 }}
+        onChange={e => { setYear(e.target.value); emit(day, month, e.target.value); }}
+        onFocus={e => { e.currentTarget.style.borderColor = "var(--k-teal)"; }}
+        onBlur={e => { e.currentTarget.style.borderColor = bc; }}
+      />
+    </div>
+  );
+}
+
 // ─── Shared input styles ──────────────────────────────────────────────────────
 
 const inputBase: React.CSSProperties = {
@@ -211,6 +265,17 @@ export default function UserInitiativePage() {
     if (!missing.includes("q8") && (isNaN(ts) || ts < 10)) {
       missing.push("q8_min");
     }
+    const dateStr = (editAnswers["q15"] ?? "").trim();
+    if (!missing.includes("q15") && dateStr) {
+      const yearNum = parseInt(dateStr.split("-")[0] ?? "", 10);
+      if (isNaN(yearNum) || yearNum < 2024 || yearNum > 2030) {
+        missing.push("q15_range");
+      }
+    }
+    const fileObj = editFileObj;
+    if (fileObj && fileObj.size > 10 * 1024 * 1024) {
+      missing.push("q16_size");
+    }
     return missing;
   }
 
@@ -229,14 +294,14 @@ export default function UserInitiativePage() {
       for (const q of EDIT_QUESTIONS) {
         let value = editAnswers[q.id] ?? "";
         if (q.type === "mcq" && ["q0", "q1", "q2"].includes(q.id)) {
-          value = getMCQLabel(q.id as "q0" | "q1" | "q2", value, lang);
+          value = getMCQLabel(q.id as "q0" | "q1" | "q2", value, "ar");
         }
         answersJson[q.id] = { label: q.id, value };
       }
 
       const getStr = (id: string) => editAnswers[id] ?? "";
       const mcqVal = (id: "q0" | "q1" | "q2") =>
-        getMCQLabel(id, editAnswers[id] ?? "", lang);
+        getMCQLabel(id, editAnswers[id] ?? "", "ar");
 
       await userUpdateInitiative(initiative!.id, {
         answers:     JSON.stringify(answersJson),
@@ -275,7 +340,10 @@ export default function UserInitiativePage() {
   // ─── Question input renderer ─────────────────────────────────────────────
   function renderInput(q: EditQuestion) {
     const value = editAnswers[q.id] ?? "";
-    const hasError = validationErrors.includes(q.id) || (q.id === "q8" && validationErrors.includes("q8_min"));
+    const hasError = validationErrors.includes(q.id)
+      || (q.id === "q8" && validationErrors.includes("q8_min"))
+      || (q.id === "q15" && validationErrors.includes("q15_range"))
+      || (q.id === "q16" && validationErrors.includes("q16_size"));
     const borderColor = hasError ? "var(--k-c-orange)" : "var(--k-border)";
     const focusBorder = hasError ? "var(--k-c-orange)" : "var(--k-teal)";
 
@@ -383,54 +451,21 @@ export default function UserInitiativePage() {
     }
 
     if (q.type === "date") {
-      const parts = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-      const year  = parts?.[1] ?? (value ? value : "");
-      const month = parts?.[2] ?? "";
-      const day   = parts?.[3] ?? "";
-      const emit = (d: string, m: string, y: string) => {
-        if (d && m && y) {
-          const val = `${y}-${m.padStart(2,"0")}-${d.padStart(2,"0")}`;
-          setEditAnswers(prev => ({ ...prev, [q.id]: val }));
-          setValidationErrors(prev => prev.filter(x => x !== q.id));
-        }
-      };
-      const numSt: React.CSSProperties = {
-        width: 72, padding: "0.6rem 0.5rem", textAlign: "center", direction: "ltr",
-        fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "1rem", color: "var(--k-fg)",
-        background: "var(--k-bg)", border: `1.5px solid ${borderColor}`, borderRadius: "0.65rem",
-        outline: "none", boxSizing: "border-box",
-      };
       return (
-        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", direction: "ltr" }}>
-          <input
-            type="number" min={1} max={31} placeholder={lang === "ar" ? "يوم" : "Day"} defaultValue={day || undefined}
-            style={numSt}
-            onChange={e => emit(e.target.value, month, year)}
-            onFocus={e => { e.currentTarget.style.borderColor = "var(--k-teal)"; }}
-            onBlur={e => { e.currentTarget.style.borderColor = borderColor; }}
-          />
-          <span style={{ color: "var(--k-fg-faint)", fontSize: "1.1rem" }}>/</span>
-          <input
-            type="number" min={1} max={12} placeholder={lang === "ar" ? "شهر" : "Month"} defaultValue={month || undefined}
-            style={numSt}
-            onChange={e => emit(day, e.target.value, year)}
-            onFocus={e => { e.currentTarget.style.borderColor = "var(--k-teal)"; }}
-            onBlur={e => { e.currentTarget.style.borderColor = borderColor; }}
-          />
-          <span style={{ color: "var(--k-fg-faint)", fontSize: "1.1rem" }}>/</span>
-          <input
-            type="number" min={2024} max={2030} placeholder={lang === "ar" ? "سنة" : "Year"} defaultValue={year || undefined}
-            style={{ ...numSt, width: 100 }}
-            onChange={e => emit(day, month, e.target.value)}
-            onFocus={e => { e.currentTarget.style.borderColor = "var(--k-teal)"; }}
-            onBlur={e => { e.currentTarget.style.borderColor = borderColor; }}
-          />
-        </div>
+        <DateInputEdit
+          value={value}
+          hasError={hasError}
+          onChange={v => {
+            setEditAnswers(prev => ({ ...prev, [q.id]: v }));
+            setValidationErrors(prev => prev.filter(x => x !== q.id && x !== "q15_range"));
+          }}
+        />
       );
     }
 
     if (q.type === "file") {
       const currentFilename = editAnswers["q16"] ?? "";
+      const fileUrl = initiative?.fileUrl ?? null;
       return (
         <div>
           {currentFilename && (
@@ -442,7 +477,18 @@ export default function UserInitiativePage() {
               fontFamily: "'IBM Plex Sans Arabic', sans-serif",
             }}>
               <span>📄</span>
-              <span style={{ flex: 1, wordBreak: "break-all" }}>{currentFilename}</span>
+              {fileUrl ? (
+                <a
+                  href={fileUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ flex: 1, wordBreak: "break-all", color: "var(--k-teal)", textDecoration: "underline", textDecorationStyle: "dotted" }}
+                >
+                  {currentFilename}
+                </a>
+              ) : (
+                <span style={{ flex: 1, wordBreak: "break-all" }}>{currentFilename}</span>
+              )}
               <span style={{ fontSize: "0.75rem", opacity: 0.7 }}>{t("userInit.currentFile")}</span>
             </div>
           )}
@@ -683,7 +729,10 @@ export default function UserInitiativePage() {
             {/* Scrollable body */}
             <div style={{ flex: 1, overflowY: "auto", padding: "1.25rem 1.5rem", display: "flex", flexDirection: "column", gap: "1.5rem" }}>
               {EDIT_QUESTIONS.map((q, idx) => {
-                const hasError = validationErrors.includes(q.id) || (q.id === "q8" && validationErrors.includes("q8_min"));
+                const hasError = validationErrors.includes(q.id)
+                  || (q.id === "q8" && validationErrors.includes("q8_min"))
+                  || (q.id === "q15" && validationErrors.includes("q15_range"))
+                  || (q.id === "q16" && validationErrors.includes("q16_size"));
                 return (
                   <div key={q.id}>
                     {/* Question label */}
