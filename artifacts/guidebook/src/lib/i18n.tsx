@@ -116,7 +116,7 @@ const translations: Dict = {
   "guidebook.next":         { ar: "التالي",               en: "Next" },
   "guidebook.comingSoon":   { ar: "قريباً",               en: "Coming Soon" },
   "guidebook.locked":       { ar: "مقفل",                 en: "Locked" },
-  "guidebook.badge":        { ar: "منصة القائد في الحدث الأكاديمي", en: "Academic Event Leader Platform" },
+  "guidebook.badge":        { ar: "دليل القادة", en: "Leaders' Guide" },
   "guidebook.hello":        { ar: "أهلاً",               en: "Hello" },
   "guidebook.heroDesc":     { ar: "مرجعك الشامل لقيادة المبادرة الأكاديمية — من التخطيط والتنسيق، إلى إدارة الفريق والتقييم. تصفّح الفصول أدناه للاطلاع على كل مرحلة بالتفصيل.", en: "Your comprehensive reference for leading the academic initiative — from planning and coordination, to team management and evaluation. Browse the chapters below to explore every stage in detail." },
   "guidebook.openAll":      { ar: "فتح الكل",            en: "Expand All" },

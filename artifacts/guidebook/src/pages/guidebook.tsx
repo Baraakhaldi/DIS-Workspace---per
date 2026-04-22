@@ -631,7 +631,6 @@ export default function GuidebookPage() {
       }}
     >
       <Navbar />
-
       {/* ── Hero ── */}
       <div
         style={{
@@ -771,7 +770,7 @@ export default function GuidebookPage() {
                 fontWeight: 600,
                 letterSpacing: "0.04em",
               }}
-            >
+              className="text-[#1aabb5]">
               {t("guidebook.badge")}
             </span>
           </div>
@@ -805,7 +804,6 @@ export default function GuidebookPage() {
           </p>
         </div>
       </div>
-
       {/* ── Chapter accordion list ── */}
       <div
         style={{
