@@ -293,7 +293,7 @@ const translations: Dict = {
   "apply.heroDesc":         { ar: "هذا الدليل يساعدك على فهم الأساسيات قبل تعبئة نموذج المبادرات — من وضوح الفكرة، وتحديد الاحتياج، وبناء الفريق، إلى التفكير في الموارد وما يحدث بعد التقديم.", en: "This guide helps you understand the basics before filling out the initiative form — from idea clarity, identifying the need, and building the team, to thinking about resources and what happens after submission." },
   "apply.startBtn":         { ar: "ابدأ الإطلاع والتقديم", en: "Start Learning & Applying" },
   "apply.regsBtn":          { ar: "اللوائح والضوابط",     en: "Rules & Regulations" },
-  "apply.cardsLabel":       { ar: "ما ستطّلع عليه في هذا الدليل", en: "What This Guide Covers" },
+  "apply.cardsLabel":       { ar: "ما ستطّلع عليه في المقدمة", en: "What This Guide Covers" },
   "apply.reflections":      { ar: "تساؤلات للتفكير",      en: "Reflection Questions" },
   "apply.readyMsg":         { ar: "أنت الآن جاهز للخطوة التالية", en: "You Are Now Ready for the Next Step" },
   "apply.submitBtn":        { ar: "قدّم مبادرتك الآن",    en: "Submit Your Initiative Now" },
