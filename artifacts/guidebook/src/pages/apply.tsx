@@ -540,7 +540,9 @@ export default function ApplyPage() {
       {view === "intro" && (
         <div>
           {/* Hero */}
-          <div style={{ position: "relative", overflow: "hidden", paddingTop: "clamp(3rem, 8vh, 6rem)", paddingBottom: "clamp(3rem, 8vh, 5rem)", textAlign: "center" }}>
+          <div
+            style={{ position: "relative", overflow: "hidden", paddingTop: "clamp(3rem, 8vh, 6rem)", paddingBottom: "clamp(3rem, 8vh, 5rem)", textAlign: "center" }}
+            className="pt-[32.6px] pb-[32.6px]">
             <svg aria-hidden style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", opacity: 0.7 }} viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice">
               <defs>
                 <radialGradient id="rg-b" cx="50%" cy="50%" r="50%">
