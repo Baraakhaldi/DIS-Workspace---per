@@ -101,6 +101,7 @@ const translations: Dict = {
   "home.scroll.s4.tag":     { ar: "الانضمام",      en: "Join" },
   "home.scroll.s4.heading": { ar: "انضم وكن جزءاً من الأثر", en: "Join and Be Part of the Impact" },
   "home.scroll.s4.body":    { ar: "قدّم مبادرتك اليوم وابدأ رحلتك مع فريق متخصص يدعمك في كل خطوة — من الفكرة إلى التنفيذ.", en: "Submit your initiative today and start your journey with a specialized team that supports you every step of the way — from idea to execution." },
+  "home.scroll.cta":        { ar: "قدم الآن!", en: "Apply Now!" },
 
   // ── News ──────────────────────────────────────────────────────────────────
   "news.title":             { ar: "الأخبار والمستجدات",  en: "News & Updates" },
