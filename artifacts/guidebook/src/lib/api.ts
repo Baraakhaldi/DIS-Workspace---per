@@ -97,6 +97,7 @@ export interface CreateInitiativePayload {
   submitterPhone: string;
   submitterStudentId: string;
   answers: string;
+  fileUrl?: string | null;
 }
 
 export interface AdminUpdateInitiativePayload {
@@ -417,7 +418,7 @@ export class SessionExpiredError extends Error {
   constructor() { super("session_expired"); this.name = "SessionExpiredError"; }
 }
 
-export async function userUpdateInitiative(id: number, payload: { answers?: string; name?: string; description?: string; category?: string; teamSize?: string; budget?: string }): Promise<ApiInitiative> {
+export async function userUpdateInitiative(id: number, payload: { answers?: string; name?: string; description?: string; category?: string; teamSize?: string; budget?: string; fileUrl?: string | null }): Promise<ApiInitiative> {
   const res = await fetch(`${BASE}/initiatives/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json", "x-user-token": getUserToken() },

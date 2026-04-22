@@ -1282,9 +1282,27 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
         {initiative.fileUrl && (
           <div>
             <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-fg-faint)", letterSpacing: "0.05em", marginBottom: "0.5rem" }}>{t("admin.attachedFile")}</div>
+            <a
+              href={`/api/storage${initiative.fileUrl}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                display: "inline-flex", alignItems: "center", gap: "0.4rem",
+                marginBottom: "0.6rem",
+                padding: "0.4rem 0.85rem",
+                background: "var(--k-c-teal-bg)", border: "1px solid var(--k-c-teal-border)",
+                borderRadius: "999px", fontSize: "0.78rem", fontWeight: 700,
+                color: "var(--k-teal)", textDecoration: "none",
+              }}
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+              {t("admin.downloadFile") || (lang === "ar" ? "فتح الملف / تحميله" : "Open / Download")}
+            </a>
             <iframe
-              src={initiative.fileUrl}
-              style={{ width: "100%", height: 360, border: "1px solid var(--k-divider)", borderRadius: "0.65rem" }}
+              src={`/api/storage${initiative.fileUrl}`}
+              style={{ width: "100%", height: 360, border: "1px solid var(--k-divider)", borderRadius: "0.65rem", display: "block" }}
               title={t("admin.fileTitle")}
             />
           </div>
