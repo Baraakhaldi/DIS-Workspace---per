@@ -15,6 +15,15 @@ export interface UserSession {
   lastName?: string | null;
   firstNameEn?: string | null;
   lastNameEn?: string | null;
+  avatarUrl?: string | null;
+}
+
+export function resolveAvatarUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  if (url.startsWith("data:")) return url;
+  if (url.startsWith("/objects/")) return `/api/storage${url}`;
+  if (url.startsWith("http")) return url;
+  return null;
 }
 
 export function isUserAuthenticated(): boolean {
@@ -104,6 +113,7 @@ export default function SignInPage() {
         lastName: data.lastName ?? null,
         firstNameEn: data.firstNameEn ?? null,
         lastNameEn: data.lastNameEn ?? null,
+        avatarUrl: data.avatarUrl ?? null,
       };
       localStorage.setItem(USER_KEY, JSON.stringify(session));
       dispatchAuthChange();

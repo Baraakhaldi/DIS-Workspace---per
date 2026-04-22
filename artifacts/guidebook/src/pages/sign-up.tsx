@@ -1,7 +1,7 @@
 import { useState, useRef } from "react";
 import { useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import { registerUser, checkEmail, checkPhone, checkStudentId, loginUser } from "@/lib/api";
+import { registerUser, checkEmail, checkPhone, checkStudentId, loginUser, uploadAvatarFile } from "@/lib/api";
 import { type UserSession, dispatchAuthChange } from "@/pages/sign-in-up";
 import { useTheme } from "@/lib/theme-context";
 import { useLanguage } from "@/lib/i18n";
@@ -73,6 +73,8 @@ export default function SignUpPage() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [gender, setGender]       = useState<"male" | "female" | "">("");
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarTypeError, setAvatarTypeError] = useState("");
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
   const [emailError, setEmailError]   = useState("");
@@ -85,9 +87,14 @@ export default function SignUpPage() {
   function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => setAvatarPreview(ev.target?.result as string);
-    reader.readAsDataURL(file);
+    if (file.type !== "image/png" && file.type !== "image/jpeg") {
+      setAvatarTypeError(t("signup.errAvatarType"));
+      e.target.value = "";
+      return;
+    }
+    setAvatarTypeError("");
+    setAvatarFile(file);
+    setAvatarPreview(URL.createObjectURL(file));
   }
 
   const [studentId, setStudentId] = useState("");
@@ -243,6 +250,17 @@ export default function SignUpPage() {
     setLoading(true);
     setError("");
     try {
+      let resolvedAvatarUrl: string | undefined;
+      if (avatarFile) {
+        try {
+          resolvedAvatarUrl = await uploadAvatarFile(avatarFile);
+        } catch {
+          setError(t("signup.errAvatarUpload"));
+          setLoading(false);
+          return;
+        }
+      }
+
       const categoryRoleMap: Record<string, string> = {
         petroleum: "بتروي",
         visitor: "زائر",
@@ -257,7 +275,7 @@ export default function SignUpPage() {
         password,
         role: category ? (categoryRoleMap[category] ?? category) : undefined,
         gender: gender || undefined,
-        avatarUrl: avatarPreview ?? undefined,
+        avatarUrl: resolvedAvatarUrl,
         studentId: studentId.trim() || undefined,
         graduationYear: gradYear || undefined,
         major: major || undefined,
@@ -265,9 +283,11 @@ export default function SignUpPage() {
         hoursTerm262: hours262 || undefined,
       });
       let token = "";
+      let loginAvatarUrl: string | null = null;
       try {
         const auth = await loginUser(email, password);
         token = auth.token ?? "";
+        loginAvatarUrl = auth.avatarUrl ?? null;
       } catch {
       }
       const session: UserSession = {
@@ -280,6 +300,7 @@ export default function SignUpPage() {
         lastName: lastName.trim() || null,
         firstNameEn: firstNameEn.trim() || null,
         lastNameEn: lastNameEn.trim() || null,
+        avatarUrl: loginAvatarUrl ?? user.avatarUrl ?? null,
       };
       localStorage.setItem(USER_KEY, JSON.stringify(session));
       dispatchAuthChange();
@@ -722,11 +743,16 @@ export default function SignUpPage() {
                       </svg>
                     )}
                   </button>
-                  <input ref={avatarInputRef} type="file" accept="image/*"
+                  <input ref={avatarInputRef} type="file" accept="image/png,image/jpeg"
                     onChange={handleAvatarChange} style={{ display: "none" }} />
                   <span style={{ fontSize: "0.76rem", color: "var(--k-fg-50)" }}>
                     {avatarPreview ? t("signup.changePhoto") : t("signup.addPhoto")}
                   </span>
+                  {avatarTypeError && (
+                    <span style={{ fontSize: "0.76rem", color: "var(--k-c-orange)", textAlign: "center" }}>
+                      {avatarTypeError}
+                    </span>
+                  )}
                 </div>
 
                 {/* Name — Arabic row */}

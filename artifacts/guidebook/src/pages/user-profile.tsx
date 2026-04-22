@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { Navbar } from "@/components/Navbar";
-import { getUserSession, type UserSession } from "@/pages/sign-in-up";
-import { fetchUserById, updateUserSelf, type ApiUser } from "@/lib/api";
+import { getUserSession, resolveAvatarUrl, type UserSession } from "@/pages/sign-in-up";
+import { fetchUserById, updateUserSelf, uploadAvatarFile, type ApiUser } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/lib/i18n";
 
@@ -40,6 +40,11 @@ export default function UserProfilePage() {
   const [hoursTerm262,   setHoursTerm262]   = useState("");
   const [studentId,      setStudentId]      = useState("");
   const [errors,         setErrors]         = useState<Record<string, string>>({});
+  const [avatarPreview,  setAvatarPreview]  = useState<string | null>(null);
+  const [avatarFile,     setAvatarFile]     = useState<File | null>(null);
+  const [avatarTypeErr,  setAvatarTypeErr]  = useState("");
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
 
   const inputStyle: React.CSSProperties = {
     padding: "0.72rem 0.95rem",
@@ -104,11 +109,44 @@ export default function UserProfilePage() {
     return Object.keys(e).length === 0;
   }
 
+  function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.type !== "image/png" && file.type !== "image/jpeg") {
+      setAvatarTypeErr(dir === "rtl" ? "يُسمح فقط بصور PNG و JPG" : "Only PNG and JPG images are allowed");
+      setAvatarFile(null);
+      setAvatarPreview(prev => { if (prev) URL.revokeObjectURL(prev); return null; });
+      e.target.value = "";
+      return;
+    }
+    setAvatarTypeErr("");
+    setAvatarFile(file);
+    setAvatarPreview(prev => {
+      if (prev) URL.revokeObjectURL(prev);
+      return URL.createObjectURL(file);
+    });
+  }
+
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     if (!validate() || !session?.id) return;
     setSaving(true);
     try {
+      let newAvatarUrl: string | null | undefined;
+      if (avatarFile) {
+        setUploadingAvatar(true);
+        try {
+          newAvatarUrl = await uploadAvatarFile(avatarFile);
+        } catch {
+          toast({ title: dir === "rtl" ? "فشل رفع الصورة" : "Avatar upload failed", description: "", variant: "destructive" });
+          setSaving(false);
+          setUploadingAvatar(false);
+          return;
+        } finally {
+          setUploadingAvatar(false);
+        }
+      }
+
       const updated = await updateUserSelf(session.id, {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
@@ -121,8 +159,10 @@ export default function UserProfilePage() {
         hoursTerm261: hoursTerm261 || null,
         hoursTerm262: hoursTerm262 || null,
         studentId: studentId || null,
+        ...(newAvatarUrl !== undefined ? { avatarUrl: newAvatarUrl } : {}),
       });
       setUser(updated);
+      setAvatarFile(null);
       const newName = `${updated.firstName} ${updated.lastName}`.trim();
       const newSession = {
         ...session,
@@ -131,6 +171,7 @@ export default function UserProfilePage() {
         lastName: updated.lastName ?? null,
         firstNameEn: updated.firstNameEn ?? null,
         lastNameEn: updated.lastNameEn ?? null,
+        avatarUrl: updated.avatarUrl ?? session.avatarUrl ?? null,
       };
       localStorage.setItem(USER_KEY, JSON.stringify(newSession));
       setSession(newSession);
@@ -175,6 +216,60 @@ export default function UserProfilePage() {
           <div style={{ color: "var(--k-fg-faint)", textAlign: "center", padding: "3rem" }}>{t("common.loading")}</div>
         ) : (
           <form onSubmit={handleSave} style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+
+            {/* Avatar upload section */}
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.65rem", paddingBottom: "0.5rem" }}>
+              {(() => {
+                const currentImgSrc = avatarPreview || resolveAvatarUrl(user?.avatarUrl ?? session?.avatarUrl);
+                const initLetter = ((user?.firstNameEn || user?.firstName || session?.email || "?")[0] ?? "?").toUpperCase();
+                return (
+                  <div style={{ position: "relative", display: "inline-block" }}>
+                    {currentImgSrc ? (
+                      <img src={currentImgSrc} alt=""
+                        style={{ width: 80, height: 80, borderRadius: "50%", objectFit: "cover", border: "2px solid var(--k-teal-30)", display: "block" }} />
+                    ) : (
+                      <div style={{
+                        width: 80, height: 80, borderRadius: "50%",
+                        background: "var(--k-teal-18)", border: "2px solid var(--k-teal-30)",
+                        display: "flex", alignItems: "center", justifyContent: "center",
+                        fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800,
+                        fontSize: "1.8rem", color: "var(--k-teal)",
+                      }}>
+                        {initLetter}
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => avatarInputRef.current?.click()}
+                      style={{
+                        position: "absolute", bottom: 0, right: 0,
+                        width: 26, height: 26, borderRadius: "50%",
+                        background: "var(--k-teal)", border: "2px solid var(--k-bg-2)",
+                        display: "flex", alignItems: "center", justifyContent: "center",
+                        cursor: "pointer", padding: 0,
+                      }}
+                    >
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
+                        <path d="M12 5v14M5 12h14" stroke="#fff" strokeWidth="2.5" strokeLinecap="round"/>
+                      </svg>
+                    </button>
+                  </div>
+                );
+              })()}
+              <input ref={avatarInputRef} type="file" accept="image/png,image/jpeg"
+                onChange={handleAvatarChange} style={{ display: "none" }} />
+              <span style={{ fontSize: "0.76rem", color: "var(--k-fg-50)" }}>
+                {dir === "rtl" ? "PNG أو JPG فقط" : "PNG or JPG only"}
+              </span>
+              {avatarTypeErr && (
+                <span style={{ fontSize: "0.76rem", color: "var(--k-c-orange)" }}>{avatarTypeErr}</span>
+              )}
+              {avatarFile && !avatarTypeErr && (
+                <span style={{ fontSize: "0.76rem", color: "var(--k-teal)" }}>
+                  {dir === "rtl" ? "سيتم رفع الصورة عند الحفظ" : "Image will be uploaded when you save"}
+                </span>
+              )}
+            </div>
 
             {/* Arabic name row */}
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>

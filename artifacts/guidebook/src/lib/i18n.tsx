@@ -943,6 +943,8 @@ const translations: Dict = {
   "signup.asVisitor":           { ar: "بيانات حسابك كزائر",                   en: "Your account details as a visitor" },
   "signup.changePhoto":         { ar: "اضغط لتغيير الصورة",                   en: "Click to change photo" },
   "signup.addPhoto":            { ar: "إضافة صورة (اختياري)",                 en: "Add photo (optional)" },
+  "signup.errAvatarType":       { ar: "يُسمح فقط بصور PNG و JPG",             en: "Only PNG and JPG images are allowed" },
+  "signup.errAvatarUpload":     { ar: "فشل رفع الصورة، حاول مرة أخرى",       en: "Failed to upload avatar, please try again" },
   "signup.firstName":           { ar: "الاسم الأول",                          en: "First Name" },
   "signup.lastName":            { ar: "اسم العائلة",                          en: "Last Name" },
   "signup.firstNamePh":         { ar: "محمد",                                 en: "John" },

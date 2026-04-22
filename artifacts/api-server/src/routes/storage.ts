@@ -10,6 +10,44 @@ import { ObjectPermission } from "../lib/objectAcl";
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
 
+const ALLOWED_AVATAR_TYPES = ["image/png", "image/jpeg"];
+
+/**
+ * POST /storage/avatars/request-url
+ *
+ * Avatar-specific presigned URL endpoint with server-side MIME type enforcement.
+ * Only image/png and image/jpeg are accepted.
+ */
+router.post("/storage/avatars/request-url", async (req: Request, res: Response) => {
+  const parsed = RequestUploadUrlBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Missing or invalid required fields" });
+    return;
+  }
+
+  const { contentType } = parsed.data;
+  if (!ALLOWED_AVATAR_TYPES.includes(contentType)) {
+    res.status(422).json({ error: "Avatar must be a PNG or JPEG image" });
+    return;
+  }
+
+  try {
+    const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+    const objectPath = objectStorageService.normalizeObjectEntityPath(uploadURL);
+
+    res.json(
+      RequestUploadUrlResponse.parse({
+        uploadURL,
+        objectPath,
+        metadata: { name: parsed.data.name, size: parsed.data.size, contentType },
+      }),
+    );
+  } catch (error) {
+    req.log.error({ err: error }, "Error generating avatar upload URL");
+    res.status(500).json({ error: "Failed to generate upload URL" });
+  }
+});
+
 /**
  * POST /storage/uploads/request-url
  *
