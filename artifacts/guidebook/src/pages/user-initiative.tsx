@@ -269,13 +269,15 @@ export default function UserInitiativePage() {
     setEditFileObj(file);
     setEditFileDisplayName(file.name);
     setEditFileUrl(null);
-    setEditAnswers(prev => ({ ...prev, q16: file.name }));
     setFileUploading(true);
     const result = await uploadEditFile(file);
     setFileUploading(false);
     if (result) {
       setEditFileUrl(result.objectPath);
+      setEditAnswers(prev => ({ ...prev, q16: file.name }));
     } else {
+      setEditFileDisplayName("");
+      setEditFileObj(null);
       setFileUploadError(lang === "ar" ? "فشل رفع الملف. حاول مرة أخرى." : "Upload failed. Please try again.");
     }
   }
@@ -715,7 +717,7 @@ export default function UserInitiativePage() {
                           {displayLabel}
                         </div>
                         <div style={{ fontSize: "0.9rem", color: "var(--k-fg)", lineHeight: 1.6, wordBreak: "break-word" }}>
-                          {key === "q16" && item.value && item.value.startsWith("/objects/") && initiative?.fileUrl ? (
+                          {key === "q16" && initiative?.fileUrl ? (
                             <a
                               href={`/api/storage${initiative.fileUrl}`}
                               target="_blank"

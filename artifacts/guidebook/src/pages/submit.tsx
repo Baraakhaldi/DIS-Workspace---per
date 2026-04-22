@@ -503,9 +503,20 @@ function ContactInput({ value, onChange }: { value: string; onChange: (v: string
 
 // ─── File upload input ────────────────────────────────────────────────────────
 
-function FileInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function FileInput({
+  value,
+  onChange,
+  onPathUploaded,
+  alreadyUploaded,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  onPathUploaded?: (objectPath: string) => void;
+  alreadyUploaded?: boolean;
+}) {
   const { t, lang } = useLanguage();
   const [filename, setFilename] = useState("");
+  const [uploadSuccess, setUploadSuccess] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [sizeError, setSizeError] = useState("");
   const [uploadError, setUploadError] = useState("");
@@ -520,19 +531,23 @@ function FileInput({ value, onChange }: { value: string; onChange: (v: string) =
     }
     setSizeError("");
     setUploadError("");
+    setUploadSuccess(false);
     setFilename(file.name);
     onChange("");
     const result = await uploadFile(file);
     if (result) {
-      onChange(result.objectPath);
+      onChange(file.name);
+      onPathUploaded?.(result.objectPath);
+      setUploadSuccess(true);
     } else {
       setUploadError(lang === "ar" ? "فشل رفع الملف. حاول مرة أخرى." : "Upload failed. Please try again.");
       onChange("");
+      setFilename("");
     }
   };
 
-  const hasFile = filename || (value && !value.startsWith("/objects/"));
-  const displayName = filename || (hasFile ? value : "");
+  const showSuccess = (uploadSuccess || alreadyUploaded) && !isUploading;
+  const displayName = filename || value || "";
 
   return (
     <>
@@ -582,7 +597,7 @@ function FileInput({ value, onChange }: { value: string; onChange: (v: string) =
             background: "var(--k-c-teal-bg)", border: "1.5px solid var(--k-c-teal-border)",
             display: "flex", alignItems: "center", justifyContent: "center",
           }}>
-            {value && value.startsWith("/objects/") ? (
+            {showSuccess ? (
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
                 <path d="M20 6L9 17l-5-5" stroke="var(--k-teal)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
               </svg>
@@ -2030,6 +2045,8 @@ export default function SubmitPage() {
                 <FileInput
                   value={getStringAnswer(currentQ.id)}
                   onChange={v => setAnswer(currentQ.id, v)}
+                  onPathUploaded={objectPath => setAnswer("__q16_path", objectPath)}
+                  alreadyUploaded={!!getStringAnswer("__q16_path")}
                 />
               )}
             </div>
