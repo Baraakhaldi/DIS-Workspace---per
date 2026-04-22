@@ -13,6 +13,7 @@ import {
 import { getUserSession, signOut, getDisplayName, getDisplayInitial, resolveAvatarUrl, type UserSession } from "@/pages/sign-in-up";
 import { useUserInitiativeContext } from "@/contexts/UserInitiativeContext";
 import { useLanguage } from "@/lib/i18n";
+import { useTheme } from "@/lib/theme-context";
 
 interface NavItem {
   label: string;
@@ -49,6 +50,7 @@ export function Navbar({ items }: NavbarProps) {
   const dropRef = useRef<HTMLDivElement>(null);
   const { initiative } = useUserInitiativeContext();
   const { t } = useLanguage();
+  const { isDark } = useTheme();
 
   useEffect(() => {
     setSession(getUserSession());
@@ -113,7 +115,7 @@ export function Navbar({ items }: NavbarProps) {
       <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexShrink: 0 }}>
         <Link href="/" style={{ cursor: "pointer", display: "block", lineHeight: 0 }}>
           <img
-            src="/logo-sid.png"
+            src={isDark ? "/logo-dark.png" : "/logo-light.png"}
             alt="Student Initiative Department"
             style={{ height: 38, width: "auto", display: "block" }}
           />

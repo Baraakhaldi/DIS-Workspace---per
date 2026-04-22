@@ -857,7 +857,7 @@ export default function Home() {
                     {t("home.footer.copy")}
                   </span>
                   <img
-                    src="/logo-sid.png"
+                    src={isDark ? "/logo-dark.png" : "/logo-light.png"}
                     alt=""
                     style={{ height: 26, opacity: 0.35 }}
                   />
