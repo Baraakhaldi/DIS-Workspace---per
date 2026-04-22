@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Navbar } from "@/components/Navbar";
 import { getUserSession } from "@/pages/sign-in-up";
 import { useLanguage } from "@/lib/i18n";
+import { useIsMobile } from "@/lib/useIsMobile";
 
 // ─── PAL 7-colour rotating palette ────────────────────────────────────────────
 
@@ -568,6 +569,7 @@ export default function GuidebookPage() {
   const { t, dir, lang } = useLanguage();
   const CHAPTERS = getChapters(t);
 
+  const isMobile = useIsMobile();
   const [session, setSession] = useState<ReturnType<typeof getUserSession>>(getUserSession);
 
   useEffect(() => {
@@ -644,6 +646,7 @@ export default function GuidebookPage() {
         background: "var(--k-bg)",
         fontFamily: "'IBM Plex Sans Arabic', sans-serif",
         color: "var(--k-fg)",
+        overflowX: "hidden",
       }}
     >
       <Navbar />
@@ -754,7 +757,7 @@ export default function GuidebookPage() {
             zIndex: 2,
             maxWidth: 700,
             margin: "0 auto",
-            padding: "0 1.5rem",
+            padding: isMobile ? "0 1rem" : "0 1.5rem",
           }}
         >
           {/* Teal badge */}
@@ -825,7 +828,7 @@ export default function GuidebookPage() {
         style={{
           maxWidth: 900,
           margin: "0 auto",
-          padding: "0 1.5rem 5rem",
+          padding: isMobile ? "0 0.75rem 5rem" : "0 1.5rem 5rem",
         }}
       >
         <div
@@ -883,7 +886,7 @@ export default function GuidebookPage() {
             const isLast = chIdx === CHAPTERS.length - 1;
             return (
               <div key={chapter.num}>
-                <div style={{ padding: "0 1.5rem" }}>
+                <div style={{ padding: isMobile ? "0 0.75rem" : "0 1.5rem" }}>
                   <ChapterAccordion
                     chapter={chapter}
                     isOpen={openChapters.has(chapter.num)}

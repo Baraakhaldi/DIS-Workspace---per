@@ -5,6 +5,7 @@ import { getUserSession, resolveAvatarUrl, type UserSession } from "@/pages/sign
 import { fetchUserById, updateUserSelf, uploadAvatarFile, type ApiUser } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/lib/i18n";
+import { useIsMobile } from "@/lib/useIsMobile";
 
 const USER_KEY = "k_user_auth";
 
@@ -45,6 +46,8 @@ export default function UserProfilePage() {
   const [avatarTypeErr,  setAvatarTypeErr]  = useState("");
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
+
+  const isMobile = useIsMobile();
 
   const inputStyle: React.CSSProperties = {
     padding: "0.72rem 0.95rem",
@@ -193,7 +196,7 @@ export default function UserProfilePage() {
   );
 
   return (
-    <div style={{ minHeight: "100vh", background: "var(--k-bg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", display: "flex", flexDirection: "column" }}>
+    <div style={{ minHeight: "100vh", background: "var(--k-bg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", display: "flex", flexDirection: "column", overflowX: "hidden" }}>
       <Navbar />
       <div style={{ flex: 1, maxWidth: 620, width: "100%", margin: "0 auto", padding: "2.5rem 1.25rem 5rem", direction: dir }}>
 
@@ -272,7 +275,7 @@ export default function UserProfilePage() {
             </div>
 
             {/* Arabic name row */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+            <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: "0.75rem" }}>
               {fieldGroup(t("signUp.firstName"), "firstName",
                 <input value={firstName}
                   onChange={e => setFirstName(e.target.value)}
@@ -304,7 +307,7 @@ export default function UserProfilePage() {
             </div>
 
             {/* English name row */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+            <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: "0.75rem" }}>
               {fieldGroup(t("profile.firstNameEn"), "firstNameEn",
                 <input value={firstNameEn}
                   onChange={e => setFirstNameEn(e.target.value)}
@@ -377,7 +380,7 @@ export default function UserProfilePage() {
               <input value={graduationYear} onChange={e => setGraduationYear(e.target.value)} placeholder={dir === "rtl" ? "مثال: 2026" : "e.g. 2026"} style={{ ...inputStyle, direction: "ltr", textAlign: dir === "rtl" ? "right" : "left" }} />
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+            <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: "0.75rem" }}>
               <div style={{ display: "flex", flexDirection: "column" }}>
                 <label style={labelStyle}>{dir === "rtl" ? "ساعات الفصل 261" : "Term 261 Hours"}</label>
                 <input value={hoursTerm261} onChange={e => setHoursTerm261(e.target.value)} placeholder={dir === "rtl" ? "عدد الساعات" : "Hours"} style={{ ...inputStyle, direction: "ltr", textAlign: dir === "rtl" ? "right" : "left" }} />
