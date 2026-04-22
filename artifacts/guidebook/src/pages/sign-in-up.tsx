@@ -149,7 +149,7 @@ export default function SignInPage() {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        padding: "2rem",
+        padding: "clamp(1rem, 5vw, 2rem)",
       }}
     >
       <div style={{
@@ -158,7 +158,7 @@ export default function SignInPage() {
         background: "var(--k-bg-2)",
         border: "1px solid var(--k-divider)",
         borderRadius: "1.35rem",
-        padding: "2.5rem",
+        padding: "clamp(1.25rem, 5vw, 2.5rem)",
         display: "flex",
         flexDirection: "column",
         gap: "1.6rem",

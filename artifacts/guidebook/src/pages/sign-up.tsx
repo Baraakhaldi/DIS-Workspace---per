@@ -392,7 +392,7 @@ export default function SignUpPage() {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        padding: "2rem",
+        padding: "clamp(1rem, 5vw, 2rem)",
         position: "relative",
       }}
     >
