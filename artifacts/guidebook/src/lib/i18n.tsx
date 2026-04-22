@@ -290,7 +290,7 @@ const translations: Dict = {
   "apply.slide.of":         { ar: "من",                    en: "of" },
   "apply.badge":            { ar: "قسم المبادرات الطلابية — KFUPM", en: "Student Initiatives Department — KFUPM" },
   "apply.heroTitle":        { ar: "قبل أن تبدأ في التقديم", en: "Before You Apply" },
-  "apply.heroDesc":         { ar: "هذا الدليل يساعدك على فهم الأساسيات قبل تعبئة نموذج المبادرات — من وضوح الفكرة، وتحديد الاحتياج، وبناء الفريق، إلى التفكير في الموارد وما يحدث بعد التقديم.", en: "This guide helps you understand the basics before filling out the initiative form — from idea clarity, identifying the need, and building the team, to thinking about resources and what happens after submission." },
+  "apply.heroDesc":         { ar: "هذه المقدمة  تساعدك على فهم الأساسيات قبل تعبئة نموذج المبادرات — من وضوح الفكرة، وتحديد الاحتياج، وبناء الفريق، إلى التفكير في الموارد وما يحدث بعد التقديم.", en: "This guide helps you understand the basics before filling out the initiative form — from idea clarity, identifying the need, and building the team, to thinking about resources and what happens after submission." },
   "apply.startBtn":         { ar: "ابدأ الإطلاع والتقديم", en: "Start Learning & Applying" },
   "apply.regsBtn":          { ar: "اللوائح والضوابط",     en: "Rules & Regulations" },
   "apply.cardsLabel":       { ar: "ما ستطّلع عليه في المقدمة", en: "What This Guide Covers" },
