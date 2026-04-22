@@ -6,7 +6,6 @@ import { cn } from "@/lib/utils";
 
 import { BlockRenderer } from "@/components/block-renderer";
 import ScrollStorySection from "@/components/scroll-story-section";
-import { AmbientBlobs } from "@/components/ambient-blobs";
 import { Navbar } from "@/components/Navbar";
 import { useTheme } from "@/lib/theme-context";
 import { fetchSlides } from "@/lib/api";
@@ -44,115 +43,13 @@ function AmbientBackground() {
   return (
     <div className="fixed inset-0 overflow-hidden pointer-events-none" aria-hidden style={{ zIndex: 0 }}>
 
-      {/* Base fill — always present, CSS-transitions with the theme class */}
-      <div className="absolute inset-0" style={{ background: "var(--k-bg)" }} />
-
-      {/* ── LIGHT mode overlay — fades out when dark ── */}
-      <div
-        className="absolute inset-0"
-        style={{
-          opacity: isDark ? 0 : 1,
-          transition: "opacity 0.45s ease",
-          background: "radial-gradient(ellipse at 30% 20%, rgba(17,95,102,0.06) 0%, transparent 60%)",
-          pointerEvents: "none",
-        }}
-      />
-
-      {/* ── DARK mode layer — fades out when light ── */}
-      <div
-        className="absolute inset-0"
-        style={{
-          opacity: isDark ? 1 : 0,
-          transition: "opacity 0.45s ease",
-          pointerEvents: "none",
-        }}
-      >
-        {/* CSS-animated gaussian blobs */}
-        <AmbientBlobs />
-
-        {/* SVG orbital + radial glow layer */}
-        <svg
-          aria-hidden
-          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", opacity: 0.65 }}
-          viewBox="0 0 1440 900"
-          preserveAspectRatio="xMidYMid slice"
-        >
-          <defs>
-            <radialGradient id="hbg-blue" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="var(--k-c-blue)" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="var(--k-c-blue)" stopOpacity="0" />
-            </radialGradient>
-            <radialGradient id="hbg-purple" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="var(--k-c-purple)" stopOpacity="0.18" />
-              <stop offset="100%" stopColor="var(--k-c-purple)" stopOpacity="0" />
-            </radialGradient>
-            <radialGradient id="hbg-teal" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="var(--k-c-teal)" stopOpacity="0.20" />
-              <stop offset="100%" stopColor="var(--k-c-teal)" stopOpacity="0" />
-            </radialGradient>
-            <radialGradient id="hbg-amber" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="var(--k-c-amber)" stopOpacity="0.13" />
-              <stop offset="100%" stopColor="var(--k-c-amber)" stopOpacity="0" />
-            </radialGradient>
-            <radialGradient id="hbg-indigo" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="var(--k-c-indigo)" stopOpacity="0.14" />
-              <stop offset="100%" stopColor="var(--k-c-indigo)" stopOpacity="0" />
-            </radialGradient>
-          </defs>
-          <ellipse cx="720" cy="380" rx="620" ry="340" fill="url(#hbg-blue)" />
-          <ellipse cx="180" cy="200" rx="280" ry="220" fill="url(#hbg-purple)" />
-          <ellipse cx="1260" cy="500" rx="280" ry="210" fill="url(#hbg-teal)" />
-          <ellipse cx="1050" cy="120" rx="210" ry="140" fill="url(#hbg-amber)" />
-          <ellipse cx="300" cy="700" rx="240" ry="180" fill="url(#hbg-indigo)" />
-          {Array.from({ length: 12 }).map((_, row) =>
-            Array.from({ length: 22 }).map((_, col) => {
-              const dotColors = ["var(--k-c-blue)", "var(--k-c-purple)", "var(--k-c-teal)", "var(--k-c-amber)", "var(--k-c-orange)", "var(--k-c-pink)"];
-              return (
-                <circle key={`${row}-${col}`} cx={col * 68 + 34} cy={row * 76 + 38} r="1.3" fill={dotColors[(row + col) % dotColors.length]} opacity={0.12} />
-              );
-            })
-          )}
-          <circle cx="720" cy="450" r="220" stroke="var(--k-c-blue)" strokeWidth="0.8" fill="none" opacity="0.18" strokeDasharray="5 12">
-            <animateTransform attributeName="transform" type="rotate" from="0 720 450" to="360 720 450" dur="70s" repeatCount="indefinite" />
-          </circle>
-          <circle cx="720" cy="450" r="350" stroke="var(--k-c-purple)" strokeWidth="0.5" fill="none" opacity="0.12" strokeDasharray="7 16">
-            <animateTransform attributeName="transform" type="rotate" from="360 720 450" to="0 720 450" dur="110s" repeatCount="indefinite" />
-          </circle>
-          <circle cx="720" cy="450" r="480" stroke="var(--k-c-teal)" strokeWidth="0.4" fill="none" opacity="0.09" strokeDasharray="9 20">
-            <animateTransform attributeName="transform" type="rotate" from="0 720 450" to="360 720 450" dur="150s" repeatCount="indefinite" />
-          </circle>
-        </svg>
-
-        {/* Additional framer-motion soft glows */}
-        <motion.div
-          className="absolute rounded-full"
-          style={{ width: 900, height: 900, top: "-30%", left: "-22%", background: "radial-gradient(circle, rgba(17,95,102,0.14) 0%, transparent 60%)", filter: "blur(120px)" }}
-          animate={{ x: [0, 30, -18, 0], y: [0, -22, 16, 0], scale: [1, 1.05, 0.96, 1] }}
-          transition={{ duration: 11, ease: "easeInOut", repeat: Infinity, repeatType: "mirror" }}
-        />
-        <motion.div
-          className="absolute rounded-full"
-          style={{ width: 700, height: 700, bottom: "-18%", right: "-14%", background: "radial-gradient(circle, rgba(26,171,181,0.10) 0%, transparent 60%)", filter: "blur(130px)" }}
-          animate={{ x: [0, -28, 12, 0], y: [0, 20, -12, 0], scale: [1, 0.95, 1.04, 1] }}
-          transition={{ duration: 9, ease: "easeInOut", repeat: Infinity, repeatType: "mirror", delay: 2.2 }}
-        />
-
-        {/* Film grain */}
-        <div
-          className="absolute inset-0"
-          style={{ opacity: 0.055, backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E")`, backgroundSize: "180px 180px", animation: "grain-shift 0.18s steps(1) infinite" }}
-        />
-
-        {/* Top vignette */}
-        <div className="absolute inset-0" style={{ background: "linear-gradient(to bottom, rgba(4,9,10,0.5) 0%, transparent 20%, rgba(4,9,10,0.25) 100%)" }} />
-
-        {/* Waveform */}
-        <div aria-hidden style={{ position: "absolute", bottom: 0, left: "50%", transform: "translateX(-50%)", display: "flex", alignItems: "flex-end", gap: 3, height: 48, pointerEvents: "none", opacity: 0.22 }}>
-          {[0.4,0.7,1,0.6,1.4,0.9,1.6,1.2,0.8,1.5,1,0.6,1.3,0.9,1.1,0.5,1.4,0.8,1,0.6,0.4,0.9,1.3,0.7,0.5,1.1,0.8,1.4,0.6,1].map((h, i) => (
-            <div key={i} style={{ width: 3, height: `${h * 28}px`, borderRadius: 2, background: "var(--k-teal)", animation: `waveform-pulse ${1.2 + (i % 5) * 0.18}s ease-in-out infinite`, animationDelay: `${(i * 0.07) % 1}s` }} />
-          ))}
-        </div>
-      </div>
+      {/* Dark mode: solid black */}
+      {isDark ? (
+        <div className="absolute inset-0" style={{ background: "#000000" }} />
+      ) : (
+        /* Light mode: keep existing base fill */
+        <div className="absolute inset-0" style={{ background: "var(--k-bg)" }} />
+      )}
 
     </div>
   );
