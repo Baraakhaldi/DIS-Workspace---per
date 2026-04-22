@@ -741,6 +741,7 @@ const translations: Dict = {
   "admin.surveyAnswers":      { ar: "إجابات الاستبيان",                  en: "Survey Answers" },
   "admin.attachedFile":       { ar: "الملف المرفق",                      en: "Attached File" },
   "admin.fileTitle":          { ar: "ملف المبادرة",                      en: "Initiative File" },
+  "admin.downloadFile":       { ar: "فتح الملف / تحميله",               en: "Open / Download" },
   "admin.evalForm":           { ar: "نموذج التقييم",                     en: "Evaluation Form" },
   "admin.myEval":             { ar: "تقييمك للطلب",                      en: "Your Evaluation" },
   "admin.loadingEvals":       { ar: "جارٍ تحميل التقييمات…",             en: "Loading evaluations…" },

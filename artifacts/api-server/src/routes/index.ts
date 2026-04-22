@@ -5,6 +5,7 @@ import initiativesRouter from "./initiatives";
 import usersRouter from "./users";
 import adminAuthRouter from "./adminAuth";
 import evaluationsRouter from "./evaluations";
+import storageRouter from "./storage";
 
 const router: IRouter = Router();
 
@@ -14,5 +15,6 @@ router.use(initiativesRouter);
 router.use(usersRouter);
 router.use(adminAuthRouter);
 router.use(evaluationsRouter);
+router.use(storageRouter);
 
 export default router;

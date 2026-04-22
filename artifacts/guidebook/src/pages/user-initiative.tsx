@@ -4,6 +4,7 @@ import { Navbar } from "@/components/Navbar";
 import { useUserInitiativeContext } from "@/contexts/UserInitiativeContext";
 import { userUpdateInitiative, SessionExpiredError } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
+import { useUpload } from "@workspace/object-storage-web";
 
 // ─── Status palette ───────────────────────────────────────────────────────────
 
@@ -206,13 +207,18 @@ export default function UserInitiativePage() {
   const [editMode, setEditMode] = useState(false);
   const [editAnswers, setEditAnswers] = useState<Record<string, string>>({});
   const [editFileObj, setEditFileObj] = useState<File | null>(null);
+  const [editFileUrl, setEditFileUrl] = useState<string | null>(null);
+  const [editFileDisplayName, setEditFileDisplayName] = useState("");
   const [fileError, setFileError] = useState("");
+  const [fileUploading, setFileUploading] = useState(false);
+  const [fileUploadError, setFileUploadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [sessionExpired, setSessionExpired] = useState(false);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [q8Error, setQ8Error] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { uploadFile: uploadEditFile } = useUpload();
 
   const pal = initiative
     ? (STATUS_PAL[initiative.status] ?? { c: "var(--k-fg-muted)", bg: "var(--k-bg-2)", b: "var(--k-divider)" })
@@ -240,7 +246,11 @@ export default function UserInitiativePage() {
     }
     setEditAnswers(init);
     setEditFileObj(null);
+    setEditFileUrl(null);
+    setEditFileDisplayName("");
     setFileError("");
+    setFileUploading(false);
+    setFileUploadError("");
     setSaveError("");
     setSessionExpired(false);
     setValidationErrors([]);
@@ -248,15 +258,26 @@ export default function UserInitiativePage() {
     setEditMode(true);
   }
 
-  function handleFileChange(file: File) {
+  async function handleFileChange(file: File) {
     const MAX = 10 * 1024 * 1024;
     if (file.size > MAX) {
       setFileError(t("userInit.fileSizeError"));
       return;
     }
     setFileError("");
+    setFileUploadError("");
     setEditFileObj(file);
+    setEditFileDisplayName(file.name);
+    setEditFileUrl(null);
     setEditAnswers(prev => ({ ...prev, q16: file.name }));
+    setFileUploading(true);
+    const result = await uploadEditFile(file);
+    setFileUploading(false);
+    if (result) {
+      setEditFileUrl(result.objectPath);
+    } else {
+      setFileUploadError(lang === "ar" ? "فشل رفع الملف. حاول مرة أخرى." : "Upload failed. Please try again.");
+    }
   }
 
   function validate(): string[] {
@@ -324,6 +345,7 @@ export default function UserInitiativePage() {
         category:    mcqVal("q0") || mcqVal("q1") || "other",
         teamSize:    getStr("q8") || (lang === "ar" ? "غير محدد" : "Unspecified"),
         budget:      getStr("q10") || (lang === "ar" ? "غير محدد" : "Unspecified"),
+        ...(editFileUrl ? { fileUrl: editFileUrl } : {}),
       });
       await reload();
       setEditMode(false);
@@ -478,11 +500,14 @@ export default function UserInitiativePage() {
     }
 
     if (q.type === "file") {
-      const currentFilename = editAnswers["q16"] ?? "";
-      const fileUrl = initiative?.fileUrl ?? null;
+      const storedFilename = editAnswers["q16"] ?? "";
+      const displayName = editFileDisplayName || (storedFilename && !storedFilename.startsWith("/objects/") ? storedFilename : (storedFilename.startsWith("/objects/") ? (lang === "ar" ? "الملف الحالي" : "Current file") : ""));
+      const currentFileUrl = editFileUrl
+        ? `/api/storage${editFileUrl}`
+        : (initiative?.fileUrl ? `/api/storage${initiative.fileUrl}` : null);
       return (
         <div>
-          {currentFilename && (
+          {(displayName || storedFilename) && (
             <div style={{
               display: "flex", alignItems: "center", gap: "0.5rem",
               padding: "0.6rem 0.9rem", marginBottom: "0.75rem",
@@ -491,38 +516,57 @@ export default function UserInitiativePage() {
               fontFamily: "'IBM Plex Sans Arabic', sans-serif",
             }}>
               <span>📄</span>
-              {fileUrl ? (
+              {currentFileUrl ? (
                 <a
-                  href={fileUrl}
+                  href={currentFileUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{ flex: 1, wordBreak: "break-all", color: "var(--k-teal)", textDecoration: "underline", textDecorationStyle: "dotted" }}
                 >
-                  {currentFilename}
+                  {displayName || storedFilename}
                 </a>
               ) : (
-                <span style={{ flex: 1, wordBreak: "break-all" }}>{currentFilename}</span>
+                <span style={{ flex: 1, wordBreak: "break-all" }}>{displayName || storedFilename}</span>
               )}
-              <span style={{ fontSize: "0.75rem", opacity: 0.7 }}>{t("userInit.currentFile")}</span>
+              {fileUploading && (
+                <span style={{ fontSize: "0.75rem", color: "var(--k-fg-faint)", flexShrink: 0 }}>
+                  {lang === "ar" ? "جارٍ الرفع…" : "Uploading…"}
+                </span>
+              )}
+              {!fileUploading && editFileUrl && (
+                <span style={{ fontSize: "0.75rem", color: "var(--k-teal)", flexShrink: 0 }}>✓</span>
+              )}
+              {!fileUploading && !editFileUrl && storedFilename && (
+                <span style={{ fontSize: "0.75rem", opacity: 0.7, flexShrink: 0 }}>{t("userInit.currentFile")}</span>
+              )}
             </div>
           )}
           <div
-            onClick={() => fileInputRef.current?.click()}
+            onClick={() => !fileUploading && fileInputRef.current?.click()}
             onDragOver={e => { e.preventDefault(); }}
-            onDrop={e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) handleFileChange(f); }}
+            onDrop={e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) void handleFileChange(f); }}
             style={{
               padding: "1.25rem", border: `1.5px dashed ${fileError ? "var(--k-c-orange)" : "var(--k-border)"}`,
-              borderRadius: "0.75rem", cursor: "pointer", textAlign: "center",
+              borderRadius: "0.75rem", cursor: fileUploading ? "wait" : "pointer", textAlign: "center",
               background: "var(--k-bg-2)", transition: "border-color 0.15s",
               fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+              opacity: fileUploading ? 0.65 : 1,
             }}
           >
-            <div style={{ fontSize: "1.5rem", marginBottom: "0.35rem" }}>📎</div>
+            <div style={{ fontSize: "1.5rem", marginBottom: "0.35rem" }}>{fileUploading ? "⏳" : "📎"}</div>
             <div style={{ fontSize: "0.85rem", color: "var(--k-fg-muted)" }}>
-              <span style={{ color: "var(--k-teal)", fontWeight: 600 }}>
-                {t("submit.fileChoose")}
-              </span>
-              {" "}{t("submit.fileDrag")}
+              {fileUploading ? (
+                <span style={{ color: "var(--k-teal)", fontWeight: 600 }}>
+                  {lang === "ar" ? "جارٍ رفع الملف…" : "Uploading…"}
+                </span>
+              ) : (
+                <>
+                  <span style={{ color: "var(--k-teal)", fontWeight: 600 }}>
+                    {t("submit.fileChoose")}
+                  </span>
+                  {" "}{t("submit.fileDrag")}
+                </>
+              )}
             </div>
             <div style={{ fontSize: "0.74rem", color: "var(--k-fg-faint)", marginTop: "0.25rem" }}>
               {t("submit.maxFileSize")} · .pdf, .doc, .docx, .pptx, .ppt
@@ -533,11 +577,16 @@ export default function UserInitiativePage() {
             type="file"
             accept=".pdf,.doc,.docx,.pptx,.ppt"
             style={{ display: "none" }}
-            onChange={e => { const f = e.target.files?.[0]; if (f) handleFileChange(f); }}
+            onChange={e => { const f = e.target.files?.[0]; if (f) void handleFileChange(f); }}
           />
           {fileError && (
             <div style={{ fontSize: "0.8rem", color: "var(--k-c-orange)", marginTop: "0.4rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif" }}>
               {fileError}
+            </div>
+          )}
+          {fileUploadError && (
+            <div style={{ fontSize: "0.8rem", color: "var(--k-c-orange)", marginTop: "0.4rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif" }}>
+              ⚠ {fileUploadError}
             </div>
           )}
         </div>
@@ -666,7 +715,18 @@ export default function UserInitiativePage() {
                           {displayLabel}
                         </div>
                         <div style={{ fontSize: "0.9rem", color: "var(--k-fg)", lineHeight: 1.6, wordBreak: "break-word" }}>
-                          {item.value || "—"}
+                          {key === "q16" && item.value && item.value.startsWith("/objects/") && initiative?.fileUrl ? (
+                            <a
+                              href={`/api/storage${initiative.fileUrl}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{ color: "var(--k-teal)", textDecoration: "underline", textDecorationStyle: "dotted" }}
+                            >
+                              {lang === "ar" ? "📄 عرض الملف / تحميله" : "📄 View / Download File"}
+                            </a>
+                          ) : (
+                            item.value || "—"
+                          )}
                         </div>
                       </div>
                     </div>

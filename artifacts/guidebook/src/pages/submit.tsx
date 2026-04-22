@@ -5,6 +5,7 @@ import { submitInitiative, checkUserSubmission } from "@/lib/api";
 import { getUserSession } from "@/pages/sign-in-up";
 import { DRAFT_KEY } from "@/pages/submit-edit";
 import { useLanguage } from "@/lib/i18n";
+import { useUpload } from "@workspace/object-storage-web";
 
 // ─── 7-colour palette (matches index.css variables) ──────────────────────────
 
@@ -503,59 +504,96 @@ function ContactInput({ value, onChange }: { value: string; onChange: (v: string
 // ─── File upload input ────────────────────────────────────────────────────────
 
 function FileInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const { t } = useLanguage();
-  const [filename, setFilename] = useState(value || "");
+  const { t, lang } = useLanguage();
+  const [filename, setFilename] = useState("");
   const [dragOver, setDragOver] = useState(false);
   const [sizeError, setSizeError] = useState("");
+  const [uploadError, setUploadError] = useState("");
+  const { uploadFile, isUploading } = useUpload();
 
   const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
-  const handleFile = (file: File) => {
+  const handleFile = async (file: File) => {
     if (file.size > MAX_FILE_BYTES) {
       setSizeError(t("submit.fileSizeError"));
       return;
     }
     setSizeError("");
+    setUploadError("");
     setFilename(file.name);
-    onChange(file.name);
+    onChange("");
+    const result = await uploadFile(file);
+    if (result) {
+      onChange(result.objectPath);
+    } else {
+      setUploadError(lang === "ar" ? "فشل رفع الملف. حاول مرة أخرى." : "Upload failed. Please try again.");
+      onChange("");
+    }
   };
+
+  const hasFile = filename || (value && !value.startsWith("/objects/"));
+  const displayName = filename || (hasFile ? value : "");
 
   return (
     <>
     <div
       onDragOver={e => { e.preventDefault(); setDragOver(true); }}
       onDragLeave={() => setDragOver(false)}
-      onDrop={e => { e.preventDefault(); setDragOver(false); const f = e.dataTransfer.files[0]; if (f) handleFile(f); }}
+      onDrop={e => { e.preventDefault(); setDragOver(false); const f = e.dataTransfer.files[0]; if (f) void handleFile(f); }}
       style={{
         border: `2px dashed ${dragOver ? "var(--k-teal)" : "rgba(26,171,181,0.3)"}`,
         borderRadius: "0.85rem",
         background: dragOver ? "rgba(26,171,181,0.07)" : "rgba(17,95,102,0.04)",
         padding: "2rem 1.5rem",
         textAlign: "center",
-        cursor: "pointer",
+        cursor: isUploading ? "wait" : "pointer",
         transition: "all 0.18s ease",
         display: "flex", flexDirection: "column", alignItems: "center", gap: "0.65rem",
+        opacity: isUploading ? 0.75 : 1,
       }}
-      onClick={() => document.getElementById("file-upload-q16")?.click()}
+      onClick={() => !isUploading && document.getElementById("file-upload-q16")?.click()}
     >
       <input
         id="file-upload-q16" type="file" accept=".pdf,.doc,.docx,.pptx,.ppt"
         style={{ display: "none" }}
-        onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f); }}
+        onChange={e => { const f = e.target.files?.[0]; if (f) void handleFile(f); }}
       />
-      {filename ? (
+      {isUploading ? (
+        <>
+          <div style={{
+            width: 44, height: 44, borderRadius: "0.65rem",
+            background: "rgba(26,171,181,0.08)", border: "1.5px solid rgba(26,171,181,0.2)",
+            display: "flex", alignItems: "center", justifyContent: "center",
+          }}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" style={{ animation: "spin 1s linear infinite" }}>
+              <circle cx="12" cy="12" r="10" stroke="rgba(26,171,181,0.25)" strokeWidth="2.5"/>
+              <path d="M12 2a10 10 0 0 1 10 10" stroke="var(--k-teal)" strokeWidth="2.5" strokeLinecap="round"/>
+            </svg>
+          </div>
+          <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--k-teal)", fontWeight: 600 }}>
+            {lang === "ar" ? "جارٍ رفع الملف…" : "Uploading…"}
+          </p>
+          <p style={{ margin: 0, fontSize: "0.73rem", color: "var(--k-fg-faint)" }}>{displayName}</p>
+        </>
+      ) : displayName ? (
         <>
           <div style={{
             width: 44, height: 44, borderRadius: "0.65rem",
             background: "var(--k-c-teal-bg)", border: "1.5px solid var(--k-c-teal-border)",
             display: "flex", alignItems: "center", justifyContent: "center",
           }}>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-              <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6z" stroke="var(--k-teal)" strokeWidth="1.5" strokeLinejoin="round"/>
-              <path d="M14 2v6h6M9 13h6M9 17h4" stroke="var(--k-teal)" strokeWidth="1.5" strokeLinecap="round"/>
-            </svg>
+            {value && value.startsWith("/objects/") ? (
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                <path d="M20 6L9 17l-5-5" stroke="var(--k-teal)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+            ) : (
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6z" stroke="var(--k-teal)" strokeWidth="1.5" strokeLinejoin="round"/>
+                <path d="M14 2v6h6M9 13h6M9 17h4" stroke="var(--k-teal)" strokeWidth="1.5" strokeLinecap="round"/>
+              </svg>
+            )}
           </div>
-          <p style={{ margin: 0, fontSize: "0.9rem", fontWeight: 600, color: "var(--k-teal)" }}>{filename}</p>
+          <p style={{ margin: 0, fontSize: "0.9rem", fontWeight: 600, color: "var(--k-teal)" }}>{displayName}</p>
           <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--k-fg-faint)" }}>{t("submit.fileClickChange")}</p>
         </>
       ) : (
@@ -579,6 +617,11 @@ function FileInput({ value, onChange }: { value: string; onChange: (v: string) =
     {sizeError && (
       <p style={{ margin: "0.5rem 0 0", fontSize: "0.82rem", color: "var(--k-c-orange)", fontWeight: 600 }}>
         ⚠ {sizeError}
+      </p>
+    )}
+    {uploadError && (
+      <p style={{ margin: "0.5rem 0 0", fontSize: "0.82rem", color: "var(--k-c-orange)", fontWeight: 600 }}>
+        ⚠ {uploadError}
       </p>
     )}
   </>

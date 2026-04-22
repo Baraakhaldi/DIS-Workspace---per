@@ -107,6 +107,7 @@ router.post("/initiatives", async (req, res) => {
   const submitterStudentId = typeof body.submitterStudentId === "string" ? body.submitterStudentId : "";
   const answers           = typeof body.answers           === "string" ? body.answers           :
                             body.answers ? JSON.stringify(body.answers) : "{}";
+  const fileUrl           = typeof body.fileUrl           === "string" && body.fileUrl ? body.fileUrl : null;
 
   try {
     let verifiedUser: PartialUser | null = null;
@@ -118,7 +119,7 @@ router.post("/initiatives", async (req, res) => {
 
     const [inserted] = await db
       .insert(initiativesTable)
-      .values({ userId, name, description, category, status: "مقترحة", audience, budget, teamSize, submitterName, submitterPhone, submitterStudentId, answers })
+      .values({ userId, name, description, category, status: "مقترحة", audience, budget, teamSize, submitterName, submitterPhone, submitterStudentId, answers, fileUrl })
       .returning();
 
     res.status(201).json(initiativeRow(inserted, verifiedUser));
@@ -187,6 +188,7 @@ router.patch("/initiatives/:id", requireUserAuth, async (req, res) => {
     if ("answers"     in body && typeof body.answers     === "string") updates.answers     = body.answers;
     if ("teamSize"    in body && typeof body.teamSize    === "string") updates.teamSize    = body.teamSize;
     if ("budget"      in body && typeof body.budget      === "string") updates.budget      = body.budget;
+    if ("fileUrl"     in body && typeof body.fileUrl     === "string") updates.fileUrl     = body.fileUrl;
 
     if (Object.keys(updates).length === 0) {
       res.status(400).json({ error: "No valid fields to update" });
