@@ -1,0 +1,59 @@
+Build and refine the mobile canvas/layout so the website is designed against a clear mobile reference ratio similar to iPhone 12, while still remaining fully responsive across all phone sizes.
+
+## Main Objective
+
+Create a mobile-first canvas and responsive layout system using an iPhone 12-style reference ratio as the baseline. Then make sure the UI scales and adapts correctly across different mobile devices without breaking layout, spacing, hierarchy, or usability.
+
+## Requirements
+
+### 1) Mobile Reference Canvas
+
+* Use a mobile canvas/reference frame similar to iPhone 12 ratio as the design baseline.
+* Build the mobile experience around that baseline ratio first.
+* Keep the layout visually balanced within that reference canvas.
+
+### 2) Responsive Behavior Across All Phones
+
+* Do not lock the design to one exact device only.
+* The layout must adapt proportionally to different phone widths and heights.
+* Maintain a consistent visual experience across small, medium, and large phones.
+* Make sure components resize/reflow appropriately based on device ratio and available viewport.
+
+### 3) Mobile-First UI Rules
+
+* Optimize spacing, paddings, font sizes, cards, buttons, and sections for mobile first.
+* Preserve readability and touch usability.
+* Avoid overflow, clipped content, broken cards, or inconsistent spacing.
+* Ensure buttons, inputs, dropdowns, and modals fit naturally on mobile screens.
+
+### 4) Ratio / Viewport Adaptation
+
+* The site should respond to the actual device ratio and viewport size.
+* Use the iPhone 12 ratio as the design reference, but allow adaptive scaling for other devices.
+* The UI should feel native and well-proportioned on all phones, not stretched or compressed.
+
+### 5) Canvas Implementation
+
+* Apply this work directly in the canvas/mobile layout implementation.
+* Make the canvas the source reference for mobile responsiveness.
+* Ensure the mobile canvas is usable for previewing and validating mobile layout quality.
+
+### 6) Quality Checks
+
+Please verify:
+
+* no horizontal scrolling
+* no broken alignment
+* no text overflow
+* no overlapping components
+* no inconsistent spacing between sections
+* correct scaling on different mobile sizes
+* consistent hierarchy and layout rhythm
+
+## Expected Result
+
+* The mobile canvas is based on an iPhone 12-style ratio
+* The full site is responsive across mobile devices
+* Layout adapts cleanly to different phone ratios
+* Mobile UI looks intentional, polished, and consistent
+* The design works well inside the canvas and on real phone-sized screens
