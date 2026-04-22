@@ -88,8 +88,7 @@ export default function SubmitEditPage() {
 
       const session = getUserSession();
       const editId = sessionStorage.getItem(EDIT_ID_KEY);
-      const fileUrlRaw = (answers["q16"] as string) ?? "";
-      const fileUrl = fileUrlRaw.startsWith("/objects/") ? fileUrlRaw : null;
+      const fileUrl = (answers["__q16_path"] as string) || null;
       if (editMode && editId) {
         await userUpdateInitiative(Number(editId), {
           name, description, category, teamSize, budget,
@@ -224,9 +223,7 @@ export default function SubmitEditPage() {
           {REVIEW_QUESTIONS.map((q, idx) => {
             const raw = answers[q.id];
             const rawStr = raw ? (Array.isArray(raw) ? (raw as string[]).join("، ") : String(raw)) : "";
-            const val = q.id === "q16" && rawStr.startsWith("/objects/")
-              ? (lang === "ar" ? "✓ تم رفع الملف" : "✓ File uploaded")
-              : (rawStr || "—");
+            const val = rawStr || "—";
             const pal = PAL[idx % PAL.length];
             const isEmpty = !raw || (Array.isArray(raw) ? raw.length === 0 : String(raw).trim() === "");
             return (
