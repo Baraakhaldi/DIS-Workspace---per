@@ -565,17 +565,24 @@ function ChapterAccordion({
 export default function GuidebookPage() {
   const [location, navigate] = useLocation();
   const [openChapters, setOpenChapters] = useState<Set<number>>(new Set());
-  const { t, dir } = useLanguage();
+  const { t, dir, lang } = useLanguage();
   const CHAPTERS = getChapters(t);
 
-  const session = getUserSession();
+  const [session, setSession] = useState<ReturnType<typeof getUserSession>>(getUserSession);
+
+  useEffect(() => {
+    setSession(getUserSession());
+    const onStorage = () => setSession(getUserSession());
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   // ── Auth guard — redirect if not logged in ──────────────────────────────────
   useEffect(() => {
     if (!session) {
       navigate("/sign-in?returnTo=/guidebook");
     }
-  }, []);
+  }, [session]);
 
   // Handle /guidebook/chapter-N sub-routes
   useEffect(() => {
@@ -598,7 +605,16 @@ export default function GuidebookPage() {
   // ── Early return after all hooks ────────────────────────────────────────────
   if (!session) return null;
 
-  const firstName = session.name.trim().split(" ")[0];
+  const firstName = (() => {
+    const arFirst = (session.firstName ?? "").trim().split(" ")[0];
+    const enFirst = (session.firstNameEn ?? "").trim().split(" ")[0];
+    const fallback = (session.name ?? "").trim().split(" ")[0];
+    if (lang === "ar") {
+      return arFirst || enFirst || fallback;
+    } else {
+      return enFirst || arFirst || fallback;
+    }
+  })();
 
   function toggleChapter(num: number) {
     setOpenChapters((prev) => {
