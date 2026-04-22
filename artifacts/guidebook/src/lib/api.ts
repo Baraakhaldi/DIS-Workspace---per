@@ -362,6 +362,24 @@ export interface UserSelfUpdatePayload {
   major?: string | null;
   hoursTerm261?: string | null;
   hoursTerm262?: string | null;
+  avatarUrl?: string | null;
+}
+
+export async function uploadAvatarFile(file: File): Promise<string> {
+  const requestRes = await fetch("/api/storage/avatars/request-url", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }),
+  });
+  if (!requestRes.ok) throw new Error("Failed to get upload URL");
+  const { uploadURL, objectPath } = await requestRes.json() as { uploadURL: string; objectPath: string };
+  const putRes = await fetch(uploadURL, {
+    method: "PUT",
+    body: file,
+    headers: { "Content-Type": file.type },
+  });
+  if (!putRes.ok) throw new Error("Failed to upload avatar");
+  return objectPath;
 }
 
 export interface LoginUserResponse {
@@ -374,6 +392,7 @@ export interface LoginUserResponse {
   lastName?: string | null;
   firstNameEn?: string | null;
   lastNameEn?: string | null;
+  avatarUrl?: string | null;
 }
 
 export async function loginUser(email: string, password: string): Promise<LoginUserResponse> {

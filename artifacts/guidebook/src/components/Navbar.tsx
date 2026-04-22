@@ -10,7 +10,7 @@ import {
   SheetTrigger,
   SheetClose,
 } from "@/components/ui/sheet";
-import { getUserSession, signOut, getDisplayName, getDisplayInitial, type UserSession } from "@/pages/sign-in-up";
+import { getUserSession, signOut, getDisplayName, getDisplayInitial, resolveAvatarUrl, type UserSession } from "@/pages/sign-in-up";
 import { useUserInitiativeContext } from "@/contexts/UserInitiativeContext";
 import { useLanguage } from "@/lib/i18n";
 
@@ -182,18 +182,26 @@ export function Navbar({ items }: NavbarProps) {
                   padding: "0.2rem 0",
                 }}
               >
-                <div style={{
-                  width: 36, height: 36,
-                  borderRadius: "50%",
-                  background: "var(--k-teal-18)",
-                  border: "1.5px solid var(--k-teal-30)",
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                  flexShrink: 0,
-                  fontFamily: "'KFUPM Display', sans-serif",
-                  fontWeight: 800, fontSize: "0.9rem", color: "var(--k-teal)",
-                }}>
-                  {getDisplayInitial(session)}
-                </div>
+                {(() => {
+                  const imgSrc = resolveAvatarUrl(session.avatarUrl);
+                  return imgSrc ? (
+                    <img src={imgSrc} alt=""
+                      style={{ width: 36, height: 36, borderRadius: "50%", objectFit: "cover", flexShrink: 0, border: "1.5px solid var(--k-teal-30)" }} />
+                  ) : (
+                    <div style={{
+                      width: 36, height: 36,
+                      borderRadius: "50%",
+                      background: "var(--k-teal-18)",
+                      border: "1.5px solid var(--k-teal-30)",
+                      display: "flex", alignItems: "center", justifyContent: "center",
+                      flexShrink: 0,
+                      fontFamily: "'KFUPM Display', sans-serif",
+                      fontWeight: 800, fontSize: "0.9rem", color: "var(--k-teal)",
+                    }}>
+                      {getDisplayInitial(session)}
+                    </div>
+                  );
+                })()}
                 <div style={{ textAlign: "left" }}>
                   <div style={{
                     fontFamily: "'IBM Plex Sans Arabic', sans-serif",
@@ -260,15 +268,23 @@ export function Navbar({ items }: NavbarProps) {
                       marginBottom: "0.3rem",
                     }}>
                       <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-                        <div style={{
-                          width: 34, height: 34, borderRadius: "50%",
-                          background: "var(--k-teal-18)", border: "1px solid var(--k-teal-30)",
-                          display: "flex", alignItems: "center", justifyContent: "center",
-                          fontFamily: "'KFUPM Display', sans-serif",
-                          fontWeight: 800, fontSize: "0.85rem", color: "var(--k-teal)", flexShrink: 0,
-                        }}>
-                          {getDisplayInitial(session)}
-                        </div>
+                        {(() => {
+                          const imgSrc2 = resolveAvatarUrl(session.avatarUrl);
+                          return imgSrc2 ? (
+                            <img src={imgSrc2} alt=""
+                              style={{ width: 34, height: 34, borderRadius: "50%", objectFit: "cover", flexShrink: 0, border: "1px solid var(--k-teal-30)" }} />
+                          ) : (
+                            <div style={{
+                              width: 34, height: 34, borderRadius: "50%",
+                              background: "var(--k-teal-18)", border: "1px solid var(--k-teal-30)",
+                              display: "flex", alignItems: "center", justifyContent: "center",
+                              fontFamily: "'KFUPM Display', sans-serif",
+                              fontWeight: 800, fontSize: "0.85rem", color: "var(--k-teal)", flexShrink: 0,
+                            }}>
+                              {getDisplayInitial(session)}
+                            </div>
+                          );
+                        })()}
                         <div>
                           <div style={{ fontSize: "0.84rem", fontWeight: 700, color: "var(--k-fg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif" }}>
                             {getDisplayName(session)}

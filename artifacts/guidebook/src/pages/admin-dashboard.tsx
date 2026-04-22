@@ -18,6 +18,7 @@ import {
 import { isAdminAuthenticated, getStoredAdminRole } from "./admin-login";
 import { LanguageToggle } from "@/components/language-toggle";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { resolveAvatarUrl } from "@/pages/sign-in-up";
 
 const EXPORT_COLS_SUBMISSIONS: Record<string, { ar: string; en: string }> = {
   num:       { ar: "#",               en: "#" },
@@ -1575,7 +1576,24 @@ function UsersSection({
                 >
                   <td style={{ padding: "0.7rem 0.85rem", color: "var(--k-fg-faint)", fontSize: "0.8rem" }}>{idx + 1}</td>
                   <td style={{ padding: "0.7rem 0.85rem", fontWeight: 600, color: "var(--k-fg)" }}>
-                    {[u.firstName, u.lastName].filter(Boolean).join(" ") || "—"}
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.55rem" }}>
+                      {(() => {
+                        const imgSrc = resolveAvatarUrl(u.avatarUrl);
+                        const letter = (u.firstName?.[0] ?? u.email[0] ?? "?").toUpperCase();
+                        return imgSrc ? (
+                          <img src={imgSrc} alt="" style={{ width: 28, height: 28, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
+                        ) : (
+                          <div style={{
+                            width: 28, height: 28, borderRadius: "50%",
+                            background: "var(--k-teal-18)", border: "1px solid var(--k-teal-30)",
+                            display: "flex", alignItems: "center", justifyContent: "center",
+                            fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800,
+                            fontSize: "0.75rem", color: "var(--k-teal)", flexShrink: 0,
+                          }}>{letter}</div>
+                        );
+                      })()}
+                      {[u.firstName, u.lastName].filter(Boolean).join(" ") || "—"}
+                    </div>
                   </td>
                   <td style={{ padding: "0.7rem 0.85rem", color: "var(--k-fg-82)", direction: "ltr", textAlign: dir === "rtl" ? "right" : "left", fontSize: "0.85rem" }}>{u.email}</td>
                   <td style={{ padding: "0.7rem 0.85rem", color: "var(--k-fg-82)", direction: "ltr", textAlign: dir === "rtl" ? "right" : "left", fontSize: "0.85rem" }}>{u.phone || "—"}</td>
@@ -1697,6 +1715,7 @@ function UserDetailModal({ user, initiatives, onClose, onSave, onDelete, onNavig
   }
 
   const avatarLetter = (user.firstName?.[0] ?? user.email[0] ?? "?").toUpperCase();
+  const userAvatarSrc = resolveAvatarUrl(user.avatarUrl);
 
   return (
     <motion.div
@@ -1720,6 +1739,10 @@ function UserDetailModal({ user, initiatives, onClose, onSave, onDelete, onNavig
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1.5rem" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+            {userAvatarSrc ? (
+              <img src={userAvatarSrc} alt=""
+                style={{ width: 52, height: 52, borderRadius: "50%", objectFit: "cover", flexShrink: 0, border: "1.5px solid var(--k-teal-30)" }} />
+            ) : (
             <div style={{
               width: 52, height: 52, borderRadius: "50%",
               background: "var(--k-teal-18)", border: "1.5px solid var(--k-teal-30)",
@@ -1729,6 +1752,7 @@ function UserDetailModal({ user, initiatives, onClose, onSave, onDelete, onNavig
             }}>
               {avatarLetter}
             </div>
+            )}
             <div>
               <div style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800, fontSize: "1.1rem", color: "var(--k-fg)" }}>
                 {[user.firstName, user.lastName].filter(Boolean).join(" ") || user.email}

@@ -74,6 +74,7 @@ router.post("/auth/user", async (req, res) => {
       lastName: user.lastName ?? null,
       firstNameEn: user.firstNameEn ?? null,
       lastNameEn: user.lastNameEn ?? null,
+      avatarUrl: user.avatarUrl ?? null,
     });
   } catch (e) {
     console.error("[auth/user POST]", e);
@@ -397,6 +398,7 @@ router.patch("/users/:id", requireUserAuth, async (req, res) => {
   if ("major"          in body) updates.major          = (typeof body.major          === "string" ? body.major          : null) ?? undefined;
   if ("hoursTerm261"   in body) updates.hoursTerm261   = (typeof body.hoursTerm261   === "string" ? body.hoursTerm261   : null) ?? undefined;
   if ("hoursTerm262"   in body) updates.hoursTerm262   = (typeof body.hoursTerm262   === "string" ? body.hoursTerm262   : null) ?? undefined;
+  if ("avatarUrl"      in body) updates.avatarUrl      = (typeof body.avatarUrl      === "string" ? body.avatarUrl      : null) ?? undefined;
 
   if (Object.keys(updates).length === 0) {
     res.status(400).json({ error: "No valid fields to update" });
