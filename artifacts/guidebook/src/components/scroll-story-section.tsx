@@ -24,7 +24,7 @@ gsap.registerPlugin(ScrollTrigger);
 // ─── Main component ────────────────────────────────────────────────────────────
 
 export default function ScrollStorySection() {
-  const { t } = useLanguage();
+  const { t, dir } = useLanguage();
 
   const STEPS = [
     { num: "01", tag: t("home.scroll.s1.tag"), heading: t("home.scroll.s1.heading"), body: t("home.scroll.s1.body"), accent: "#63B3ED" },
@@ -190,7 +190,7 @@ export default function ScrollStorySection() {
               position: "absolute",
               inset: 0,
               opacity: 0,
-              direction: "rtl",
+              direction: dir,
               display: "flex",
               flexDirection: "column",
               justifyContent: "flex-end",
