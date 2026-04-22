@@ -88,6 +88,20 @@ const translations: Dict = {
   "home.footer.copy":       { ar: "© ٢٠٢٥ قسم المبادرات الطلابية — جامعة الملك فهد للبترول والمعادن. جميع الحقوق محفوظة.", en: "© 2025 Student Initiatives Department — KFUPM. All rights reserved." },
   "nav.home":               { ar: "الرئيسية",                en: "Home" },
 
+  // ── Home Scroll Story Steps ───────────────────────────────────────────────
+  "home.scroll.s1.tag":     { ar: "الرؤية",       en: "Vision" },
+  "home.scroll.s1.heading": { ar: "طموح بلا حدود", en: "Ambition Without Limits" },
+  "home.scroll.s1.body":    { ar: "قسم المبادرات الطلابية منصةٌ تُمكِّن طلاب KFUPM من تحويل أفكارهم إلى واقع ملموس يخدم المجتمع والوطن.", en: "The Student Initiatives Department is a platform that empowers KFUPM students to turn their ideas into tangible realities that serve the community and the nation." },
+  "home.scroll.s2.tag":     { ar: "المبادرات",     en: "Initiatives" },
+  "home.scroll.s2.heading": { ar: "أفكار تُلهم المجتمع", en: "Ideas That Inspire the Community" },
+  "home.scroll.s2.body":    { ar: "أكثر من ٥٠ مبادرة طلابية نشطة — من البرامج التقنية إلى المشاريع الاجتماعية — كل مبادرة تبدأ بفكرة جريئة.", en: "More than 50 active student initiatives — from tech programs to social projects — every initiative starts with a bold idea." },
+  "home.scroll.s3.tag":     { ar: "الأثر",         en: "Impact" },
+  "home.scroll.s3.heading": { ar: "مجتمع يُبنى معاً", en: "A Community Built Together" },
+  "home.scroll.s3.body":    { ar: "آلاف الطلاب المستفيدين وشراكات مع القطاعين الحكومي والخاص وأثرٌ يمتد خارج أسوار الجامعة.", en: "Thousands of benefiting students, partnerships with public and private sectors, and an impact that extends beyond university walls." },
+  "home.scroll.s4.tag":     { ar: "الانضمام",      en: "Join" },
+  "home.scroll.s4.heading": { ar: "انضم وكن جزءاً من الأثر", en: "Join and Be Part of the Impact" },
+  "home.scroll.s4.body":    { ar: "قدّم مبادرتك اليوم وابدأ رحلتك مع فريق متخصص يدعمك في كل خطوة — من الفكرة إلى التنفيذ.", en: "Submit your initiative today and start your journey with a specialized team that supports you every step of the way — from idea to execution." },
+
   // ── News ──────────────────────────────────────────────────────────────────
   "news.title":             { ar: "الأخبار والمستجدات",  en: "News & Updates" },
   "news.subtitle":          { ar: "آخر الإعلانات والفعاليات الطلابية", en: "Latest announcements and student events" },
