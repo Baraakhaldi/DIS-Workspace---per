@@ -277,7 +277,7 @@ export default function ScrollStorySection() {
                     (e.currentTarget as HTMLAnchorElement).style.boxShadow = "0 4px 28px rgba(17,95,102,0.60), 0 0 0 0 rgba(26,171,181,0)";
                   }}
                 >
-                  قدم الآن!
+                  {t("home.scroll.cta")}
                 </a>
               )}
             </div>
