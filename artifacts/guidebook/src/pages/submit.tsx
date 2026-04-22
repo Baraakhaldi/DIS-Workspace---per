@@ -1701,7 +1701,6 @@ export default function SubmitPage() {
     { id: "q13", label: t("submit.q13.q") },
     { id: "q14", label: t("submit.q14.q") },
     { id: "q15", label: t("submit.q15.q") },
-    { id: "q16", label: t("submit.q16.q") },
   ];
 
   const handleSubmit = () => {
