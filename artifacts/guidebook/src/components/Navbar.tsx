@@ -184,27 +184,7 @@ export function Navbar({ items }: NavbarProps) {
                   padding: "0.2rem 0",
                 }}
               >
-                {(() => {
-                  const imgSrc = resolveAvatarUrl(session.avatarUrl);
-                  return imgSrc ? (
-                    <img src={imgSrc} alt=""
-                      style={{ width: 36, height: 36, borderRadius: "50%", objectFit: "cover", flexShrink: 0, border: "1.5px solid var(--k-teal-30)" }} />
-                  ) : (
-                    <div style={{
-                      width: 36, height: 36,
-                      borderRadius: "50%",
-                      background: "var(--k-teal-18)",
-                      border: "1.5px solid var(--k-teal-30)",
-                      display: "flex", alignItems: "center", justifyContent: "center",
-                      flexShrink: 0,
-                      fontFamily: "'KFUPM Display', sans-serif",
-                      fontWeight: 800, fontSize: "0.9rem", color: "var(--k-teal)",
-                    }}>
-                      {getDisplayInitial(session)}
-                    </div>
-                  );
-                })()}
-                <div style={{ textAlign: "left" }}>
+                <div style={{ textAlign: "right" }}>
                   <div style={{
                     fontFamily: "'IBM Plex Sans Arabic', sans-serif",
                     fontWeight: 600, fontSize: "0.85rem",
@@ -240,6 +220,26 @@ export function Navbar({ items }: NavbarProps) {
                     </span>
                   )}
                 </div>
+                {(() => {
+                  const imgSrc = resolveAvatarUrl(session.avatarUrl);
+                  return imgSrc ? (
+                    <img src={imgSrc} alt=""
+                      style={{ width: 36, height: 36, borderRadius: "50%", objectFit: "cover", flexShrink: 0, border: "1.5px solid var(--k-teal-30)" }} />
+                  ) : (
+                    <div style={{
+                      width: 36, height: 36,
+                      borderRadius: "50%",
+                      background: "var(--k-teal-18)",
+                      border: "1.5px solid var(--k-teal-30)",
+                      display: "flex", alignItems: "center", justifyContent: "center",
+                      flexShrink: 0,
+                      fontFamily: "'KFUPM Display', sans-serif",
+                      fontWeight: 800, fontSize: "0.9rem", color: "var(--k-teal)",
+                    }}>
+                      {getDisplayInitial(session)}
+                    </div>
+                  );
+                })()}
               </button>
 
               <AnimatePresence>
