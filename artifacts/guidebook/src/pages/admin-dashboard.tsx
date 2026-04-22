@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, Fragment } from "react";
 import { useLanguage } from "@/lib/i18n";
+import { useIsMobile } from "@/lib/useIsMobile";
 import { useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import * as XLSX from "xlsx";
@@ -297,6 +298,8 @@ export default function AdminDashboardPage() {
   const [minScore, setMinScore] = useState("");
   const [maxScore, setMaxScore] = useState("");
   const [highlightedInitId, setHighlightedInitId] = useState<number | null>(null);
+  const isMobile = useIsMobile(768);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
     fetchInitiatives()
@@ -328,6 +331,7 @@ export default function AdminDashboardPage() {
     if (s === "overview") setLocation("/admin/dashboard");
     else if (s === "submissions") setLocation("/admin/dashboard/submit");
     else setLocation("/admin/dashboard/users");
+    setSidebarOpen(false);
   }, [setLocation]);
 
   function navigateToInitiative(initId: number) {
@@ -441,6 +445,32 @@ export default function AdminDashboardPage() {
           )}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          {isMobile && (
+            <button
+              onClick={() => setSidebarOpen(o => !o)}
+              aria-label="Toggle menu"
+              style={{
+                display: "flex", alignItems: "center", justifyContent: "center",
+                width: 36, height: 36,
+                background: "transparent",
+                border: "1px solid var(--k-border-weak)",
+                borderRadius: "0.5rem",
+                cursor: "pointer",
+                color: "var(--k-fg)",
+                flexShrink: 0,
+              }}
+            >
+              {sidebarOpen ? (
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                  <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
+                </svg>
+              ) : (
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                  <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
+                </svg>
+              )}
+            </button>
+          )}
           <ThemeToggle />
           <LanguageToggle />
           <button
@@ -460,10 +490,22 @@ export default function AdminDashboardPage() {
             <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
               <path d="M5 2H3a1 1 0 00-1 1v8a1 1 0 001 1h2M9 10l3-3-3-3M12 7H5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
-            {t("admin.logout")}
+            {!isMobile && t("admin.logout")}
           </button>
         </div>
       </div>
+
+      {/* Mobile sidebar backdrop */}
+      {isMobile && sidebarOpen && (
+        <div
+          onClick={() => setSidebarOpen(false)}
+          style={{
+            position: "fixed", inset: 0, top: 60,
+            background: "rgba(0,0,0,0.45)",
+            zIndex: 40,
+          }}
+        />
+      )}
 
       <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
         <aside style={{
@@ -471,8 +513,20 @@ export default function AdminDashboardPage() {
           background: "var(--k-bg-2)",
           borderLeft: "1px solid var(--k-divider)",
           padding: "1.25rem 0.75rem",
-          position: "sticky", top: 60,
-          height: "calc(100vh - 60px)",
+          ...(isMobile ? {
+            position: "fixed",
+            top: 60,
+            right: dir === "rtl" ? 0 : "auto",
+            left: dir === "rtl" ? "auto" : 0,
+            height: "calc(100vh - 60px)",
+            zIndex: 50,
+            transform: sidebarOpen ? "translateX(0)" : (dir === "rtl" ? "translateX(100%)" : "translateX(-100%)"),
+            transition: "transform 0.25s ease",
+            boxShadow: sidebarOpen ? "-4px 0 24px rgba(0,0,0,0.2)" : "none",
+          } : {
+            position: "sticky", top: 60,
+            height: "calc(100vh - 60px)",
+          }),
           overflowY: "auto",
           display: "flex", flexDirection: "column", gap: "0.35rem",
         }}>

@@ -512,7 +512,7 @@ export default function RegulationsPage() {
 
       {/* ── Hero ── */}
       <div style={{
-        padding: "5rem 2rem 3.5rem",
+        padding: "clamp(3rem, 10vw, 5rem) 1.25rem clamp(2rem, 5vw, 3.5rem)",
         maxWidth: 800,
         margin: "0 auto",
         textAlign: "center",
@@ -549,7 +549,7 @@ export default function RegulationsPage() {
       {/* ── Controls ── */}
       <div style={{
         maxWidth: 800, margin: "0 auto",
-        padding: "0 2rem 1rem",
+        padding: "0 1.25rem 1rem",
         display: "flex", justifyContent: "flex-end", gap: "0.6rem",
       }}>
         <button
@@ -569,7 +569,7 @@ export default function RegulationsPage() {
       {/* ── Accordion ── */}
       <div style={{
         maxWidth: 800, margin: "0 auto",
-        padding: "0 2rem 6rem",
+        padding: "0 1.25rem 6rem",
         display: "flex", flexDirection: "column", gap: "0.75rem",
       }}>
         {SECTIONS.map((section, i) => (

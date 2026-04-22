@@ -455,6 +455,27 @@ function ScrollStoryScene({ onBack }: { onBack: () => void }) {
           background: linear-gradient(90deg, #115F66, #1AABB5);
           transition: width 0.1s linear;
         }
+
+        /* ── MOBILE OVERRIDES ──────────────────────────────────────── */
+        @media (max-width: 480px) {
+          .story-step-indicator {
+            display: none;
+          }
+          .story-panel {
+            align-items: flex-end;
+            justify-content: center;
+            padding: 0 1rem 5rem;
+          }
+          .story-panel__card {
+            max-width: 100%;
+          }
+          .story-back-btn {
+            top: 16px;
+            right: 16px;
+            padding: 7px 14px;
+            font-size: 12px;
+          }
+        }
       `}</style>
 
       {/* ── THREE.JS CANVAS ──────────────────────────────────────────────── */}
