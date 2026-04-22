@@ -534,6 +534,7 @@ function FileInput({
     setUploadSuccess(false);
     setFilename(file.name);
     onChange("");
+    onPathUploaded?.("");
     const result = await uploadFile(file);
     if (result) {
       onChange(file.name);

@@ -89,7 +89,8 @@ export default function SubmitEditPage() {
 
       const session = getUserSession();
       const editId = sessionStorage.getItem(EDIT_ID_KEY);
-      const fileUrl = (answers["__q16_path"] as string) || null;
+      const rawPath = (answers["__q16_path"] as string) || "";
+      const fileUrl = rawPath.startsWith("/objects/") ? rawPath : null;
       if (editMode && editId) {
         await userUpdateInitiative(Number(editId), {
           name, description, category, teamSize, budget,
