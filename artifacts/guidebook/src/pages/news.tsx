@@ -165,6 +165,7 @@ export default function NewsPage() {
       style={{
         minHeight: "100vh",
         width: "100%",
+        overflowX: "hidden",
         display: "flex",
         flexDirection: "column",
         background: "var(--k-bg)",
