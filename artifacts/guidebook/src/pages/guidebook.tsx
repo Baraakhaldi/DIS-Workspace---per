@@ -65,6 +65,7 @@ function getChapters(t: (k: string) => string): Chapter[] { return [
       },
       {
         id: "2.2", title: t("guidebook.c2.s2.title"), desc: t("guidebook.c2.s2.desc"),
+        href: "/guidebook/chapter-2/roles-responsibilities",
         subsections: [
           { id: "2.2.1", title: t("guidebook.c2.s2.sub1") },
           { id: "2.2.2", title: t("guidebook.c2.s2.sub2") },
@@ -75,6 +76,7 @@ function getChapters(t: (k: string) => string): Chapter[] { return [
       },
       {
         id: "2.3", title: t("guidebook.c2.s3.title"), desc: t("guidebook.c2.s3.desc"),
+        href: "/guidebook/chapter-2/communication-escalation",
         subsections: [
           { id: "2.3.1", title: t("guidebook.c2.s3.sub1") },
           { id: "2.3.2", title: t("guidebook.c2.s3.sub2") },
@@ -91,6 +93,7 @@ function getChapters(t: (k: string) => string): Chapter[] { return [
     sections: [
       {
         id: "3.1", title: t("guidebook.c3.s1.title"), desc: t("guidebook.c3.s1.desc"),
+        href: "/guidebook/chapter-3/vision-to-functions",
         subsections: [
           { id: "3.1.1", title: t("guidebook.c3.s1.sub1") },
           { id: "3.1.2", title: t("guidebook.c3.s1.sub2") },
@@ -99,6 +102,7 @@ function getChapters(t: (k: string) => string): Chapter[] { return [
       },
       {
         id: "3.2", title: t("guidebook.c3.s2.title"), desc: t("guidebook.c3.s2.desc"),
+        href: "/guidebook/chapter-3/cross-functional-teams",
         subsections: [
           { id: "3.2.1", title: t("guidebook.c3.s2.sub1") },
           { id: "3.2.2", title: t("guidebook.c3.s2.sub2") },
@@ -107,6 +111,7 @@ function getChapters(t: (k: string) => string): Chapter[] { return [
       },
       {
         id: "3.3", title: t("guidebook.c3.s3.title"), desc: t("guidebook.c3.s3.desc"),
+        href: "/guidebook/chapter-3/motivated-leader",
         subsections: [
           { id: "3.3.1", title: t("guidebook.c3.s3.sub1") },
           { id: "3.3.2", title: t("guidebook.c3.s3.sub2") },
@@ -127,6 +132,7 @@ function getChapters(t: (k: string) => string): Chapter[] { return [
     sections: [
       {
         id: "4.1", title: t("guidebook.c4.s1.title"), desc: t("guidebook.c4.s1.desc"),
+        href: "/guidebook/chapter-4/project-lifecycle",
         subsections: [
           { id: "4.1.1", title: t("guidebook.c4.s1.sub1") },
           { id: "4.1.2", title: t("guidebook.c4.s1.sub2") },
@@ -135,6 +141,7 @@ function getChapters(t: (k: string) => string): Chapter[] { return [
       },
       {
         id: "4.2", title: t("guidebook.c4.s2.title"), desc: t("guidebook.c4.s2.desc"),
+        href: "/guidebook/chapter-4/deanship-workflow",
         subsections: [
           { id: "4.2.1", title: t("guidebook.c4.s2.sub1") },
           { id: "4.2.2", title: t("guidebook.c4.s2.sub2") },
@@ -143,6 +150,7 @@ function getChapters(t: (k: string) => string): Chapter[] { return [
       },
       {
         id: "4.3", title: t("guidebook.c4.s3.title"), desc: t("guidebook.c4.s3.desc"),
+        href: "/guidebook/chapter-4/workflow-breakdown",
         subsections: [
           { id: "4.3.1", title: t("guidebook.c4.s3.sub1") },
           { id: "4.3.2", title: t("guidebook.c4.s3.sub2") },
@@ -151,6 +159,7 @@ function getChapters(t: (k: string) => string): Chapter[] { return [
       },
       {
         id: "4.4", title: t("guidebook.c4.s4.title"), desc: t("guidebook.c4.s4.desc"),
+        href: "/guidebook/chapter-4/leadership-development",
         subsections: [
           { id: "4.4.1", title: t("guidebook.c4.s4.sub1") },
           { id: "4.4.2", title: t("guidebook.c4.s4.sub2") },
@@ -166,6 +175,7 @@ function getChapters(t: (k: string) => string): Chapter[] { return [
     sections: [
       {
         id: "5.1", title: t("guidebook.c5.s1.title"), desc: t("guidebook.c5.s1.desc"),
+        href: "/guidebook/chapter-5/leaders-managers",
         subsections: [
           { id: "5.1.1", title: t("guidebook.c5.s1.sub1") },
           { id: "5.1.2", title: t("guidebook.c5.s1.sub2") },
@@ -175,6 +185,7 @@ function getChapters(t: (k: string) => string): Chapter[] { return [
       },
       {
         id: "5.2", title: t("guidebook.c5.s2.title"), desc: t("guidebook.c5.s2.desc"),
+        href: "/guidebook/chapter-5/operations",
         subsections: [
           { id: "5.2.1", title: t("guidebook.c5.s2.sub1") },
           { id: "5.2.2", title: t("guidebook.c5.s2.sub2") },
@@ -182,6 +193,7 @@ function getChapters(t: (k: string) => string): Chapter[] { return [
       },
       {
         id: "5.3", title: t("guidebook.c5.s3.title"), desc: t("guidebook.c5.s3.desc"),
+        href: "/guidebook/chapter-5/logistics",
         subsections: [
           { id: "5.3.1", title: t("guidebook.c5.s3.sub1") },
           { id: "5.3.2", title: t("guidebook.c5.s3.sub2") },
@@ -190,6 +202,7 @@ function getChapters(t: (k: string) => string): Chapter[] { return [
       },
       {
         id: "5.4", title: t("guidebook.c5.s4.title"), desc: t("guidebook.c5.s4.desc"),
+        href: "/guidebook/chapter-5/marketing",
         subsections: [
           { id: "5.4.1", title: t("guidebook.c5.s4.sub1") },
           { id: "5.4.2", title: t("guidebook.c5.s4.sub2") },
@@ -199,6 +212,7 @@ function getChapters(t: (k: string) => string): Chapter[] { return [
       },
       {
         id: "5.5", title: t("guidebook.c5.s5.title"), desc: t("guidebook.c5.s5.desc"),
+        href: "/guidebook/chapter-5/public-relations",
         subsections: [
           { id: "5.5.1", title: t("guidebook.c5.s5.sub1") },
           { id: "5.5.2", title: t("guidebook.c5.s5.sub2") },
@@ -208,6 +222,7 @@ function getChapters(t: (k: string) => string): Chapter[] { return [
       },
       {
         id: "5.6", title: t("guidebook.c5.s6.title"), desc: t("guidebook.c5.s6.desc"),
+        href: "/guidebook/chapter-5/technology",
         subsections: [
           { id: "5.6.1", title: t("guidebook.c5.s6.sub1") },
           { id: "5.6.2", title: t("guidebook.c5.s6.sub2") },
@@ -217,6 +232,7 @@ function getChapters(t: (k: string) => string): Chapter[] { return [
       },
       {
         id: "5.7", title: t("guidebook.c5.s7.title"), desc: t("guidebook.c5.s7.desc"),
+        href: "/guidebook/chapter-5/gala",
         subsections: [
           { id: "5.7.1", title: t("guidebook.c5.s7.sub1") },
           { id: "5.7.2", title: t("guidebook.c5.s7.sub2") },
@@ -225,6 +241,7 @@ function getChapters(t: (k: string) => string): Chapter[] { return [
       },
       {
         id: "5.8", title: t("guidebook.c5.s8.title"), desc: t("guidebook.c5.s8.desc"),
+        href: "/guidebook/chapter-5/finance-sponsorships",
         subsections: [
           { id: "5.8.1", title: t("guidebook.c5.s8.sub1") },
           { id: "5.8.2", title: t("guidebook.c5.s8.sub2") },
