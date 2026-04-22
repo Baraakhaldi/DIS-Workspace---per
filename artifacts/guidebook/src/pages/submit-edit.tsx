@@ -80,6 +80,7 @@ export default function SubmitEditPage() {
 
       const answersJson: Record<string, { label: string; value: string }> = {};
       for (const [k, v] of Object.entries(answers)) {
+        if (k.startsWith("__")) continue;
         answersJson[k] = {
           label: k,
           value: Array.isArray(v) ? (v as string[]).join(", ") : (v as string),
