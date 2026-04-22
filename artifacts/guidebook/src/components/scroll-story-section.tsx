@@ -17,45 +17,22 @@
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useLanguage } from "@/lib/i18n";
 
 gsap.registerPlugin(ScrollTrigger);
-
-// ─── Story steps ──────────────────────────────────────────────────────────────
-
-const STEPS = [
-  {
-    num: "01",
-    tag: "الرؤية",
-    heading: "طموح بلا حدود",
-    body: "قسم المبادرات الطلابية منصةٌ تُمكِّن طلاب KFUPM من تحويل أفكارهم إلى واقع ملموس يخدم المجتمع والوطن.",
-    accent: "#63B3ED",
-  },
-  {
-    num: "02",
-    tag: "المبادرات",
-    heading: "أفكار تُلهم المجتمع",
-    body: "أكثر من ٥٠ مبادرة طلابية نشطة — من البرامج التقنية إلى المشاريع الاجتماعية — كل مبادرة تبدأ بفكرة جريئة.",
-    accent: "#9F7AEA",
-  },
-  {
-    num: "03",
-    tag: "الأثر",
-    heading: "مجتمع يُبنى معاً",
-    body: "آلاف الطلاب المستفيدين وشراكات مع القطاعين الحكومي والخاص وأثرٌ يمتد خارج أسوار الجامعة.",
-    accent: "#1AABB5",
-  },
-  {
-    num: "04",
-    tag: "الانضمام",
-    heading: "انضم وكن جزءاً من الأثر",
-    body: "قدّم مبادرتك اليوم وابدأ رحلتك مع فريق متخصص يدعمك في كل خطوة — من الفكرة إلى التنفيذ.",
-    accent: "#ED8936",
-  },
-];
 
 // ─── Main component ────────────────────────────────────────────────────────────
 
 export default function ScrollStorySection() {
+  const { t } = useLanguage();
+
+  const STEPS = [
+    { num: "01", tag: t("home.scroll.s1.tag"), heading: t("home.scroll.s1.heading"), body: t("home.scroll.s1.body"), accent: "#63B3ED" },
+    { num: "02", tag: t("home.scroll.s2.tag"), heading: t("home.scroll.s2.heading"), body: t("home.scroll.s2.body"), accent: "#9F7AEA" },
+    { num: "03", tag: t("home.scroll.s3.tag"), heading: t("home.scroll.s3.heading"), body: t("home.scroll.s3.body"), accent: "#1AABB5" },
+    { num: "04", tag: t("home.scroll.s4.tag"), heading: t("home.scroll.s4.heading"), body: t("home.scroll.s4.body"), accent: "#ED8936" },
+  ];
+
   const outerRef  = useRef<HTMLDivElement>(null);
   const stageRef  = useRef<HTMLDivElement>(null);
   const photoRef  = useRef<HTMLImageElement>(null);
