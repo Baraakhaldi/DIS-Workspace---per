@@ -1,0 +1,121 @@
+Fix the personalized welcome name behavior in the /Guidebook page so the displayed user name matches the currently selected language correctly.
+
+====================================
+CURRENT PROBLEM
+====================================
+
+In the Guideline page, there is a personalized greeting/customization area that shows something like:
+- "أهلاً [الاسم]"
+
+This currently works in Arabic.
+
+However, in English:
+- if the user did NOT enter their Arabic name during signup
+- the English greeting shows an empty name field instead of using the English name
+
+This is incorrect.
+
+====================================
+MAIN OBJECTIVE
+====================================
+
+Make the personalized name in the /Guidebook page language-aware and correctly fallback based on the available stored user name.
+
+====================================
+REQUIRED BEHAVIOR
+====================================
+
+When the current page language is Arabic:
+- Use the Arabic first name if it exists
+- If the Arabic first name does NOT exist, fallback to the English first name
+
+When the current page language is English:
+- Use the English first name (it should be always exist)
+
+Important:
+- Never leave the greeting name empty if one valid name exists in the user profile
+- Arabic name is optional, so missing Arabic name should NOT break the English greeting
+
+====================================
+EXAMPLE LOGIC
+====================================
+
+Case 1:
+- Arabic selected
+- Arabic name exists
+→ show Arabic name
+
+Case 2:
+- Arabic selected
+- Arabic name missing
+→ show English name
+
+Case 3 (Always true):
+- English selected
+- English name exists
+→ show English name
+
+
+====================================
+UI / GREETING REQUIREMENT
+====================================
+
+Keep the personalized greeting working naturally in both languages.
+
+Examples:
+- Arabic selected:
+  "أهلاً، [الاسم]"
+Or if arabic is missing
+  "أهلاً، [Name]”
+
+- English selected:
+  "Hello, [Name]"
+
+Make sure:
+- the greeting format matches the selected language
+- the displayed name matches the correct language/fallback logic
+- no blank placeholder appears if a valid stored name exists
+
+====================================
+DATA SOURCE REQUIREMENT
+====================================
+
+Use the stored user profile data as the source of truth:
+- Arabic first name field
+- English first name field
+
+Do not hardcode the name (use the database user as you are doing right now).
+Do not leave it dependent on only one language field.
+
+====================================
+SYNC REQUIREMENT
+====================================
+
+If the user updates their name later in profile/settings:
+- the Guideline / Guidebook personalized greeting must reflect the latest saved value
+- this should stay synchronized with the database and current profile data
+
+====================================
+THINGS TO CHECK / FIX
+====================================
+
+Please audit and fix:
+- greeting name rendering logic
+- language-based name selection
+- Arabic fallback logic
+- English fallback logic
+- empty-state handling
+- profile data fetch used in Guideline / Guidebook
+- synchronization after profile updates
+
+====================================
+EXPECTED RESULT
+====================================
+
+After the fix:
+- The Guideline / Guidebook greeting always shows the user’s name correctly
+- Arabic page prefers Arabic name, then falls back to English
+- English page prefers English name, then falls back to Arabic
+- No empty greeting appears if at least one name exists
+- The personalized experience works correctly in both languages
+
