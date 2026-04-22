@@ -6,6 +6,7 @@ import { getUserSession } from "@/pages/sign-in-up";
 import { DRAFT_KEY } from "@/pages/submit-edit";
 import { useLanguage } from "@/lib/i18n";
 import { useUpload } from "@workspace/object-storage-web";
+import { useIsMobile } from "@/lib/useIsMobile";
 
 // ─── 7-colour palette (matches index.css variables) ──────────────────────────
 
@@ -1207,6 +1208,7 @@ interface RegData {
 function RegistrationScreen({ onComplete }: { onComplete: (data: RegData) => void }) {
   const [, setLocation] = useLocation();
   const { t, dir } = useLanguage();
+  const isMobile = useIsMobile();
   const [tab, setTab] = useState<"register" | "login">("register");
   const [reg, setReg] = useState<RegData>({
     fullName: "", email: "", phone: "", password: "",
@@ -1248,7 +1250,7 @@ function RegistrationScreen({ onComplete }: { onComplete: (data: RegData) => voi
       <div style={{
         width: "38%", flexShrink: 0,
         background: "#07181E",
-        display: "flex", flexDirection: "column",
+        display: isMobile ? "none" : "flex", flexDirection: "column",
         justifyContent: "space-between",
         padding: "3rem 2.5rem",
         position: "relative", overflow: "hidden",
@@ -1678,6 +1680,7 @@ function ProgressStepper({
 
 export default function SubmitPage() {
   const { t, dir } = useLanguage();
+  const isMobile = useIsMobile();
   const QUESTIONS = getQuestions(t);
   const [, setLocation] = useLocation();
   const [qIdx, setQIdx] = useState(0);
@@ -1904,7 +1907,7 @@ export default function SubmitPage() {
           style={{
             width: "100%", maxWidth: 1080,
             display: "grid",
-            gridTemplateColumns: "1fr 1fr",
+            gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr",
             background: "var(--k-bg-card)",
             borderRadius: "1.4rem",
             border: "1px solid var(--k-border)",
@@ -2050,9 +2053,34 @@ export default function SubmitPage() {
                 />
               )}
             </div>
+
+            {/* Hint box — mobile only (rendered below answer inputs) */}
+            {isMobile && (() => {
+              const hp = PAL[(currentQ.num - 1) % PAL.length];
+              return (
+                <div style={{
+                  marginTop: "1.25rem",
+                  padding: "1.1rem 1.2rem",
+                  background: hp.bg,
+                  border: `1px solid ${hp.b}`,
+                  borderRadius: "0.85rem",
+                }}>
+                  <p style={{
+                    fontSize: "0.73rem", fontWeight: 700, color: hp.c,
+                    margin: "0 0 0.5rem",
+                  }}>
+                    💡 {currentQ.hint}
+                  </p>
+                  <p style={{ fontSize: "0.85rem", color: "var(--k-fg-muted)", lineHeight: 1.75, margin: 0 }}>
+                    {currentQ.hintDetail}
+                  </p>
+                </div>
+              );
+            })()}
           </div>
 
-          {/* ══ LEFT: Contextual Help ══ */}
+          {/* ══ LEFT: Contextual Help — desktop only ══ */}
+          {!isMobile && (
           <div style={{
             padding: "clamp(1.75rem, 3vw, 2.5rem)",
             background: "linear-gradient(160deg, rgba(17,95,102,0.07) 0%, rgba(17,95,102,0.03) 100%)",
@@ -2097,6 +2125,7 @@ export default function SubmitPage() {
               );
             })()}
           </div>
+          )}
         </div>
 
         {/* ── Navigation ── */}
