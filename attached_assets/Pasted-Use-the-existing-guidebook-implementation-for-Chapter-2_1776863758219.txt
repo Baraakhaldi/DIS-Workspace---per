@@ -1,0 +1,179 @@
+Use the existing /guidebook implementation for Chapter 2.1 (Budget Preparation) as the exact reference model, and now generate the remaining Guidebook chapters from the provided files.
+
+GOAL:
+Build and integrate all provided Guidebook content files into the current /guidebook system using the same structure, layout, tone, and formatting pattern already used in Chapter 2.1.
+
+SOURCE RULES:
+- The provided files are the source of truth (as content, you can find the best fit to display the content)
+- Work only on the files provided for Chapter 2 and onward
+- Do NOT create or guess Chapter 1 (leave it empty for the time being)
+- Do NOT invent content outside the provided files unless a tiny placeholder is absolutely necessary for layout continuity
+
+EXECUTION REQUIREMENTS:
+For each provided file:
+1. Read the source content carefully
+2. Extract the actual instructional content
+3. Rewrite it into clean Guidebook format
+4. Structure it using the same page pattern as Chapter 2.1
+5. Integrate it into /guidebook as real content pages/sections
+6. Keep the same visual and content hierarchy used in 2.1
+
+MATCH CHAPTER 2.1 EXACTLY IN:
+- content organization
+- heading structure
+- subheading structure
+- writing tone
+- instructional style
+- paragraph rhythm
+- section spacing
+- guidebook page layout
+- readability level
+
+BILINGUAL REQUIREMENT:
+The source files are in Arabic.
+
+For every provided section/chapter:
+- Create a polished Arabic version
+- Create a polished English version
+- Keep both versions aligned in meaning and section structure
+- English must be a proper human-readable translation, not a literal rough translation
+- Arabic must be clean, natural, and professionally written
+- Maintain terminology consistency across both languages
+
+LANGUAGE / UI REQUIREMENTS:
+- Ensure headings, paragraph flow, spacing, and hierarchy work correctly in both languages
+- If the project already has i18n structure, plug content into it correctly
+- If the project uses translation keys, organize the content accordingly
+- Do not hardcode content in a way that breaks bilingual support
+
+CONTENT TRANSFORMATION RULE:
+Do NOT paste raw file text directly.
+Always transform the source into proper guidebook content.
+
+That means:
+- clean titles
+- clean sections
+- readable instructional paragraphs
+- step-based explanations where relevant
+- polished wording
+- consistent terminology
+- consistent formatting
+
+INTEGRATION RULE:
+Each new chapter/section must be:
+- added inside the existing /guidebook flow
+- connected to the correct chapter/section structure
+- rendered using the same system as Chapter 2.1
+- consistent with existing navigation and page behavior
+
+QUALITY CONTROL CHECKLIST:
+Before finalizing each file/chapter, verify:
+- Arabic is polished and correct
+- English is polished and correct
+- both versions match in meaning
+- structure matches Chapter 2.1
+- formatting is consistent
+- no broken headings
+- no raw source text left unrefined
+- no layout inconsistency across chapters
+
+EXPECTED OUTPUT:
+- All provided Guidebook files are converted into structured chapters/sections based on the index provided on the bottom of this prompt.
+- All are integrated into /guidebook
+- All follow the exact Chapter 2.1 style
+- Each section has both Arabic and English versions
+- The result feels like one unified Guidebook system, not separate mismatched pages
+
+
+1. المقدمة
+1.1 صفحة المقدمة
+2. أسس انسجام العمادة
+2.1 إعداد الميزانية
+2.1.1 التخطيط للميزانية
+2.1.2 البنود الأساسية وغير الأساسية
+2.1.3 أفضل وأسوأ السيناريوهات
+2.1.4 عرض الاحتياجات بشكل مقنع
+2.2 إطار الأدوار والمسؤوليات
+2.2.1 تحديد الأدوار
+2.2.2 تحديد المسؤوليات
+2.2.3 مصفوفة توزيع المسؤوليات (RAM)
+2.2.4 مؤشرات الأداء الرئيسية (KPIs)
+2.2.5 الجدول التنفيذي
+2.3 آلية التواصل ومصفوفة التصعيد
+2.3.1 تدفق التواصل
+2.3.2 مستويات التصعيد
+2.3.3 بنية المصفوفة
+2.3.4 الإبلاغ عن المشكلات وحلها
+3. هيكل الفريق
+3.1 من الرؤية إلى الوظائف: تقييم احتياجاتك
+3.1.1 فهم رؤية الحدث
+3.1.2 تحديد الوظائف المطلوبة
+3.1.3 تقييم احتياجات الفريق
+3.2 الفرق متعددة الوظائف مقابل الفرق الوظيفية
+3.2.1 الفرق متعددة الوظائف
+3.2.2 الفرق الوظيفية
+3.2.3 الملكية الشاملة من البداية إلى النهاية
+3.3 القائد المتحفز
+3.3.1 العقلية القيادية وتحديد الاتجاه
+3.3.2 بين الكفاءة والتحفيز
+3.3.3 الملكية والمساءلة
+3.3.4 صناديق ملكية الوظائف
+3.3.5 تحديد الأولويات وإدارة التدفق
+3.3.6 حماية الجودة والهوية
+3.3.7 إزالة العوائق
+3.3.8 تحفيز الفريق وإشراكه
+4. مقدمة في إدارة المشاريع
+4.1 دورة حياة المشروع
+4.1.1 مراحل المشروع
+4.1.2 بوابات المشروع
+4.1.3 نقاط اتخاذ القرار
+4.2 سير العمل مع DSA
+4.2.1 مواءمة سير العمل مع احتياجات DSA
+4.2.2 متطلبات فعالية القادة
+4.2.3 احتياجات وتوقعات DSA
+4.3 تفصيل سير العمل
+4.3.1 الأساليب والبرامج
+4.3.2 رسم العمليات
+4.3.3 تسلسل المهام
+4.4 تطوير القيادة
+4.4.1 التعلم المستمر
+4.4.2 تعليم الآخرين
+4.4.3 نموذج ADKAR
+5. مسؤوليات الفريق
+5.1 القادة ومديرو المشروع
+5.1.1 الإشراف العام على المشروع
+5.1.2 إدارة الجدول الزمني والمعالم
+5.1.3 التنسيق بين اللجان
+5.1.4 التوثيق والتقارير
+5.2 لجنة العمليات
+5.2.1 تنفيذ يوم الحدث
+5.2.2 إدارة سير الحدث
+5.3 لجنة اللوجستيات
+5.3.1 إدارة الموارد
+5.3.2 النقل والإقامة
+5.3.3 إدارة المستلزمات والمعدات
+5.4 لجنة التسويق
+5.4.1 الترويج للفعالية
+5.4.2 الهوية البصرية والعلامة التجارية
+5.4.3 التصميم والعمل الإبداعي
+5.4.4 التسويق الميداني
+5.5 لجنة العلاقات العامة
+5.5.1 صورة الحدث وسمعته
+5.5.2 العلاقات الإعلامية والتغطية الصحفية
+5.5.3 البيانات الصحفية والمواد الإعلامية
+5.5.4 شؤون المتحدثين
+5.6 لجنة التقنية
+5.6.1 الصوت والإضاءة
+5.6.2 البث المباشر والتسجيل
+5.6.3 دعم تقنية المعلومات والاتصال
+5.6.4 إدارة العروض التقديمية
+5.7 لجنة الجالا
+5.7.1 تخطيط الفعالية
+5.7.2 تنظيم الفعالية
+5.7.3 تنفيذ الفعالية
+5.8 لجنة المالية والرعايات
+5.8.1 الميزانية والتقارير المالية
+5.8.2 الرعايات والشراكات
+5.8.3 التذاكر والإيرادات
+
+
