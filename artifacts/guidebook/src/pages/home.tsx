@@ -11,6 +11,7 @@ import { useTheme } from "@/lib/theme-context";
 import { fetchSlides } from "@/lib/api";
 import type { Slide, SlidePage } from "@/types/blocks";
 import { useLanguage } from "@/lib/i18n";
+import { useIsMobile } from "@/lib/useIsMobile";
 
 const PAL = [
   { c: "var(--k-c-blue)",   bg: "var(--k-c-blue-bg)",   b: "var(--k-c-blue-border)"   },
@@ -115,6 +116,7 @@ export default function Home() {
   const [location, setLocation] = useLocation();
   const { isDark } = useTheme();
   const { t, dir } = useLanguage();
+  const isMobile = useIsMobile();
   const [slides, setSlides] = useState<Slide[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentSlide, setCurrentSlide] = useState<number | null>(null);
@@ -296,7 +298,7 @@ export default function Home() {
             <section
               style={{
                 position: "relative",
-                padding: "5.5rem 2rem",
+                padding: isMobile ? "3rem 1.25rem" : "5.5rem 2rem",
                 borderTop: "1px solid var(--k-border-weak)",
               }}
             >
@@ -320,7 +322,7 @@ export default function Home() {
                 >
                   {t("home.about.tag")}
                 </motion.span>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "3rem", alignItems: "center", direction: dir }}>
+                <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: isMobile ? "1.5rem" : "3rem", alignItems: "center", direction: dir }}>
                   <motion.div
                     initial={{ opacity: 0, x: 20 }}
                     whileInView={{ opacity: 1, x: 0 }}
@@ -392,7 +394,7 @@ export default function Home() {
             <section
               style={{
                 position: "relative",
-                padding: "5rem 2rem",
+                padding: isMobile ? "3rem 1.25rem" : "5rem 2rem",
                 borderTop: "1px solid var(--k-divider)",
                 borderBottom: "1px solid var(--k-divider)",
               }}
@@ -435,7 +437,7 @@ export default function Home() {
                 >
                   {t("home.services.title")}
                 </motion.h2>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "1.25rem", direction: dir }}>
+                <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2, 1fr)" : "repeat(4, 1fr)", gap: "1.25rem", direction: dir }}>
                   {[
                     { icon: "🚀", titleKey: "home.svc1.title", descKey: "home.svc1.desc" },
                     { icon: "🤝", titleKey: "home.svc2.title", descKey: "home.svc2.desc" },
@@ -480,7 +482,7 @@ export default function Home() {
             <section
               style={{
                 position: "relative",
-                padding: "5rem 2rem",
+                padding: isMobile ? "3rem 1.25rem" : "5rem 2rem",
                 borderBottom: "1px solid var(--k-divider)",
               }}
             >
@@ -580,7 +582,7 @@ export default function Home() {
             <section
               style={{
                 position: "relative",
-                padding: "6rem 2rem",
+                padding: isMobile ? "3rem 1.25rem" : "6rem 2rem",
                 borderBottom: "1px solid var(--k-divider)",
               }}
             >
@@ -671,13 +673,13 @@ export default function Home() {
             <footer
               style={{
                 position: "relative",
-                padding: "3rem 2rem 2rem",
+                padding: isMobile ? "2rem 1.25rem 1.5rem" : "3rem 2rem 2rem",
                 background: "var(--k-nav-bg)",
                 borderTop: "1px solid var(--k-border)",
               }}
             >
               <div style={{ maxWidth: 960, margin: "0 auto" }}>
-                <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr", gap: "2rem", marginBottom: "3rem", direction: dir }}>
+                <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "2fr 1fr 1fr 1fr", gap: isMobile ? "1.5rem" : "2rem", marginBottom: "3rem", direction: dir }}>
                   <div>
                     <div style={{
                       fontFamily: "'KFUPM Display', sans-serif",

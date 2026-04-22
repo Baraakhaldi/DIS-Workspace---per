@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { useLocation } from "wouter";
 import { Navbar } from "@/components/Navbar";
 import { useLanguage } from "@/lib/i18n";
+import { useIsMobile } from "@/lib/useIsMobile";
 
 // ─── 7-colour rotating palette (matches CSS variables in index.css) ────────────
 
@@ -250,6 +251,7 @@ function VisualNeedTypes({ accent }: { accent: PalEntry }) {
 
 function VisualRoles({ accent }: { accent: PalEntry }) {
   const { t } = useLanguage();
+  const isMobile = useIsMobile();
   const roles = [
     { role: t("apply.visual.leads"),       desc: t("apply.visual.leads.desc"),       icon: "▲", pal: PAL[0] },
     { role: t("apply.visual.coordinates"), desc: t("apply.visual.coordinates.desc"), icon: "⇄", pal: PAL[2] },
@@ -257,7 +259,7 @@ function VisualRoles({ accent }: { accent: PalEntry }) {
     { role: t("apply.visual.monitors"),    desc: t("apply.visual.monitors.desc"),    icon: "◎", pal: PAL[4] },
   ];
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.65rem", marginTop: "1.4rem" }}>
+    <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: "0.65rem", marginTop: "1.4rem" }}>
       {roles.map((r, i) => (
         <div key={i} style={{
           padding: "0.85rem 1rem",
@@ -279,8 +281,9 @@ function VisualRoles({ accent }: { accent: PalEntry }) {
 
 function VisualTeamTypes({ accent }: { accent: PalEntry }) {
   const { t } = useLanguage();
+  const isMobile = useIsMobile();
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem", marginTop: "1.4rem" }}>
+    <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: "0.75rem", marginTop: "1.4rem" }}>
       <div style={{
         padding: "1rem",
         background: PAL[0].bg,
@@ -309,6 +312,7 @@ function VisualTeamTypes({ accent }: { accent: PalEntry }) {
 
 function VisualResources({ accent }: { accent: PalEntry }) {
   const { t } = useLanguage();
+  const isMobile = useIsMobile();
   const resources = [
     { label: t("apply.visual.time"),    icon: "⏱", desc: t("apply.visual.time.desc"),    pal: PAL[0] },
     { label: t("apply.visual.people"),  icon: "👥", desc: t("apply.visual.people.desc"),  pal: PAL[1] },
@@ -316,7 +320,7 @@ function VisualResources({ accent }: { accent: PalEntry }) {
     { label: t("apply.visual.budget"),  icon: "﷼", desc: t("apply.visual.budget.desc"),  pal: PAL[4] },
   ];
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.65rem", marginTop: "1.4rem" }}>
+    <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: "0.65rem", marginTop: "1.4rem" }}>
       {resources.map((r, i) => (
         <div key={i} style={{
           padding: "0.85rem 1rem",
