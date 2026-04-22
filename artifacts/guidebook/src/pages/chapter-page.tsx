@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { Navbar } from "@/components/Navbar";
 import { useLanguage } from "@/lib/i18n";
+import { useIsMobile } from "@/lib/useIsMobile";
 
 // ─── Palette ────────────────────────────────────────────────────────────────
 
@@ -102,8 +103,9 @@ function Stepper({ items }: { items: SlideItem[] }) {
 function Comparison({ leftTitle, leftItems, rightTitle, rightItems }: { leftTitle: string; leftItems: string[]; rightTitle: string; rightItems: string[] }) {
   const lp = PAL[1];
   const rp = PAL[0];
+  const isMobile = useIsMobile();
   return (
-    <div style={{ marginTop: "1.4rem", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.7rem" }}>
+    <div style={{ marginTop: "1.4rem", display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: "0.7rem" }}>
       <div style={{ borderRadius: "0.75rem", overflow: "hidden", border: `1px solid ${lp.b}` }}>
         <div style={{ background: lp.bg, padding: "0.65rem 1rem", textAlign: "center", borderBottom: `1px solid ${lp.b}` }}>
           <span style={{ color: lp.c, fontWeight: 700, fontSize: "0.88rem" }}>{leftTitle}</span>
@@ -188,8 +190,9 @@ function ADKAR({ steps }: { steps: { letter: string; word: string; desc: string 
 }
 
 function TwoCol({ leftItems, rightItems }: { leftItems: SlideItem[]; rightItems: SlideItem[] }) {
+  const isMobile = useIsMobile();
   return (
-    <div style={{ marginTop: "1.4rem", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem" }}>
+    <div style={{ marginTop: "1.4rem", display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: "0.6rem" }}>
       <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
         {leftItems.map((item, i) => {
           const pal = PAL[(item.palIdx ?? i) % PAL.length];
@@ -338,13 +341,15 @@ export default function ChapterPage({
     }, 220);
   }
 
+  const isMobile = useIsMobile();
+
   return (
-    <div dir={dir} style={{ minHeight: "100vh", background: "var(--k-bg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", color: "var(--k-fg)" }}>
+    <div dir={dir} style={{ minHeight: "100vh", background: "var(--k-bg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", color: "var(--k-fg)", overflowX: "hidden" }}>
       <Navbar />
 
       {/* ── Breadcrumb ── */}
       <div style={{
-        padding: "0.55rem 2rem", borderBottom: "1px solid var(--k-border)",
+        padding: isMobile ? "0.55rem 1rem" : "0.55rem 2rem", borderBottom: "1px solid var(--k-border)",
         display: "flex", alignItems: "center", gap: "0.4rem",
         direction: dir, fontSize: "0.8rem", color: "var(--k-fg-faint)", flexWrap: "wrap",
       }}>
@@ -369,7 +374,7 @@ export default function ChapterPage({
           position: "sticky", top: 64, zIndex: 40,
           background: "var(--k-nav-bg)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)",
           borderBottom: "1px solid var(--k-nav-border)",
-          padding: "0.45rem 2rem",
+          padding: isMobile ? "0.45rem 1rem" : "0.45rem 2rem",
           display: "flex", alignItems: "center", justifyContent: "flex-start",
           direction: dir,
         }}>
