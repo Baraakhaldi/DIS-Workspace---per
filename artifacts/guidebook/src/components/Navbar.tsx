@@ -77,7 +77,6 @@ export function Navbar({ items }: NavbarProps) {
   }
 
   const defaultItems: NavItem[] = (items ?? [
-    { label: t("nav.guidebook"), path: "/guidebook", action: () => setLocation("/guidebook") },
     { label: t("nav.apply"), path: "/apply", action: () => setLocation("/apply"), primary: true },
   ]).filter(item => !(item.path === "/apply" && (location === "/apply" || location.startsWith("/apply/"))));
 
