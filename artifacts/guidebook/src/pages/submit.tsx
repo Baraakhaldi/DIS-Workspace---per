@@ -1249,7 +1249,7 @@ function RegistrationScreen({ onComplete }: { onComplete: (data: RegData) => voi
       {/* ── Left branding panel ── */}
       <div style={{
         width: "38%", flexShrink: 0,
-        background: "#07181E",
+        background: "var(--k-teal-3)",
         display: isMobile ? "none" : "flex", flexDirection: "column",
         justifyContent: "space-between",
         padding: "3rem 2.5rem",
