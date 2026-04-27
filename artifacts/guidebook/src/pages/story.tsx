@@ -208,7 +208,7 @@ function buildScrollTimeline(
       dots.forEach((d, i) => {
         d.style.background = i === activeIndex
           ? STEPS[i].accent
-          : "rgba(255,255,255,0.25)";
+          : "var(--k-border)";
         d.style.transform = i === activeIndex ? "scale(1.5)" : "scale(1)";
       });
     },
@@ -329,10 +329,10 @@ function ScrollStoryScene({ onBack }: { onBack: () => void }) {
 
         .story-panel__card {
           max-width: min(480px, 90vw);
-          background: rgba(255, 255, 255, 0.045);
+          background: var(--k-bg-card);
           backdrop-filter: blur(22px) saturate(1.4);
           -webkit-backdrop-filter: blur(22px) saturate(1.4);
-          border: 1px solid rgba(255, 255, 255, 0.1);
+          border: 1px solid var(--k-border);
           border-radius: 24px;
           padding: clamp(24px, 4vw, 48px);
           box-shadow: 0 24px 60px rgba(0,0,0,0.45), 0 0 0 1px rgba(58,173,108,0.08) inset;
@@ -365,7 +365,7 @@ function ScrollStoryScene({ onBack }: { onBack: () => void }) {
           font-size: clamp(26px, 3.8vw, 44px);
           font-weight: 800;
           line-height: 1.18;
-          color: #FFFFFF;
+          color: var(--k-fg);
           letter-spacing: -0.5px;
         }
 
@@ -373,7 +373,7 @@ function ScrollStoryScene({ onBack }: { onBack: () => void }) {
           margin: 0;
           font-size: clamp(14px, 1.5vw, 17px);
           line-height: 1.85;
-          color: rgba(220, 240, 240, 0.78);
+          color: var(--k-fg-82);
         }
 
         .story-step-indicator {
@@ -391,7 +391,7 @@ function ScrollStoryScene({ onBack }: { onBack: () => void }) {
           width: 7px;
           height: 7px;
           border-radius: 50%;
-          background: rgba(255,255,255,0.25);
+          background: var(--k-border);
           transition: background 0.3s, transform 0.3s;
         }
 
@@ -404,7 +404,7 @@ function ScrollStoryScene({ onBack }: { onBack: () => void }) {
           flex-direction: column;
           align-items: center;
           gap: 8px;
-          color: rgba(255,255,255,0.35);
+          color: var(--k-fg-faint);
           font-family: 'IBM Plex Sans Arabic', 'Segoe UI', sans-serif;
           font-size: 12px;
           letter-spacing: 2px;
@@ -422,9 +422,9 @@ function ScrollStoryScene({ onBack }: { onBack: () => void }) {
           top: 24px;
           right: 32px;
           z-index: 20;
-          background: rgba(255,255,255,0.07);
-          border: 1px solid rgba(255,255,255,0.15);
-          color: rgba(255,255,255,0.8);
+          background: var(--k-bg-card);
+          border: 1px solid var(--k-btn-outline-border);
+          color: var(--k-btn-outline-fg);
           border-radius: 10px;
           padding: 9px 20px;
           font-size: 13px;
@@ -435,8 +435,8 @@ function ScrollStoryScene({ onBack }: { onBack: () => void }) {
           direction: rtl;
         }
         .story-back-btn:hover {
-          background: rgba(255,255,255,0.1);
-          border-color: rgba(26,171,181,0.5);
+          background: var(--k-teal-07);
+          border-color: var(--k-border-strong);
         }
 
         /* ── PROGRESS BAR ─────────────────────────────────────────────── */
@@ -446,7 +446,7 @@ function ScrollStoryScene({ onBack }: { onBack: () => void }) {
           left: 0;
           right: 0;
           height: 3px;
-          background: rgba(255,255,255,0.08);
+          background: var(--k-progress-track);
           z-index: 20;
         }
         .story-progress-fill {

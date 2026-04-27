@@ -938,8 +938,8 @@ export default function Home() {
                       width: "10px",
                       height: "10px",
                       borderRadius: "50%",
-                      background: "#ffffff",
-                      border: "2px solid #115F66",
+                      background: "var(--k-teal)",
+                      border: "2px solid var(--k-teal)",
                       boxShadow: "0 0 0 2px rgba(17,95,102,0.25)",
                       transition: "left 400ms ease",
                     }} />
@@ -982,7 +982,7 @@ export default function Home() {
                           : "transparent",
                         fontFamily: "'IBM Plex Sans Arabic', sans-serif",
                         fontSize: "0.78rem",
-                        color: page.idx === subPageIdx ? "#115F66" : "var(--k-fg-60)",
+                        color: page.idx === subPageIdx ? "var(--k-teal)" : "var(--k-fg-60)",
                         cursor: "pointer",
                         whiteSpace: "nowrap",
                         transition: "all 180ms ease",
@@ -1086,7 +1086,7 @@ export default function Home() {
                         width: 20,
                         height: 20,
                         borderRadius: "50%",
-                        background: "rgba(255,255,255,0.18)",
+                        background: "var(--k-teal-18)",
                       }}>
                         <ChevronRight size={13} strokeWidth={2.5} />
                       </span>
