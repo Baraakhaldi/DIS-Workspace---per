@@ -1,0 +1,182 @@
+Refactor and audit the entire website theme to ensure full visual consistency across all pages, components, and states.
+
+====================================
+MAIN OBJECTIVE
+====================================
+
+The current theme has inconsistencies between:
+- text colors
+- background colors
+- buttons
+- UI elements
+
+This results in:
+- poor readability
+- weak visual hierarchy
+- inconsistent user experience
+
+Your goal is to:
+1. Fix all theme inconsistencies
+2. Ensure proper color harmony
+3. Audit every page in the system
+4. Create a plan before applying changes
+	Part of the plan is to showcase all the things that are going to be fixed. 
+
+====================================
+1) FULL LIGHT THEME CONSISTENCY FIX
+====================================
+
+You must ensure:
+
+- Text color is always readable against its background
+- Background colors are consistent across sections
+- Buttons (primary / secondary / disabled) follow a unified system
+- Cards, modals, dropdowns, and inputs match the theme
+- No conflicting colors between elements
+
+Check:
+- contrast ratios
+- readability
+- hierarchy (primary vs secondary text)
+
+====================================
+2) APPLY TO ALL PAGES
+====================================
+
+You must audit ALL pages and subpages including:
+
+- Main pages
+- Guidebook pages
+- Submit pages
+- User dashboard pages
+- Admin dashboard pages
+- Popups / modals
+- Dropdowns
+- Forms
+- Buttons
+- Cards
+- etc
+
+Important:
+Do NOT skip any page or sub-page.
+
+====================================
+3) BUTTON CONSISTENCY
+====================================
+
+Ensure:
+- Primary buttons use consistent color
+- Secondary buttons are clearly differentiated
+- Hover / active states are consistent
+- Disabled states are visually
+
+Buttons must:
+- match background context
+- be readable
+- feel part of the same system
+
+====================================
+4) BACKGROUND VS TEXT FIX
+====================================
+
+Fix cases where:
+- if text blends into background
+- if background is too bright/dark for text
+- if sections feel disconnected
+
+Ensure:
+- clear contrast
+- comfortable reading
+- visual balance
+
+====================================
+5) AUDIT FIRST (IMPORTANT)
+====================================
+
+Before making changes:
+
+You must generate a FULL PLAN REPORT.
+
+This plan should include:
+
+For each issue found:
+- Page name
+- Section/component
+- Description of the issue
+- Why it is wrong (contrast / mismatch / inconsistency)
+- Suggested fix
+
+
+====================================
+6) GLOBAL ISSUE LIST
+====================================
+
+Create a structured report like:
+
+- Issue #1
+- Issue #2
+- Issue #3
+...
+
+Each issue must:
+- be specific
+- be actionable
+- include exact location
+
+====================================
+7) NO AUTO-FIX YET
+====================================
+
+Do NOT apply fixes immediately.
+
+Step 1:
+→ Audit everything  
+→ Generate full issue plan
+
+Wait for review.
+
+====================================
+8) AFTER REVIEW (SECOND PHASE)
+====================================
+
+After the plan is reviewed:
+
+- Apply fixes ONLY to approved issues
+- Maintain consistency across system
+- Do not introduce new inconsistencies
+
+====================================
+9) QUALITY STANDARD
+====================================
+
+The final theme must feel:
+- consistent
+- professional
+- readable
+- modern
+- visually balanced
+
+No random colors.
+No mismatched elements.
+
+====================================
+10) EXPECTED RESULT
+====================================
+
+After full process:
+
+- All pages are visually consistent
+- Text is readable everywhere
+- Backgrounds are balanced
+- Buttons are unified
+- UI feels like one system
+
+====================================
+FINAL NOTE
+====================================
+
+If you miss any issue:
+→ After the plan, I will review and send additional corrections
+
+You must be ready to iterate based on feedback.
+
