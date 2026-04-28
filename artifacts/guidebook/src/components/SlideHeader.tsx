@@ -242,7 +242,7 @@ export function SlideHeader({ title, subtitle, backHref = "/", backLabel }: Slid
                 </div>
 
                 <button
-                  onClick={() => { setDropOpen(false); setLocation("/user/profile"); }}
+                  onClick={() => { setDropOpen(false); setLocation("/user"); }}
                   style={{
                     background: "none", border: "none", width: "100%",
                     textAlign: dir === "rtl" ? "right" : "left",
@@ -255,30 +255,12 @@ export function SlideHeader({ title, subtitle, backHref = "/", backLabel }: Slid
                   onMouseLeave={e => { e.currentTarget.style.background = "none"; e.currentTarget.style.color = "var(--k-fg-muted)"; }}
                 >
                   <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
-                    <circle cx="7" cy="4.5" r="2.5" stroke="currentColor" strokeWidth="1.4"/>
-                    <path d="M1.5 12.5c0-2.485 2.239-4.5 5-4.5s5 2.015 5 4.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
+                    <rect x="1" y="1" width="5.5" height="5.5" rx="1" stroke="currentColor" strokeWidth="1.4"/>
+                    <rect x="7.5" y="1" width="5.5" height="5.5" rx="1" stroke="currentColor" strokeWidth="1.4"/>
+                    <rect x="1" y="7.5" width="5.5" height="5.5" rx="1" stroke="currentColor" strokeWidth="1.4"/>
+                    <rect x="7.5" y="7.5" width="5.5" height="5.5" rx="1" stroke="currentColor" strokeWidth="1.4"/>
                   </svg>
-                  {t("nav.profile")}
-                </button>
-
-                <button
-                  onClick={() => { setDropOpen(false); setLocation("/user/initiative"); }}
-                  style={{
-                    background: "none", border: "none", width: "100%",
-                    textAlign: dir === "rtl" ? "right" : "left",
-                    padding: "0.5rem 0.85rem", borderRadius: "0.55rem",
-                    fontSize: "0.84rem", color: "var(--k-fg-muted)",
-                    fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-                    cursor: "pointer", display: "flex", alignItems: "center", gap: "0.5rem",
-                  }}
-                  onMouseEnter={e => { e.currentTarget.style.background = "var(--k-teal-07)"; e.currentTarget.style.color = "var(--k-fg)"; }}
-                  onMouseLeave={e => { e.currentTarget.style.background = "none"; e.currentTarget.style.color = "var(--k-fg-muted)"; }}
-                >
-                  <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
-                    <rect x="1" y="3" width="12" height="9" rx="1.5" stroke="currentColor" strokeWidth="1.4"/>
-                    <path d="M5 3V2a2 2 0 014 0v1" stroke="currentColor" strokeWidth="1.4"/>
-                  </svg>
-                  {t("nav.initiative")}
+                  {t("nav.dashboard")}
                 </button>
 
                 <div style={{ height: 1, background: "var(--k-divider)", margin: "0.2rem 0" }} />
