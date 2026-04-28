@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useLocation } from "wouter";
-import { Navbar } from "@/components/Navbar";
+import { SlideHeader } from "@/components/SlideHeader";
 import { submitInitiative, checkUserSubmission } from "@/lib/api";
 import { getUserSession } from "@/pages/sign-in-up";
 import { DRAFT_KEY } from "@/pages/submit-edit";
@@ -1819,14 +1819,15 @@ export default function SubmitPage() {
     <div
       dir={dir}
       style={{
-        minHeight: "100vh",
+        height: "100vh",
+        overflow: "hidden",
         background: "var(--k-bg)",
         fontFamily: "'IBM Plex Sans Arabic', sans-serif",
         display: "flex", flexDirection: "column",
       }}
     >
-      {/* ── Shared Navbar ── */}
-      <Navbar />
+      {/* ── Inline slide header ── */}
+      <SlideHeader title={t("submit.title")} />
 
       {/* ── Already-submitted modal ── */}
       {alreadySubmitted && (
@@ -1886,9 +1887,10 @@ export default function SubmitPage() {
 
       {/* ── Content ── */}
       <div style={{
-        flex: 1, display: "flex", flexDirection: "column",
-        alignItems: "center", justifyContent: "center",
-        padding: "2rem 1.5rem 3rem",
+        flex: 1, overflow: "hidden",
+        display: "flex", flexDirection: "column",
+        padding: "0.75rem 1.25rem",
+        gap: "0.65rem",
       }}>
         {/* Progress stepper */}
         <ProgressStepper
@@ -1901,19 +1903,19 @@ export default function SubmitPage() {
           onGoTo={(idx) => goTo(idx, idx > qIdx ? "next" : "prev")}
         />
 
-        {/* Two-column card */}
+        {/* Single-column card */}
+        <div style={{ flex: 1, overflow: "hidden", display: "flex", justifyContent: "center" }}>
         <div
           ref={cardRef}
           style={{
-            width: "100%", maxWidth: 1080,
-            display: "grid",
-            gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr",
+            width: "100%", maxWidth: 720,
+            display: "flex", flexDirection: "column",
             background: "var(--k-bg-card)",
-            borderRadius: "1.4rem",
+            borderRadius: "1.25rem",
             border: "1px solid var(--k-border)",
-            boxShadow: "0 8px 80px rgba(0,0,0,0.28), 0 2px 16px rgba(26,171,181,0.06)",
+            boxShadow: "0 8px 48px rgba(0,0,0,0.22), 0 2px 12px rgba(26,171,181,0.05)",
             overflow: "hidden",
-            minHeight: 500,
+            height: "100%",
             opacity: animating ? 0 : 1,
             transform: animating
               ? `translateX(${direction === "next" ? "20px" : "-20px"})`
@@ -1921,11 +1923,11 @@ export default function SubmitPage() {
             transition: "opacity 0.2s ease, transform 0.2s ease",
           }}
         >
-          {/* ══ RIGHT: Question + Answer ══ */}
+          {/* ══ Question + Answer (full width, scrollable) ══ */}
           <div style={{
-            padding: "clamp(1.75rem, 3vw, 2.5rem)",
-            borderLeft: "1px solid var(--k-border)",
+            padding: "clamp(1.25rem, 2.5vw, 1.75rem) clamp(1.25rem, 3vw, 2rem)",
             display: "flex", flexDirection: "column",
+            flex: 1, overflow: "hidden",
           }}>
             {/* Section + number */}
             {(() => {
@@ -1983,7 +1985,7 @@ export default function SubmitPage() {
             </p>
 
             {/* Answer input */}
-            <div style={{ flex: 1 }}>
+            <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
               {currentQ.answerType === "text" && (
                 <TextInput
                   value={getStringAnswer(currentQ.id)}
@@ -2054,85 +2056,39 @@ export default function SubmitPage() {
               )}
             </div>
 
-            {/* Hint box — mobile only (rendered below answer inputs) */}
-            {isMobile && (() => {
-              const hp = PAL[(currentQ.num - 1) % PAL.length];
-              return (
-                <div style={{
-                  marginTop: "1.25rem",
-                  padding: "1.1rem 1.2rem",
-                  background: hp.bg,
-                  border: `1px solid ${hp.b}`,
-                  borderRadius: "0.85rem",
-                }}>
-                  <p style={{
-                    fontSize: "0.73rem", fontWeight: 700, color: hp.c,
-                    margin: "0 0 0.5rem",
-                  }}>
-                    💡 {currentQ.hint}
-                  </p>
-                  <p style={{ fontSize: "0.85rem", color: "var(--k-fg-muted)", lineHeight: 1.75, margin: 0 }}>
-                    {currentQ.hintDetail}
-                  </p>
-                </div>
-              );
-            })()}
-          </div>
-
-          {/* ══ LEFT: Contextual Help — desktop only ══ */}
-          {!isMobile && (
-          <div style={{
-            padding: "clamp(1.75rem, 3vw, 2.5rem)",
-            background: "linear-gradient(160deg, rgba(17,95,102,0.07) 0%, rgba(17,95,102,0.03) 100%)",
-            borderTop: "1px solid rgba(26,171,181,0.06)",
-            display: "flex", flexDirection: "column",
-          }}>
-            <p style={{
-              fontSize: "0.68rem", color: "var(--k-fg-faint)", fontWeight: 700, margin: "0 0 1.25rem",
-              letterSpacing: "0.06em", textTransform: "uppercase",
-            }}>
-              {t("submit.contextLabel")}
-            </p>
-
-            {/* 3D animated illustration */}
-            <div style={{
-              width: "100%", flex: 1, minHeight: 160,
-              marginBottom: "1.25rem",
-            }}>
-              <QuestionIllustration questionId={currentQ.id} />
-            </div>
-
-            {/* Hint box */}
+            {/* Hint box — always shown below answer inputs */}
             {(() => {
               const hp = PAL[(currentQ.num - 1) % PAL.length];
               return (
                 <div style={{
-                  padding: "1.1rem 1.2rem",
+                  marginTop: "1rem",
+                  flexShrink: 0,
+                  padding: "0.85rem 1rem",
                   background: hp.bg,
                   border: `1px solid ${hp.b}`,
-                  borderRadius: "0.85rem",
+                  borderRadius: "0.75rem",
                 }}>
                   <p style={{
-                    fontSize: "0.73rem", fontWeight: 700, color: hp.c,
-                    margin: "0 0 0.5rem",
+                    fontSize: "0.72rem", fontWeight: 700, color: hp.c,
+                    margin: "0 0 0.35rem",
                   }}>
                     💡 {currentQ.hint}
                   </p>
-                  <p style={{ fontSize: "0.85rem", color: "var(--k-fg-muted)", lineHeight: 1.75, margin: 0 }}>
+                  <p style={{ fontSize: "0.82rem", color: "var(--k-fg-muted)", lineHeight: 1.7, margin: 0 }}>
                     {currentQ.hintDetail}
                   </p>
                 </div>
               );
             })()}
           </div>
-          )}
+        </div>
         </div>
 
         {/* ── Navigation ── */}
         <div style={{
-          display: "flex", alignItems: "center", gap: "1rem",
-          marginTop: "2rem", width: "100%", maxWidth: 1080,
-          justifyContent: "space-between",
+          display: "flex", alignItems: "center", gap: "0.75rem",
+          width: "100%", maxWidth: 720, alignSelf: "center",
+          justifyContent: "space-between", flexShrink: 0,
         }}>
           <button
             onClick={() => qIdx > 0 && goTo(qIdx - 1, "prev")}
@@ -2227,10 +2183,6 @@ export default function SubmitPage() {
             </button>
           )}
         </div>
-
-        <p style={{ marginTop: "1.1rem", fontSize: "0.78rem", color: "var(--k-fg-faint)", textAlign: "center" }}>
-          {t("submit.keyboardHint")}
-        </p>
       </div>
 
       {validationModal && (
