@@ -680,92 +680,92 @@ export default function GuidebookPage() {
         </div>
       </div>
 
-      {/* ── Chapter accordion list (scrollable) ── */}
-      <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
-      <div
-        style={{
-          maxWidth: 900,
-          margin: "0 auto",
-          padding: isMobile ? "0.75rem 0.75rem 2rem" : "0.75rem 1.5rem 2rem",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            marginBottom: "0.75rem",
-          }}
-        >
-          <p
-            style={{
-              fontSize: "0.8rem",
-              color: "var(--k-fg-faint)",
-              letterSpacing: "0.1em",
-              fontWeight: 500,
-              margin: 0,
-              textTransform: "uppercase",
-            }}
-          >
-            {t("guidebook.chapters")}
-          </p>
-          <button
-            onClick={toggleAll}
-            style={{
-              background: allOpen ? "var(--k-teal-18)" : "transparent",
-              border: "1px solid var(--k-teal-45)",
-              borderRadius: "999px",
-              padding: "0.3rem 1rem",
-              fontSize: "0.82rem",
-              fontWeight: 600,
-              color: "var(--k-teal)",
-              fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-              cursor: "pointer",
-              transition: "background 0.15s ease, filter 0.15s ease",
-            }}
-            onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.filter = "brightness(1.15)"; }}
-            onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.filter = "none"; }}
-          >
-            {allOpen ? t("guidebook.closeAll") : t("guidebook.openAll")}
-          </button>
-        </div>
+      {/* ── Chapter card (flex:1, inner scroll) ── */}
+      <div style={{
+        flex: 1, overflow: "hidden",
+        padding: isMobile ? "0.65rem 0.75rem 0.75rem" : "0.65rem 1.5rem 0.75rem",
+        display: "flex", flexDirection: "column",
+      }}>
+        <div style={{ maxWidth: 900, width: "100%", margin: "0 auto", flex: 1, overflow: "hidden", display: "flex", flexDirection: "column" }}>
 
-        <div
-          style={{
+          {/* Card shell */}
+          <div style={{
+            flex: 1,
+            overflow: "hidden",
+            display: "flex",
+            flexDirection: "column",
             border: "1px solid var(--k-border)",
             borderRadius: "1.1rem",
-            overflow: "hidden",
             background: "var(--k-bg-card)",
-          }}
-        >
-          {CHAPTERS.map((chapter, chIdx) => {
-            const offset = runningOffset;
-            runningOffset += chapter.sections.length;
-            const isLast = chIdx === CHAPTERS.length - 1;
-            return (
-              <div key={chapter.num}>
-                <div style={{ padding: isMobile ? "0 0.75rem" : "0 1.5rem" }}>
-                  <ChapterAccordion
-                    chapter={chapter}
-                    isOpen={openChapters.has(chapter.num)}
-                    onToggle={() => toggleChapter(chapter.num)}
-                    sectionOffset={offset}
-                  />
-                </div>
-                {!isLast && (
-                  <div
-                    style={{
-                      height: 1,
-                      background: "var(--k-divider)",
-                      margin: "0 1.5rem",
-                    }}
-                  />
-                )}
-              </div>
-            );
-          })}
+            boxShadow: "0 4px 32px rgba(0,0,0,0.14)",
+          }}>
+
+            {/* Chapter controls row — fixed inside card */}
+            <div style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              padding: isMobile ? "0.65rem 0.75rem" : "0.75rem 1.5rem",
+              borderBottom: "1px solid var(--k-divider)",
+              flexShrink: 0,
+            }}>
+              <p style={{
+                fontSize: "0.78rem",
+                color: "var(--k-fg-faint)",
+                letterSpacing: "0.1em",
+                fontWeight: 500,
+                margin: 0,
+                textTransform: "uppercase",
+              }}>
+                {t("guidebook.chapters")}
+              </p>
+              <button
+                onClick={toggleAll}
+                style={{
+                  background: allOpen ? "var(--k-teal-18)" : "transparent",
+                  border: "1px solid var(--k-teal-45)",
+                  borderRadius: "999px",
+                  padding: "0.28rem 0.9rem",
+                  fontSize: "0.78rem",
+                  fontWeight: 600,
+                  color: "var(--k-teal)",
+                  fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                  cursor: "pointer",
+                  transition: "background 0.15s ease, filter 0.15s ease",
+                }}
+                onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.filter = "brightness(1.15)"; }}
+                onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.filter = "none"; }}
+              >
+                {allOpen ? t("guidebook.closeAll") : t("guidebook.openAll")}
+              </button>
+            </div>
+
+            {/* Accordion list — scrollable inside card */}
+            <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
+              {CHAPTERS.map((chapter, chIdx) => {
+                const offset = runningOffset;
+                runningOffset += chapter.sections.length;
+                const isLast = chIdx === CHAPTERS.length - 1;
+                return (
+                  <div key={chapter.num}>
+                    <div style={{ padding: isMobile ? "0 0.75rem" : "0 1.5rem" }}>
+                      <ChapterAccordion
+                        chapter={chapter}
+                        isOpen={openChapters.has(chapter.num)}
+                        onToggle={() => toggleChapter(chapter.num)}
+                        sectionOffset={offset}
+                      />
+                    </div>
+                    {!isLast && (
+                      <div style={{ height: 1, background: "var(--k-divider)", margin: "0 1.5rem" }} />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+          </div>
         </div>
-      </div>
       </div>
     </div>
   );

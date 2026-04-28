@@ -1888,11 +1888,12 @@ export default function SubmitPage() {
       {/* ── Content ── */}
       <div style={{
         flex: 1, overflow: "hidden",
-        display: "flex", flexDirection: "column",
-        padding: "0.75rem 1.25rem",
-        gap: "0.65rem",
+        display: "flex", flexDirection: "column", alignItems: "center",
+        padding: "0.65rem 1.25rem",
+        gap: "0.55rem",
       }}>
         {/* Progress stepper */}
+        <div style={{ width: "100%", maxWidth: 720, flexShrink: 0 }}>
         <ProgressStepper
           questions={QUESTIONS}
           currentIdx={qIdx}
@@ -1902,9 +1903,9 @@ export default function SubmitPage() {
           }}
           onGoTo={(idx) => goTo(idx, idx > qIdx ? "next" : "prev")}
         />
+        </div>
 
-        {/* Single-column card */}
-        <div style={{ flex: 1, overflow: "hidden", display: "flex", justifyContent: "center" }}>
+        {/* Single-column fixed-height card */}
         <div
           ref={cardRef}
           style={{
@@ -1915,7 +1916,8 @@ export default function SubmitPage() {
             border: "1px solid var(--k-border)",
             boxShadow: "0 8px 48px rgba(0,0,0,0.22), 0 2px 12px rgba(26,171,181,0.05)",
             overflow: "hidden",
-            height: "100%",
+            height: "clamp(320px, 54vh, 520px)",
+            flexShrink: 0,
             opacity: animating ? 0 : 1,
             transform: animating
               ? `translateX(${direction === "next" ? "20px" : "-20px"})`
@@ -1923,7 +1925,7 @@ export default function SubmitPage() {
             transition: "opacity 0.2s ease, transform 0.2s ease",
           }}
         >
-          {/* ══ Question + Answer (full width, scrollable) ══ */}
+          {/* ══ Question + Answer (full width, inner scroll) ══ */}
           <div style={{
             padding: "clamp(1.25rem, 2.5vw, 1.75rem) clamp(1.25rem, 3vw, 2rem)",
             display: "flex", flexDirection: "column",
@@ -2056,33 +2058,35 @@ export default function SubmitPage() {
               )}
             </div>
 
-            {/* Hint box — always shown below answer inputs */}
-            {(() => {
-              const hp = PAL[(currentQ.num - 1) % PAL.length];
-              return (
-                <div style={{
-                  marginTop: "1rem",
-                  flexShrink: 0,
-                  padding: "0.85rem 1rem",
-                  background: hp.bg,
-                  border: `1px solid ${hp.b}`,
-                  borderRadius: "0.75rem",
-                }}>
-                  <p style={{
-                    fontSize: "0.72rem", fontWeight: 700, color: hp.c,
-                    margin: "0 0 0.35rem",
-                  }}>
-                    💡 {currentQ.hint}
-                  </p>
-                  <p style={{ fontSize: "0.82rem", color: "var(--k-fg-muted)", lineHeight: 1.7, margin: 0 }}>
-                    {currentQ.hintDetail}
-                  </p>
-                </div>
-              );
-            })()}
           </div>
         </div>
-        </div>
+
+        {/* Hint strip — outside card, below it */}
+        {(() => {
+          const hp = PAL[(currentQ.num - 1) % PAL.length];
+          return (
+            <div style={{
+              width: "100%", maxWidth: 720,
+              flexShrink: 0,
+              padding: "0.7rem 1rem",
+              background: hp.bg,
+              border: `1px solid ${hp.b}`,
+              borderRadius: "0.75rem",
+              display: "flex", alignItems: "flex-start", gap: "0.65rem",
+            }}>
+              <span style={{ fontSize: "0.82rem", color: hp.c, fontWeight: 700, flexShrink: 0 }}>💡</span>
+              <div style={{ minWidth: 0 }}>
+                <span style={{ fontSize: "0.75rem", fontWeight: 700, color: hp.c }}>
+                  {currentQ.hint}
+                  {" — "}
+                </span>
+                <span style={{ fontSize: "0.78rem", color: "var(--k-fg-muted)", lineHeight: 1.6 }}>
+                  {currentQ.hintDetail}
+                </span>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* ── Navigation ── */}
         <div style={{
