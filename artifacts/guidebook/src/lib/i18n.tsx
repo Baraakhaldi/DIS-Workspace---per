@@ -11,6 +11,7 @@ const translations: Dict = {
   "nav.apply":              { ar: "قدم الآن",             en: "Apply Now" },
   "nav.signIn":             { ar: "تسجيل الدخول",        en: "Sign In" },
   "nav.signOut":            { ar: "تسجيل الخروج",        en: "Sign Out" },
+  "nav.dashboard":          { ar: "لوحة التحكم",          en: "Dashboard" },
   "nav.profile":            { ar: "الملف الشخصي",        en: "My Profile" },
   "nav.initiative":         { ar: "مبادرتي",              en: "My Initiative" },
   "nav.initiativeStatus":   { ar: "حالة المبادرة",       en: "Initiative Status" },

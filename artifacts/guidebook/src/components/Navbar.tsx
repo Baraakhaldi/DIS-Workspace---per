@@ -313,29 +313,28 @@ export function Navbar({ items }: NavbarProps) {
                       </div>
                     </div>
 
-                    {[
-                      { labelKey: "nav.profile", path: "/user/profile", icon: "👤" },
-                      { labelKey: "nav.initiative", path: "/user/initiative", icon: "🚀" },
-                    ].map(({ labelKey, path, icon }) => (
-                      <button
-                        key={path}
-                        onClick={() => { setDropOpen(false); setLocation(path); }}
-                        style={{
-                          width: "100%", textAlign: "left",
-                          padding: "0.5rem 0.8rem",
-                          background: "none", border: "none", borderRadius: "0.5rem",
-                          fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-                          fontSize: "0.84rem", color: "var(--k-fg-muted)",
-                          cursor: "pointer",
-                          display: "flex", alignItems: "center", gap: "0.5rem",
-                        }}
-                        onMouseEnter={e => { e.currentTarget.style.background = "var(--k-teal-07)"; e.currentTarget.style.color = "var(--k-fg)"; }}
-                        onMouseLeave={e => { e.currentTarget.style.background = "none"; e.currentTarget.style.color = "var(--k-fg-muted)"; }}
-                      >
-                        <span style={{ fontSize: "0.85rem" }}>{icon}</span>
-                        {t(labelKey)}
-                      </button>
-                    ))}
+                    <button
+                      onClick={() => { setDropOpen(false); setLocation("/user"); }}
+                      style={{
+                        width: "100%", textAlign: "left",
+                        padding: "0.5rem 0.8rem",
+                        background: "none", border: "none", borderRadius: "0.5rem",
+                        fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                        fontSize: "0.84rem", color: "var(--k-fg-muted)",
+                        cursor: "pointer",
+                        display: "flex", alignItems: "center", gap: "0.5rem",
+                      }}
+                      onMouseEnter={e => { e.currentTarget.style.background = "var(--k-teal-07)"; e.currentTarget.style.color = "var(--k-fg)"; }}
+                      onMouseLeave={e => { e.currentTarget.style.background = "none"; e.currentTarget.style.color = "var(--k-fg-muted)"; }}
+                    >
+                      <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
+                        <rect x="1" y="1" width="5.5" height="5.5" rx="1" stroke="currentColor" strokeWidth="1.4"/>
+                        <rect x="7.5" y="1" width="5.5" height="5.5" rx="1" stroke="currentColor" strokeWidth="1.4"/>
+                        <rect x="1" y="7.5" width="5.5" height="5.5" rx="1" stroke="currentColor" strokeWidth="1.4"/>
+                        <rect x="7.5" y="7.5" width="5.5" height="5.5" rx="1" stroke="currentColor" strokeWidth="1.4"/>
+                      </svg>
+                      {t("nav.dashboard")}
+                    </button>
 
                     <div style={{ borderTop: "1px solid var(--k-divider)", margin: "0.3rem 0" }} />
 
@@ -481,7 +480,7 @@ export function Navbar({ items }: NavbarProps) {
                   <>
                     <SheetClose asChild>
                       <button
-                        onClick={() => handleItemClick(() => setLocation("/user/profile"))}
+                        onClick={() => handleItemClick(() => setLocation("/user"))}
                         style={{
                           background: "none", border: "1px solid var(--k-border)",
                           borderRadius: "999px", width: "100%", textAlign: "center",
@@ -491,22 +490,7 @@ export function Navbar({ items }: NavbarProps) {
                           cursor: "pointer", fontWeight: 500, marginTop: "0.25rem",
                         }}
                       >
-                        👤 {t("nav.profile")}
-                      </button>
-                    </SheetClose>
-                    <SheetClose asChild>
-                      <button
-                        onClick={() => handleItemClick(() => setLocation("/user/initiative"))}
-                        style={{
-                          background: "none", border: "1px solid var(--k-border)",
-                          borderRadius: "999px", width: "100%", textAlign: "center",
-                          padding: "0.7rem 1.5rem",
-                          fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-                          fontSize: "1rem", color: "var(--k-fg-muted)",
-                          cursor: "pointer", fontWeight: 500, marginTop: "0.25rem",
-                        }}
-                      >
-                        🚀 {t("nav.initiative")}
+                        {t("nav.dashboard")}
                       </button>
                     </SheetClose>
                     <SheetClose asChild>
