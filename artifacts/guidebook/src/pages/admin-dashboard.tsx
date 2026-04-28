@@ -1232,8 +1232,8 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
   function InfoRow({ label, value, edit }: { label: string; value: string; edit?: React.ReactNode }) {
     return (
       <div style={{ display: "flex", alignItems: "flex-start", gap: "0.75rem", padding: "0.45rem 0", borderBottom: "1px solid var(--k-divider)" }}>
-        <span style={{ width: 130, flexShrink: 0, fontSize: "0.76rem", fontWeight: 700, color: "var(--k-fg-faint)", paddingTop: "0.1rem" }}>{label}</span>
-        {editing && edit ? edit : <span style={{ fontSize: "0.87rem", color: value ? "var(--k-fg)" : "var(--k-fg-faint)", lineHeight: 1.6 }}>{value || "—"}</span>}
+        <span style={{ width: 130, flexShrink: 0, fontSize: "0.76rem", fontWeight: 700, color: "var(--k-fg-muted)", paddingTop: "0.1rem" }}>{label}</span>
+        {editing && edit ? edit : <span style={{ fontSize: "0.87rem", color: value ? "var(--k-fg)" : "var(--k-fg-60)", lineHeight: 1.6 }}>{value || "—"}</span>}
       </div>
     );
   }
@@ -1305,7 +1305,7 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
         </div>
 
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-fg-faint)", letterSpacing: "0.05em", marginBottom: "0.5rem" }}>{t("admin.requestData")}</div>
+          <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-fg-muted)", letterSpacing: "0.05em", marginBottom: "0.5rem" }}>{t("admin.requestData")}</div>
           <InfoRow label={t("admin.colInitName")} value={name} edit={<input value={name} onChange={e => setName(e.target.value)} style={inp} />} />
           <InfoRow label={t("admin.colCategory")} value={getCategoryLabel(initiative.category, lang)} />
           <InfoRow label={t("admin.colTeamSize")} value={teamSize} edit={<input value={teamSize} onChange={e => setTeamSize(e.target.value)} style={inp} />} />
@@ -1324,10 +1324,10 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
 
         {answerEntries.length > 0 && (
           <div>
-            <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-fg-faint)", letterSpacing: "0.05em", marginBottom: "0.5rem" }}>{t("admin.surveyAnswers")}</div>
+            <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-fg-muted)", letterSpacing: "0.05em", marginBottom: "0.5rem" }}>{t("admin.surveyAnswers")}</div>
             {answerEntries.map(([k, { label, value }]) => (
               <div key={k} style={{ display: "flex", alignItems: "flex-start", gap: "0.75rem", padding: "0.55rem 0", borderBottom: "1px solid var(--k-divider)" }}>
-                <span style={{ width: 145, flexShrink: 0, fontSize: "0.74rem", fontWeight: 700, color: "var(--k-fg-faint)", paddingTop: "0.15rem", lineHeight: 1.5 }}>{getAnswerLabel(label, lang)}</span>
+                <span style={{ width: 145, flexShrink: 0, fontSize: "0.74rem", fontWeight: 700, color: "var(--k-fg-muted)", paddingTop: "0.15rem", lineHeight: 1.5 }}>{getAnswerLabel(label, lang)}</span>
                 <span style={{ fontSize: "0.87rem", color: "var(--k-fg)", lineHeight: 1.65, flex: 1 }}>{value}</span>
               </div>
             ))}
@@ -1336,7 +1336,7 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
 
         {initiative.fileUrl && (
           <div>
-            <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-fg-faint)", letterSpacing: "0.05em", marginBottom: "0.5rem" }}>{t("admin.attachedFile")}</div>
+            <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-fg-muted)", letterSpacing: "0.05em", marginBottom: "0.5rem" }}>{t("admin.attachedFile")}</div>
             <a
               href={`/api/storage${initiative.fileUrl}`}
               target="_blank"
@@ -1447,7 +1447,7 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
 
         {isAdminOrSuper && Object.keys(allEvalsGrouped).length > 0 && (
           <div>
-            <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-fg-faint)", letterSpacing: "0.05em", marginBottom: "0.75rem" }}>
+            <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-fg-muted)", letterSpacing: "0.05em", marginBottom: "0.75rem" }}>
               {t("admin.allEvals", { n: String(Object.keys(allEvalsGrouped).length) })}
             </div>
             {Object.values(allEvalsGrouped).map(ev => (
@@ -1463,7 +1463,7 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
                   if (!s) return null;
                   return (
                     <div key={q.key} style={{ padding: "0.35rem 0", borderBottom: "1px solid var(--k-divider)", display: "flex", alignItems: "flex-start", gap: "0.75rem" }}>
-                      <span style={{ width: 180, flexShrink: 0, fontSize: "0.78rem", color: "var(--k-fg-faint)", fontWeight: 600 }}>{q.label}</span>
+                      <span style={{ width: 180, flexShrink: 0, fontSize: "0.78rem", color: "var(--k-fg-muted)", fontWeight: 600 }}>{q.label}</span>
                       <span style={{ width: 30, fontFamily: "'KFUPM Display', sans-serif", fontWeight: 900, color: "var(--k-teal)", fontSize: "0.9rem" }}>{s.score}/10</span>
                       <span style={{ fontSize: "0.82rem", color: "var(--k-fg-60)", flex: 1 }}>{s.comment}</span>
                     </div>
@@ -1762,8 +1762,8 @@ function UserDetailModal({ user, initiatives, onClose, onSave, onDelete, onNavig
   function Row({ label, value, editEl }: { label: string; value: string; editEl?: React.ReactNode }) {
     return (
       <div style={{ display: "flex", alignItems: "flex-start", gap: "0.75rem", padding: "0.45rem 0", borderBottom: "1px solid var(--k-divider)" }}>
-        <span style={{ width: 120, flexShrink: 0, fontSize: "0.76rem", fontWeight: 700, color: "var(--k-fg-faint)", paddingTop: "0.1rem" }}>{label}</span>
-        {editing && editEl ? editEl : <span style={{ fontSize: "0.88rem", color: value ? "var(--k-fg)" : "var(--k-fg-faint)" }}>{value || "—"}</span>}
+        <span style={{ width: 120, flexShrink: 0, fontSize: "0.76rem", fontWeight: 700, color: "var(--k-fg-muted)", paddingTop: "0.1rem" }}>{label}</span>
+        {editing && editEl ? editEl : <span style={{ fontSize: "0.88rem", color: value ? "var(--k-fg)" : "var(--k-fg-60)" }}>{value || "—"}</span>}
       </div>
     );
   }
@@ -1860,7 +1860,7 @@ function UserDetailModal({ user, initiatives, onClose, onSave, onDelete, onNavig
           {matchedInitiative ? (
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem", flexWrap: "wrap" }}>
               <div>
-                <div style={{ fontSize: "0.76rem", color: "var(--k-fg-faint)", marginBottom: "0.2rem" }}>{t("admin.submittedInit")}</div>
+                <div style={{ fontSize: "0.76rem", color: "var(--k-fg-muted)", marginBottom: "0.2rem" }}>{t("admin.submittedInit")}</div>
                 <div style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 700, fontSize: "0.95rem", color: "var(--k-fg)" }}>{matchedInitiative.name}</div>
                 <div style={{ marginTop: "0.35rem" }}><StatusBadge status={matchedInitiative.status} /></div>
               </div>
