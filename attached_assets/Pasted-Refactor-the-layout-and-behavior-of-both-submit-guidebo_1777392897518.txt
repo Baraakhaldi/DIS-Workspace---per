@@ -1,0 +1,166 @@
+Refactor the layout and behavior of both:
+- /submit
+- /guidebook (slides view)
+
+to create a fully fixed, slide-based, non-scrollable screen experience.
+
+====================================
+MAIN OBJECTIVE
+====================================
+
+Transform both pages into a **fixed slide system** where:
+- the screen itself is NOT scrollable
+- the slide/card has a fixed ratio and position
+- navigation between questions/slides does NOT move the layout
+- everything important is visible within one screen
+
+====================================
+1) REMOVE GLOBAL NAVBAR
+====================================
+
+Completely REMOVE the external/global Navbar from:
+- /submit
+- /guidebook
+
+Instead, embed inside the page (top area or corner):
+
+- Language switcher (Arabic / English)
+- Theme toggle (Dark / Light)
+- User profile (avatar + dropdown)
+
+These must:
+- be part of the page layout itself
+- NOT be a separate Navbar component
+
+====================================
+2) FIXED SCREEN (NO PAGE SCROLL)
+====================================
+
+- The page itself must NOT scroll
+- Disable vertical scrolling for the whole screen
+- All content must fit inside one viewport
+
+Important:
+- The timeline (questions/steps)
+- The slide/card (can be scrollable inside the card if the content is long)
+- Navigation controls (next / previous, etc..) they should be fixed in place not changing
+
+→ All must be visible at once
+
+====================================
+3) SLIDE / CARD SYSTEM (CRITICAL)
+====================================
+
+Each question or guidebook section = one fixed card
+
+Requirements:
+- Card must have:
+  - fixed size
+  - fixed ratio
+  - fixed position
+- The card should NOT resize when content changes
+- The layout must NOT shift when moving between slides
+
+If content is long:
+- ONLY the card content becomes scrollable (inside the card)
+- NOT the page
+
+Rule:
+- page = fixed
+- card = fixed size
+- card content = scrollable if needed
+
+====================================
+4) SLIDE NAVIGATION BEHAVIOR
+====================================
+
+When user clicks:
+- Next
+- Previous
+
+Then:
+- Only the card content changes
+- The layout stays completely fixed
+- No page jump
+- No reflow
+- No scroll reset
+
+Timeline (questions navigation):
+- must remain fixed
+- must NOT move or scroll
+
+====================================
+5) REMOVE UNNECESSARY ELEMENTS
+====================================
+
+In /submit page specifically:
+
+- REMOVE:
+  - animated icons (the one in the left side)
+  - any distracting visual animations
+
+====================================
+6) SINGLE COLUMN LAYOUT
+====================================
+
+Refactor layout to:
+
+- ONE COLUMN only
+
+Remove:
+- left-side panels
+- multi-column layout
+
+New structure:
+- Main card centered
+- button:
+  - hints / suggestions (previously below in the left side)
+
+Move:
+- all hints / help text
+→ to bottom section inside the page
+
+====================================
+7) CONSISTENT EXPERIENCE BETWEEN PAGES
+====================================
+
+Apply SAME behavior to:
+- /submit
+- /guidebook slides
+
+They must feel like:
+→ one unified system
+
+====================================
+8) RESPONSIVE / RATIO HANDLING
+====================================
+
+- Maintain fixed card ratio
+- Ensure layout works across screen sizes
+- Card should scale but keep proportions
+- No layout breaking
+
+====================================
+9) UX GOAL
+====================================
+
+Final experience should feel like:
+- a focused slide system
+- no distractions
+- no scrolling confusion
+- clean and minimal
+- everything visible in one screen
+
+====================================
+EXPECTED RESULT
+====================================
+
+- No Navbar in /submit and /guidebook
+- Language + theme + profile embedded in page
+- No page scrolling
+- Fixed slide/card layout
+- Card scrolls internally only if needed
+- Timeline and navigation stay fixed
+- No animations or side clutter
+- Single-column clean layout
+
