@@ -172,6 +172,7 @@
 
   /* Page-level semantic tokens used in inline styles */
   --k-bg:              #04090a;
+  --k-bg-2:            hsl(185,40%,9%);
   --k-bg-card:         rgba(255,255,255,0.025);
   --k-bg-card-alt:     rgba(17,95,102,0.06);
   --k-bg-input:        rgba(17,95,102,0.08);
@@ -249,6 +250,7 @@ html[data-theme="light"] {
   --k-c-indigo-border: rgba(79,70,229,0.28);
 
   --k-bg:              #ffffff;
+  --k-bg-2:            #ffffff;
   --k-bg-card:         #ffffff;
   --k-bg-card-alt:     #f0f7f8;
   --k-bg-input:        #f0f7f8;
