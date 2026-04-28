@@ -695,9 +695,9 @@ export default function GuidebookPage() {
             display: "flex",
             flexDirection: "column",
             border: "1px solid var(--k-border)",
-            borderRadius: "1.1rem",
+            borderRadius: "1.25rem",
             background: "var(--k-bg-card)",
-            boxShadow: "0 4px 32px rgba(0,0,0,0.14)",
+            boxShadow: "0 8px 48px rgba(0,0,0,0.22), 0 2px 12px rgba(26,171,181,0.05)",
           }}>
 
             {/* Chapter controls row — fixed inside card */}
