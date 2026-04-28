@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useLocation, Link } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import { Navbar } from "@/components/Navbar";
+import { SlideHeader } from "@/components/SlideHeader";
 import { getUserSession } from "@/pages/sign-in-up";
 import { useLanguage } from "@/lib/i18n";
 import { useIsMobile } from "@/lib/useIsMobile";
@@ -642,193 +642,51 @@ export default function GuidebookPage() {
     <div
       dir={dir}
       style={{
-        minHeight: "100vh",
+        height: "100vh",
+        overflow: "hidden",
         background: "var(--k-bg)",
         fontFamily: "'IBM Plex Sans Arabic', sans-serif",
         color: "var(--k-fg)",
-        overflowX: "hidden",
+        display: "flex",
+        flexDirection: "column",
       }}
     >
-      <Navbar />
-      {/* ── Hero ── */}
-      <div
-        style={{
-          position: "relative",
-          overflow: "hidden",
-          paddingTop: "clamp(3.5rem, 9vh, 6.5rem)",
-          paddingBottom: "clamp(3rem, 7vh, 5.5rem)",
-          textAlign: "center",
-        }}
-      >
-        {/* Ambient dot-grid + gradient background */}
-        <svg
-          aria-hidden
-          style={{
-            position: "absolute",
-            inset: 0,
-            width: "100%",
-            height: "100%",
-            pointerEvents: "none",
-            opacity: 0.65,
-          }}
-          viewBox="0 0 1200 560"
-          preserveAspectRatio="xMidYMid slice"
-        >
-          <defs>
-            <radialGradient id="gb-rg-t" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="var(--k-c-teal)" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="var(--k-c-teal)" stopOpacity="0" />
-            </radialGradient>
-            <radialGradient id="gb-rg-b" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="var(--k-c-blue)" stopOpacity="0.16" />
-              <stop offset="100%" stopColor="var(--k-c-blue)" stopOpacity="0" />
-            </radialGradient>
-            <radialGradient id="gb-rg-p" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="var(--k-c-purple)" stopOpacity="0.13" />
-              <stop offset="100%" stopColor="var(--k-c-purple)" stopOpacity="0" />
-            </radialGradient>
-          </defs>
-          <ellipse cx="600" cy="260" rx="560" ry="230" fill="url(#gb-rg-t)" />
-          <ellipse cx="150" cy="150" rx="220" ry="160" fill="url(#gb-rg-b)" />
-          <ellipse cx="1050" cy="380" rx="200" ry="150" fill="url(#gb-rg-p)" />
-          {Array.from({ length: 9 }).map((_, row) =>
-            Array.from({ length: 20 }).map((_, col) => {
-              const colors = [
-                "var(--k-c-teal)",
-                "var(--k-c-blue)",
-                "var(--k-c-purple)",
-                "var(--k-c-amber)",
-              ];
-              return (
-                <circle
-                  key={`${row}-${col}`}
-                  cx={col * 65 + 20}
-                  cy={row * 65 + 20}
-                  r="1.2"
-                  fill={colors[(row + col) % colors.length]}
-                  opacity={0.12}
-                />
-              );
-            })
-          )}
-          <circle
-            cx="600"
-            cy="280"
-            r="190"
-            stroke="var(--k-c-teal)"
-            strokeWidth="0.7"
-            fill="none"
-            opacity="0.14"
-            strokeDasharray="4 10"
-          >
-            <animateTransform
-              attributeName="transform"
-              type="rotate"
-              from="0 600 280"
-              to="360 600 280"
-              dur="70s"
-              repeatCount="indefinite"
-            />
-          </circle>
-          <circle
-            cx="600"
-            cy="280"
-            r="290"
-            stroke="var(--k-c-blue)"
-            strokeWidth="0.5"
-            fill="none"
-            opacity="0.09"
-            strokeDasharray="6 14"
-          >
-            <animateTransform
-              attributeName="transform"
-              type="rotate"
-              from="360 600 280"
-              to="0 600 280"
-              dur="100s"
-              repeatCount="indefinite"
-            />
-          </circle>
-        </svg>
+      {/* ── Inline slide header ── */}
+      <SlideHeader title={t("guidebook.title")} subtitle={t("guidebook.badge")} />
 
-        <div
-          style={{
-            position: "relative",
-            zIndex: 2,
-            maxWidth: 700,
-            margin: "0 auto",
-            padding: isMobile ? "0 1rem" : "0 1.5rem",
-          }}
-        >
-          {/* Teal badge */}
-          <div
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "0.5rem",
-              background: "var(--k-teal-10)",
-              border: "1px solid rgba(26,171,181,0.25)",
-              borderRadius: "2rem",
-              padding: "0.35rem 1rem",
-              marginBottom: "1.75rem",
-            }}
-          >
-            <span
-              style={{
-                width: 7,
-                height: 7,
-                borderRadius: "50%",
-                background: "var(--k-teal)",
-                display: "block",
-              }}
-            />
-            <span
-              style={{
-                fontSize: "0.8rem",
-                color: "var(--k-teal)",
-                fontWeight: 600,
-                letterSpacing: "0.04em",
-              }}
-              >
-              {t("guidebook.badge")}
-            </span>
-          </div>
-
-          {/* Main title */}
-          <h1
-            style={{
-              fontFamily: "'KFUPM Display', 'IBM Plex Sans Arabic', sans-serif",
-              fontSize: "clamp(2.4rem, 5.5vw, 3.6rem)",
-              fontWeight: 700,
-              color: "var(--k-fg)",
-              lineHeight: 1.15,
-              margin: "0 0 1.25rem",
-            }}
-          >
+      {/* ── Compact intro strip ── */}
+      <div style={{
+        flexShrink: 0,
+        padding: isMobile ? "0.9rem 1rem 0.75rem" : "1rem 1.5rem 0.85rem",
+        borderBottom: "1px solid var(--k-divider)",
+        background: "var(--k-bg)",
+      }}>
+        <div style={{ maxWidth: 900, margin: "0 auto" }}>
+          <h2 style={{
+            fontFamily: "'KFUPM Display', 'IBM Plex Sans Arabic', sans-serif",
+            fontSize: "clamp(1.2rem, 2.5vw, 1.6rem)",
+            fontWeight: 700, color: "var(--k-fg)",
+            margin: "0 0 0.3rem", lineHeight: 1.2,
+          }}>
             {t("guidebook.hello")} {firstName}
-          </h1>
-
-          {/* Description */}
-          <p
-            style={{
-              fontSize: "clamp(0.98rem, 1.8vw, 1.1rem)",
-              color: "var(--k-fg-muted)",
-              lineHeight: 1.9,
-              margin: "0 0 2.5rem",
-              maxWidth: 580,
-              marginInline: "auto",
-            }}
-          >
+          </h2>
+          <p style={{
+            fontSize: "clamp(0.82rem, 1.4vw, 0.9rem)",
+            color: "var(--k-fg-muted)", lineHeight: 1.65, margin: 0,
+            maxWidth: 640,
+          }}>
             {t("guidebook.heroDesc")}
           </p>
         </div>
       </div>
-      {/* ── Chapter accordion list ── */}
+
+      {/* ── Chapter accordion list (scrollable) ── */}
+      <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
       <div
         style={{
           maxWidth: 900,
           margin: "0 auto",
-          padding: isMobile ? "0 0.75rem 5rem" : "0 1.5rem 5rem",
+          padding: isMobile ? "0.75rem 0.75rem 2rem" : "0.75rem 1.5rem 2rem",
         }}
       >
         <div
@@ -907,6 +765,7 @@ export default function GuidebookPage() {
             );
           })}
         </div>
+      </div>
       </div>
     </div>
   );
