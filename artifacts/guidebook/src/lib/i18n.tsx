@@ -809,6 +809,7 @@ const translations: Dict = {
   "admin.joinedDate":         { ar: "انضم",                                en: "Joined" },
   "admin.colFirstName":       { ar: "الاسم الأول",                        en: "First Name" },
   "admin.colLastName":        { ar: "الاسم الأخير",                       en: "Last Name" },
+  "admin.colPosition":        { ar: "المنصب",                              en: "Position" },
   "admin.colEmailFull":       { ar: "البريد الإلكتروني",                  en: "Email" },
   "admin.colGradYearFull":    { ar: "سنة التخرج",                         en: "Graduation Year" },
   "admin.roleUser":           { ar: "مستخدم",                              en: "User" },

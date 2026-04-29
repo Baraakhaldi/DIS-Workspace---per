@@ -1717,6 +1717,7 @@ function UserDetailModal({ user, initiatives, onClose, onSave, onDelete, onNavig
   const [email,     setEmail]     = useState(user.email);
   const [phone,     setPhone]     = useState(user.phone);
   const [role,      setRole]      = useState(user.role ?? "user");
+  const [position,  setPosition]  = useState(user.position ?? "");
 
   const matchedInitiative = initiatives.find(i =>
     (user.phone && i.submitterPhone && i.submitterPhone === user.phone) ||
@@ -1726,7 +1727,7 @@ function UserDetailModal({ user, initiatives, onClose, onSave, onDelete, onNavig
   async function handleSave() {
     setSaving(true); setSaveErr("");
     try {
-      const updated = await adminUpdateUser(user.id, { firstName, lastName, email, phone, role });
+      const updated = await adminUpdateUser(user.id, { firstName, lastName, email, phone, role, position: position || null });
       onSave(updated);
       setEditing(false);
     } catch (e) {
@@ -1842,6 +1843,7 @@ function UserDetailModal({ user, initiatives, onClose, onSave, onDelete, onNavig
               </select>
             }
           />
+          <Row label={t("admin.colPosition")} value={position} editEl={<input value={position} onChange={e => setPosition(e.target.value)} style={inp} placeholder="—" />} />
         </div>
 
         {(user.studentId || user.major || user.graduationYear) && (

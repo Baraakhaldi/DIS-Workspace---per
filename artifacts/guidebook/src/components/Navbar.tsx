@@ -189,35 +189,6 @@ export function Navbar({ items }: NavbarProps) {
                     fontWeight: 600, fontSize: "0.85rem",
                     color: "var(--k-fg)", lineHeight: 1.2, whiteSpace: "nowrap",
                   }}>{getDisplayName(session)}</div>
-                  {pal ? (
-                    <span style={{
-                      display: "inline-block",
-                      padding: "0.1rem 0.5rem",
-                      background: pal.bg,
-                      border: `1px solid ${pal.b}`,
-                      borderRadius: "999px",
-                      fontSize: "0.66rem", fontWeight: 700,
-                      color: pal.c,
-                      marginTop: "0.15rem",
-                      lineHeight: 1.3,
-                    }}>
-                      {statusLabel}
-                    </span>
-                  ) : (
-                    <span style={{
-                      display: "inline-block",
-                      padding: "0.1rem 0.5rem",
-                      background: "var(--k-bg-2)",
-                      border: "1px solid var(--k-divider)",
-                      borderRadius: "999px",
-                      fontSize: "0.66rem", fontWeight: 600,
-                      color: "var(--k-fg-faint)",
-                      marginTop: "0.15rem",
-                      lineHeight: 1.3,
-                    }}>
-                      {t("nav.noInitiative")}
-                    </span>
-                  )}
                 </div>
                 {(() => {
                   const imgSrc = resolveAvatarUrl(session.avatarUrl);
@@ -417,18 +388,9 @@ export function Navbar({ items }: NavbarProps) {
                     background: "var(--k-teal-07)", borderRadius: "0.75rem",
                     marginBottom: "0.5rem",
                   }}>
-                    <div style={{ fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontWeight: 700, fontSize: "0.95rem", color: "var(--k-fg)", marginBottom: "0.2rem" }}>
+                    <div style={{ fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontWeight: 700, fontSize: "0.95rem", color: "var(--k-fg)" }}>
                       {getDisplayName(session)}
                     </div>
-                    <span style={{
-                      display: "inline-block", padding: "0.15rem 0.6rem",
-                      background: pal ? pal.bg : "var(--k-bg-2)",
-                      border: `1px solid ${pal ? pal.b : "var(--k-divider)"}`,
-                      borderRadius: "999px", fontSize: "0.72rem", fontWeight: 700,
-                      color: pal ? pal.c : "var(--k-fg-faint)",
-                    }}>
-                      {statusLabel ?? t("nav.noInitiative")}
-                    </span>
                   </div>
                 )}
 
