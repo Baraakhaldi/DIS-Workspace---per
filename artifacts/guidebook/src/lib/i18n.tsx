@@ -16,6 +16,7 @@ const translations: Dict = {
   "nav.initiative":         { ar: "مبادرتي",              en: "My Initiative" },
   "nav.initiativeStatus":   { ar: "حالة المبادرة",       en: "Initiative Status" },
   "nav.noInitiative":       { ar: "لم يتم التقديم",      en: "Not Submitted" },
+  "nav.noPosition":         { ar: "لا يوجد منصب",        en: "No position" },
   "nav.openMenu":           { ar: "فتح القائمة",         en: "Open Menu" },
 
   // Status labels (shared across navbar, dashboard, etc.)
