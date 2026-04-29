@@ -1100,6 +1100,15 @@ function getEvalQuestions(t: (k: string) => string) {
   ];
 }
 
+function InfoRow({ label, value, edit, editing }: { label: string; value: string; edit?: React.ReactNode; editing: boolean }) {
+  return (
+    <div style={{ display: "flex", alignItems: "flex-start", gap: "0.75rem", padding: "0.45rem 0", borderBottom: "1px solid var(--k-divider)" }}>
+      <span style={{ width: 130, flexShrink: 0, fontSize: "0.76rem", fontWeight: 700, color: "var(--k-fg-muted)", paddingTop: "0.1rem" }}>{label}</span>
+      {editing && edit ? edit : <span style={{ fontSize: "0.87rem", color: value ? "var(--k-fg)" : "var(--k-fg-60)", lineHeight: 1.6 }}>{value || "—"}</span>}
+    </div>
+  );
+}
+
 function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRole, currentUserId }: {
   initiative: ApiInitiative;
   onClose: () => void;
@@ -1229,14 +1238,6 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
     direction: dir,
   };
 
-  function InfoRow({ label, value, edit }: { label: string; value: string; edit?: React.ReactNode }) {
-    return (
-      <div style={{ display: "flex", alignItems: "flex-start", gap: "0.75rem", padding: "0.45rem 0", borderBottom: "1px solid var(--k-divider)" }}>
-        <span style={{ width: 130, flexShrink: 0, fontSize: "0.76rem", fontWeight: 700, color: "var(--k-fg-muted)", paddingTop: "0.1rem" }}>{label}</span>
-        {editing && edit ? edit : <span style={{ fontSize: "0.87rem", color: value ? "var(--k-fg)" : "var(--k-fg-60)", lineHeight: 1.6 }}>{value || "—"}</span>}
-      </div>
-    );
-  }
 
   const allEvalsGrouped: Record<string, { evaluatorId: number; evaluatorName: string; scores: Record<string, { score: number; comment: string }> }> = {};
   for (const ev of evaluations) {
@@ -1299,25 +1300,25 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
           <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-teal)", letterSpacing: "0.05em", marginBottom: "0.6rem" }}>
             {t("admin.submitterData")}
           </div>
-          <InfoRow label={t("admin.colSubmitterName")} value={submitterFullName} />
-          <InfoRow label={t("admin.colStudentIdShort")} value={initiative.submitterStudentId || "—"} />
-          <InfoRow label={t("admin.colContact")} value={initiative.submitterPhone || "—"} />
+          <InfoRow editing={editing} label={t("admin.colSubmitterName")} value={submitterFullName} />
+          <InfoRow editing={editing} label={t("admin.colStudentIdShort")} value={initiative.submitterStudentId || "—"} />
+          <InfoRow editing={editing} label={t("admin.colContact")} value={initiative.submitterPhone || "—"} />
         </div>
 
         <div style={{ display: "flex", flexDirection: "column" }}>
           <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-fg-muted)", letterSpacing: "0.05em", marginBottom: "0.5rem" }}>{t("admin.requestData")}</div>
-          <InfoRow label={t("admin.colInitName")} value={name} edit={<input value={name} onChange={e => setName(e.target.value)} style={inp} />} />
-          <InfoRow label={t("admin.colCategory")} value={getCategoryLabel(initiative.category, lang)} />
-          <InfoRow label={t("admin.colTeamSize")} value={teamSize} edit={<input value={teamSize} onChange={e => setTeamSize(e.target.value)} style={inp} />} />
-          <InfoRow label={t("admin.colBudget")} value={initiative.budget} />
+          <InfoRow editing={editing} label={t("admin.colInitName")} value={name} edit={<input value={name} onChange={e => setName(e.target.value)} style={inp} />} />
+          <InfoRow editing={editing} label={t("admin.colCategory")} value={getCategoryLabel(initiative.category, lang)} />
+          <InfoRow editing={editing} label={t("admin.colTeamSize")} value={teamSize} edit={<input value={teamSize} onChange={e => setTeamSize(e.target.value)} style={inp} />} />
+          <InfoRow editing={editing} label={t("admin.colBudget")} value={initiative.budget} />
           {isAdminOrSuper && (
-            <InfoRow label={t("admin.colState")} value={status} edit={
+            <InfoRow editing={editing} label={t("admin.colState")} value={status} edit={
               <select value={status} onChange={e => setStatus(e.target.value)} style={{ ...inp, appearance: "none" }}>
                 {STATUS_OPTIONS.map(s => <option key={s} value={s}>{getStatusLabel(s, lang)}</option>)}
               </select>
             } />
           )}
-          <InfoRow label={t("admin.colDesc")} value={description} edit={
+          <InfoRow editing={editing} label={t("admin.colDesc")} value={description} edit={
             <textarea value={description} onChange={e => setDescription(e.target.value)} rows={3} style={{ ...inp, resize: "vertical" as const }} />
           } />
         </div>
@@ -1696,6 +1697,15 @@ function UsersSection({
   );
 }
 
+function Row({ label, value, editEl, editing }: { label: string; value: string; editEl?: React.ReactNode; editing: boolean }) {
+  return (
+    <div style={{ display: "flex", alignItems: "flex-start", gap: "0.75rem", padding: "0.45rem 0", borderBottom: "1px solid var(--k-divider)" }}>
+      <span style={{ width: 120, flexShrink: 0, fontSize: "0.76rem", fontWeight: 700, color: "var(--k-fg-muted)", paddingTop: "0.1rem" }}>{label}</span>
+      {editing && editEl ? editEl : <span style={{ fontSize: "0.88rem", color: value ? "var(--k-fg)" : "var(--k-fg-60)" }}>{value || "—"}</span>}
+    </div>
+  );
+}
+
 function UserDetailModal({ user, initiatives, onClose, onSave, onDelete, onNavigateToInitiative, adminRole }: {
   user: ApiUser;
   initiatives: ApiInitiative[];
@@ -1760,14 +1770,6 @@ function UserDetailModal({ user, initiatives, onClose, onSave, onDelete, onNavig
     direction: dir,
   };
 
-  function Row({ label, value, editEl }: { label: string; value: string; editEl?: React.ReactNode }) {
-    return (
-      <div style={{ display: "flex", alignItems: "flex-start", gap: "0.75rem", padding: "0.45rem 0", borderBottom: "1px solid var(--k-divider)" }}>
-        <span style={{ width: 120, flexShrink: 0, fontSize: "0.76rem", fontWeight: 700, color: "var(--k-fg-muted)", paddingTop: "0.1rem" }}>{label}</span>
-        {editing && editEl ? editEl : <span style={{ fontSize: "0.88rem", color: value ? "var(--k-fg)" : "var(--k-fg-60)" }}>{value || "—"}</span>}
-      </div>
-    );
-  }
 
   const avatarLetter = (user.firstName?.[0] ?? user.email[0] ?? "?").toUpperCase();
   const userAvatarSrc = resolveAvatarUrl(user.avatarUrl);
@@ -1827,11 +1829,12 @@ function UserDetailModal({ user, initiatives, onClose, onSave, onDelete, onNavig
 
         <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "var(--k-teal)", letterSpacing: "0.06em", padding: "0.9rem 0 0.3rem" }}>{t("admin.basicInfo")}</div>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <Row label={t("admin.colFirstName")} value={firstName} editEl={<input value={firstName} onChange={e => setFirstName(e.target.value)} style={inp} />} />
-          <Row label={t("admin.colLastName")} value={lastName} editEl={<input value={lastName} onChange={e => setLastName(e.target.value)} style={inp} />} />
-          <Row label={t("admin.colEmail")} value={email} editEl={<input value={email} onChange={e => setEmail(e.target.value)} style={{ ...inp, direction: "ltr" }} />} />
-          <Row label={t("admin.colPhone")} value={phone} editEl={<input value={phone} onChange={e => setPhone(e.target.value)} style={{ ...inp, direction: "ltr" }} />} />
+          <Row editing={editing} label={t("admin.colFirstName")} value={firstName} editEl={<input value={firstName} onChange={e => setFirstName(e.target.value)} style={inp} />} />
+          <Row editing={editing} label={t("admin.colLastName")} value={lastName} editEl={<input value={lastName} onChange={e => setLastName(e.target.value)} style={inp} />} />
+          <Row editing={editing} label={t("admin.colEmail")} value={email} editEl={<input value={email} onChange={e => setEmail(e.target.value)} style={{ ...inp, direction: "ltr" }} />} />
+          <Row editing={editing} label={t("admin.colPhone")} value={phone} editEl={<input value={phone} onChange={e => setPhone(e.target.value)} style={{ ...inp, direction: "ltr" }} />} />
           <Row
+            editing={editing}
             label={t("admin.colRole")}
             value={getRoleLabel(user.role ?? "", lang) || (user.role ?? "—")}
             editEl={
@@ -1843,16 +1846,16 @@ function UserDetailModal({ user, initiatives, onClose, onSave, onDelete, onNavig
               </select>
             }
           />
-          <Row label={t("admin.colPosition")} value={position} editEl={<input value={position} onChange={e => setPosition(e.target.value)} style={inp} placeholder="—" />} />
+          <Row editing={editing} label={t("admin.colPosition")} value={position} editEl={<input value={position} onChange={e => setPosition(e.target.value)} style={inp} placeholder="—" />} />
         </div>
 
         {(user.studentId || user.major || user.graduationYear) && (
           <Fragment>
             <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "var(--k-teal)", letterSpacing: "0.06em", padding: "0.9rem 0 0.3rem" }}>{t("admin.academicData")}</div>
             <div style={{ display: "flex", flexDirection: "column" }}>
-              <Row label={t("admin.colStudentId")} value={user.studentId ?? ""} />
-              <Row label={t("admin.colMajor")} value={user.major ?? ""} />
-              <Row label={t("admin.colGradYearFull")} value={user.graduationYear ?? ""} />
+              <Row editing={editing} label={t("admin.colStudentId")} value={user.studentId ?? ""} />
+              <Row editing={editing} label={t("admin.colMajor")} value={user.major ?? ""} />
+              <Row editing={editing} label={t("admin.colGradYearFull")} value={user.graduationYear ?? ""} />
             </div>
           </Fragment>
         )}
