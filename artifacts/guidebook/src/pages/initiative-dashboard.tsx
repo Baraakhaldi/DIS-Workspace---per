@@ -4,6 +4,8 @@ import { fetchDashboardBySlug, setupInitiativeDashboard, type ApiInitiativeDashb
 import { useLanguage } from "@/lib/i18n";
 import OverviewSection from "./initiative-dashboard/overview";
 import TracksSection from "./initiative-dashboard/tracks";
+import TimelineSection from "./initiative-dashboard/timeline";
+import FinanceSection from "./initiative-dashboard/finance";
 
 const INITIATIVE_TYPES = [
   { key: "conference",  ar: "مؤتمر",      en: "Conference" },
@@ -314,7 +316,21 @@ export default function InitiativeDashboardPage() {
             />
           )}
 
-          {activeSection !== "overview" && activeSection !== "tracks" && (
+          {activeSection === "timeline" && (
+            <TimelineSection
+              dashboard={dashboard}
+              userRole={dashboard.userRole ?? "member"}
+            />
+          )}
+
+          {activeSection === "finance" && (
+            <FinanceSection
+              dashboard={dashboard}
+              userRole={dashboard.userRole ?? "member"}
+            />
+          )}
+
+          {activeSection !== "overview" && activeSection !== "tracks" && activeSection !== "timeline" && activeSection !== "finance" && (
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: 300, gap: "1rem" }}>
               <div style={{ fontSize: "2.5rem", opacity: 0.4 }}>🚧</div>
               <div style={{ color: "var(--k-fg-muted)", fontSize: "1rem", fontWeight: 600 }}>

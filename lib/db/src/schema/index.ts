@@ -105,3 +105,67 @@ export const initiativeMembersTable = pgTable("initiative_members", {
 export const insertInitiativeMemberSchema = createInsertSchema(initiativeMembersTable).omit({ id: true, createdAt: true });
 export type InsertInitiativeMember = z.infer<typeof insertInitiativeMemberSchema>;
 export type InitiativeMember = typeof initiativeMembersTable.$inferSelect;
+
+export const initiativePhasesTable = pgTable("initiative_phases", {
+  id: serial("id").primaryKey(),
+  dashboardId: integer("dashboard_id").references(() => initiativeDashboardsTable.id, { onDelete: "cascade" }).notNull(),
+  name: text("name").notNull(),
+  nameEn: text("name_en").notNull().default(""),
+  startDate: text("start_date").notNull().default(""),
+  endDate: text("end_date").notNull().default(""),
+  status: text("status").notNull().default("upcoming"),
+  trackKey: text("track_key"),
+  order: integer("order").notNull().default(0),
+  isPlaceholder: boolean("is_placeholder").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertInitiativePhaseSchema = createInsertSchema(initiativePhasesTable).omit({ id: true, createdAt: true });
+export type InsertInitiativePhase = z.infer<typeof insertInitiativePhaseSchema>;
+export type InitiativePhase = typeof initiativePhasesTable.$inferSelect;
+
+export const initiativeFinanceEntriesTable = pgTable("initiative_finance_entries", {
+  id: serial("id").primaryKey(),
+  dashboardId: integer("dashboard_id").references(() => initiativeDashboardsTable.id, { onDelete: "cascade" }).notNull(),
+  itemName: text("item_name").notNull(),
+  category: text("category").notNull().default(""),
+  quantity: text("quantity").notNull().default("1"),
+  estimatedCost: text("estimated_cost").notNull().default("0"),
+  actualCost: text("actual_cost"),
+  paymentType: text("payment_type").notNull().default("direct"),
+  paid: boolean("paid").notNull().default(false),
+  paidBy: text("paid_by"),
+  transferStatus: text("transfer_status"),
+  transferDate: text("transfer_date"),
+  proofUrl: text("proof_url"),
+  approvalStatus: text("approval_status").notNull().default("pending"),
+  rejectionReason: text("rejection_reason"),
+  createdByUserId: integer("created_by_user_id").references(() => usersTable.id, { onDelete: "set null" }),
+  phaseId: integer("phase_id").references(() => initiativePhasesTable.id, { onDelete: "set null" }),
+  isPlaceholder: boolean("is_placeholder").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertInitiativeFinanceEntrySchema = createInsertSchema(initiativeFinanceEntriesTable).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertInitiativeFinanceEntry = z.infer<typeof insertInitiativeFinanceEntrySchema>;
+export type InitiativeFinanceEntry = typeof initiativeFinanceEntriesTable.$inferSelect;
+
+export const initiativeTasksTable = pgTable("initiative_tasks", {
+  id: serial("id").primaryKey(),
+  phaseId: integer("phase_id").references(() => initiativePhasesTable.id, { onDelete: "cascade" }).notNull(),
+  dashboardId: integer("dashboard_id").references(() => initiativeDashboardsTable.id, { onDelete: "cascade" }).notNull(),
+  title: text("title").notNull(),
+  titleEn: text("title_en").notNull().default(""),
+  status: text("status").notNull().default("pending"),
+  assigneeName: text("assignee_name"),
+  trackKey: text("track_key"),
+  dueDate: text("due_date"),
+  financeEntryId: integer("finance_entry_id").references(() => initiativeFinanceEntriesTable.id, { onDelete: "set null" }),
+  isPlaceholder: boolean("is_placeholder").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertInitiativeTaskSchema = createInsertSchema(initiativeTasksTable).omit({ id: true, createdAt: true });
+export type InsertInitiativeTask = z.infer<typeof insertInitiativeTaskSchema>;
+export type InitiativeTask = typeof initiativeTasksTable.$inferSelect;

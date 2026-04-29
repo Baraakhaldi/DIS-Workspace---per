@@ -466,6 +466,7 @@ export interface ApiInitiativeDashboard {
   setupComplete: boolean;
   createdAt: string;
   initiativeName?: string;
+  initiativeBudget?: string;
   userRole?: string;
 }
 
@@ -499,6 +500,147 @@ export async function fetchSlugForInitiative(initiativeId: number): Promise<{ sl
   return json<{ slug: string; setupComplete: boolean }>(
     await fetch(`${BASE}/initiative-dashboard/slug-for/${initiativeId}`, {
       headers: { "x-user-token": getUserToken() },
+    }),
+  );
+}
+
+export interface ApiInitiativeTask {
+  id: number;
+  phaseId: number;
+  dashboardId: number;
+  title: string;
+  titleEn: string;
+  status: string;
+  assigneeName: string | null;
+  trackKey: string | null;
+  dueDate: string | null;
+  financeEntryId: number | null;
+  financeItemName: string | null;
+  isPlaceholder: boolean;
+  createdAt: string;
+}
+
+export interface ApiInitiativePhase {
+  id: number;
+  dashboardId: number;
+  name: string;
+  nameEn: string;
+  startDate: string;
+  endDate: string;
+  status: string;
+  trackKey: string | null;
+  order: number;
+  isPlaceholder: boolean;
+  createdAt: string;
+  tasks: ApiInitiativeTask[];
+}
+
+export interface ApiFinanceEntry {
+  id: number;
+  dashboardId: number;
+  itemName: string;
+  category: string;
+  quantity: string;
+  estimatedCost: string;
+  actualCost: string | null;
+  paymentType: string;
+  paid: boolean;
+  paidBy: string | null;
+  transferStatus: string | null;
+  transferDate: string | null;
+  proofUrl: string | null;
+  approvalStatus: string;
+  rejectionReason: string | null;
+  createdByUserId: number | null;
+  phaseId: number | null;
+  isPlaceholder: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function fetchDashboardPhases(dashboardId: number): Promise<ApiInitiativePhase[]> {
+  return json<ApiInitiativePhase[]>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/phases`, {
+      headers: { "x-user-token": getUserToken() },
+    }),
+  );
+}
+
+export async function createDashboardPhase(dashboardId: number, payload: {
+  name: string; nameEn?: string; startDate?: string; endDate?: string;
+  status?: string; trackKey?: string; order?: number;
+}): Promise<ApiInitiativePhase> {
+  return json<ApiInitiativePhase>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/phases`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-user-token": getUserToken() },
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export async function updateDashboardPhase(dashboardId: number, phaseId: number, payload: Partial<{
+  name: string; nameEn: string; startDate: string; endDate: string; status: string; trackKey: string; order: number;
+}>): Promise<ApiInitiativePhase> {
+  return json<ApiInitiativePhase>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/phases/${phaseId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-user-token": getUserToken() },
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export async function createDashboardTask(dashboardId: number, payload: {
+  phaseId: number; title: string; titleEn?: string; status?: string;
+  assigneeName?: string; trackKey?: string; dueDate?: string; financeEntryId?: number;
+}): Promise<ApiInitiativeTask> {
+  return json<ApiInitiativeTask>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/tasks`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-user-token": getUserToken() },
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export async function updateDashboardTask(dashboardId: number, taskId: number, payload: Partial<{
+  title: string; titleEn: string; status: string; assigneeName: string;
+  trackKey: string; dueDate: string; financeEntryId: number;
+}>): Promise<ApiInitiativeTask> {
+  return json<ApiInitiativeTask>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/tasks/${taskId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-user-token": getUserToken() },
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export async function fetchDashboardFinance(dashboardId: number): Promise<ApiFinanceEntry[]> {
+  return json<ApiFinanceEntry[]>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/finance`, {
+      headers: { "x-user-token": getUserToken() },
+    }),
+  );
+}
+
+export async function createFinanceEntry(dashboardId: number, payload: Partial<ApiFinanceEntry>): Promise<ApiFinanceEntry> {
+  return json<ApiFinanceEntry>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/finance`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-user-token": getUserToken() },
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export async function updateFinanceEntry(dashboardId: number, entryId: number, payload: Partial<ApiFinanceEntry>): Promise<ApiFinanceEntry> {
+  return json<ApiFinanceEntry>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/finance/${entryId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-user-token": getUserToken() },
+      body: JSON.stringify(payload),
     }),
   );
 }
