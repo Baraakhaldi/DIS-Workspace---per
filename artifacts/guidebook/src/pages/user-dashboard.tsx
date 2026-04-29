@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { Navbar } from "@/components/Navbar";
 import { getUserSession, type UserSession } from "@/pages/sign-in-up";
-import { fetchUserById, type ApiUser } from "@/lib/api";
+import { fetchUserById, fetchSlugForInitiative, type ApiUser } from "@/lib/api";
 import { useUserInitiativeContext } from "@/contexts/UserInitiativeContext";
 import { useLanguage } from "@/lib/i18n";
 
@@ -29,6 +29,10 @@ export default function UserDashboardPage() {
   const { initiative, loading: initLoading } = useUserInitiativeContext();
   const { t, dir } = useLanguage();
 
+  const [dashboardSlug, setDashboardSlug] = useState<string | null>(null);
+  const [dashboardSetupComplete, setDashboardSetupComplete] = useState(false);
+  const [dashboardLoading, setDashboardLoading] = useState(false);
+
   useEffect(() => {
     const s = getUserSession();
     setSession(s);
@@ -36,6 +40,19 @@ export default function UserDashboardPage() {
       fetchUserById(s.id).then(setUser).catch(() => {});
     }
   }, []);
+
+  useEffect(() => {
+    if (initiative && initiative.status === "مقبولة" && initiative.id) {
+      setDashboardLoading(true);
+      fetchSlugForInitiative(initiative.id)
+        .then(({ slug, setupComplete }) => {
+          setDashboardSlug(slug);
+          setDashboardSetupComplete(setupComplete);
+        })
+        .catch(() => {})
+        .finally(() => setDashboardLoading(false));
+    }
+  }, [initiative]);
 
   const pal = initiative ? (STATUS_PAL[initiative.status] ?? null) : null;
   const statusLabel = initiative ? t(STATUS_KEYS[initiative.status] ?? "status.proposed") : null;
@@ -71,6 +88,44 @@ export default function UserDashboardPage() {
             </p>
           </div>
         </div>
+
+        {/* Workspace card — only for accepted initiatives */}
+        {initiative?.status === "مقبولة" && (
+          <div style={{ ...cardStyle, marginBottom: "1.5rem", borderColor: "var(--k-teal-45)" }}>
+            <div style={{ fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.06em", color: "var(--k-teal)", textTransform: "uppercase", marginBottom: "0.75rem" }}>
+              مساحة العمل / Workspace
+            </div>
+            {dashboardLoading ? (
+              <div style={{ color: "var(--k-fg-faint)", fontSize: "0.84rem" }}>{t("user.loading")}</div>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
+                <div style={{ fontWeight: 700, fontSize: "1rem", color: "var(--k-fg)" }}>{initiative.name}</div>
+                <div style={{ fontSize: "0.82rem", color: "var(--k-fg-muted)" }}>
+                  {dashboardSetupComplete ? "لوحة التحكم جاهزة" : "إعداد لوحة التحكم مطلوب"}
+                </div>
+                <button
+                  onClick={() => dashboardSlug && setLocation(`/dashboard/${dashboardSlug}`)}
+                  disabled={!dashboardSlug}
+                  style={{
+                    padding: "0.55rem 1.35rem",
+                    background: "var(--k-teal)",
+                    border: "none",
+                    borderRadius: "999px",
+                    color: "#fff",
+                    fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                    fontSize: "0.84rem",
+                    fontWeight: 700,
+                    cursor: dashboardSlug ? "pointer" : "default",
+                    width: "fit-content",
+                    opacity: dashboardSlug ? 1 : 0.5,
+                  }}
+                >
+                  {dashboardSetupComplete ? "فتح لوحة القيادة / Open Dashboard" : "إعداد اللوحة / Set up Dashboard"}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Cards grid */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1rem", marginBottom: "1.5rem" }}>

@@ -456,3 +456,48 @@ export async function userUpdateInitiative(id: number, payload: { answers?: stri
   if (res.status === 401) throw new SessionExpiredError();
   return json<ApiInitiative>(res);
 }
+
+export interface ApiInitiativeDashboard {
+  id: number;
+  initiativeId: number;
+  slug: string;
+  type: string;
+  tracks: string[];
+  setupComplete: boolean;
+  createdAt: string;
+  initiativeName?: string;
+}
+
+export async function fetchDashboardBySlug(slug: string): Promise<ApiInitiativeDashboard> {
+  return json<ApiInitiativeDashboard>(
+    await fetch(`${BASE}/initiative-dashboard/by-slug/${encodeURIComponent(slug)}`, {
+      headers: { "x-user-token": getUserToken() },
+    }),
+  );
+}
+
+export async function setupInitiativeDashboard(payload: { initiativeId: number; type: string; tracks: string[] }): Promise<ApiInitiativeDashboard> {
+  return json<ApiInitiativeDashboard>(
+    await fetch(`${BASE}/initiative-dashboard/setup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-user-token": getUserToken() },
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export async function fetchMyDashboards(): Promise<Array<{ slug: string; initiativeName: string; role: string }>> {
+  return json<Array<{ slug: string; initiativeName: string; role: string }>>(
+    await fetch(`${BASE}/initiative-dashboard/my`, {
+      headers: { "x-user-token": getUserToken() },
+    }),
+  );
+}
+
+export async function fetchSlugForInitiative(initiativeId: number): Promise<{ slug: string; setupComplete: boolean }> {
+  return json<{ slug: string; setupComplete: boolean }>(
+    await fetch(`${BASE}/initiative-dashboard/slug-for/${initiativeId}`, {
+      headers: { "x-user-token": getUserToken() },
+    }),
+  );
+}
