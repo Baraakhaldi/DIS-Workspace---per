@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db, initiativeDashboardsTable, initiativeLogsTable, initiativeMembersTable, initiativesTable } from "@workspace/db";
-import { eq, and } from "drizzle-orm";
+import { eq, and, inArray } from "drizzle-orm";
 import { requireUserAuth, lookupUserSession } from "./users";
 
 const router: IRouter = Router();
@@ -118,6 +118,10 @@ router.post("/initiative-dashboard/setup", requireUserAuth, async (req: AuthedRe
       res.status(403).json({ error: "Forbidden" });
       return;
     }
+    if (initiative.status !== "مقبولة") {
+      res.status(403).json({ error: "Dashboard is only available for accepted initiatives" });
+      return;
+    }
 
     const existing = await db.select().from(initiativeDashboardsTable).where(eq(initiativeDashboardsTable.initiativeId, initiativeId)).limit(1);
     let dashboard = existing[0];
@@ -162,20 +166,28 @@ router.get("/initiative-dashboard/my", requireUserAuth, async (req: AuthedReques
       .from(initiativeMembersTable)
       .where(eq(initiativeMembersTable.userId, session.userId));
 
-    const dashboardIds = memberRows.map(r => r.dashboardId);
-    if (dashboardIds.length === 0) {
+    if (memberRows.length === 0) {
       res.json([]);
       return;
     }
 
-    const results: Array<{ slug: string; initiativeName: string; role: string }> = [];
-    for (const mr of memberRows) {
-      const dRows = await db.select().from(initiativeDashboardsTable).where(eq(initiativeDashboardsTable.id, mr.dashboardId)).limit(1);
-      const d = dRows[0];
-      if (!d) continue;
-      const iRows = await db.select({ name: initiativesTable.name }).from(initiativesTable).where(eq(initiativesTable.id, d.initiativeId)).limit(1);
-      results.push({ slug: d.slug, initiativeName: iRows[0]?.name ?? "", role: mr.role });
-    }
+    const dashboardIds = memberRows.map(r => r.dashboardId);
+    const dashboards = await db.select().from(initiativeDashboardsTable).where(inArray(initiativeDashboardsTable.id, dashboardIds));
+    const initiativeIds = dashboards.map(d => d.initiativeId);
+    const initiatives = initiativeIds.length > 0
+      ? await db.select({ id: initiativesTable.id, name: initiativesTable.name }).from(initiativesTable).where(inArray(initiativesTable.id, initiativeIds))
+      : [];
+
+    const dashMap = new Map(dashboards.map(d => [d.id, d]));
+    const initMap = new Map(initiatives.map(i => [i.id, i]));
+
+    const results = memberRows
+      .map(mr => {
+        const d = dashMap.get(mr.dashboardId);
+        if (!d) return null;
+        return { slug: d.slug, initiativeName: initMap.get(d.initiativeId)?.name ?? "", role: mr.role };
+      })
+      .filter(Boolean) as Array<{ slug: string; initiativeName: string; role: string }>;
 
     res.json(results);
   } catch (e) {
@@ -203,6 +215,10 @@ router.get("/initiative-dashboard/slug-for/:initiativeId", async (req: AuthedReq
     const initiative = initiativeRows[0];
     if (!initiative || initiative.userId !== session.userId) {
       res.status(403).json({ error: "Forbidden" });
+      return;
+    }
+    if (initiative.status !== "مقبولة") {
+      res.status(403).json({ error: "Dashboard is only available for accepted initiatives" });
       return;
     }
 
