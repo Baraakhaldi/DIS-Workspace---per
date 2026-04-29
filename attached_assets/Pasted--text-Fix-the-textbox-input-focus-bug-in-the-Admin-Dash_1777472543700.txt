@@ -1,0 +1,75 @@
+```text
+Fix the textbox/input focus bug in the Admin Dashboard editing experience.
+
+====================================
+CURRENT PROBLEM
+====================================
+
+Inside the Admin Dashboard, when editing any field such as:
+- user name
+- position
+- location
+- any editable text field
+
+the input loses focus after typing only one character.
+
+Current behavior:
+- I click inside a textbox
+- I type one letter
+- the textbox immediately loses focus
+- I have to click inside the textbox again to continue typing
+- it behaves as if the input submits or exits after every single character
+
+This makes editing almost impossible.
+
+====================================
+EXPECTED BEHAVIOR
+====================================
+
+The user/admin should be able to:
+
+- click inside the textbox once
+- type the full value normally
+- continue typing without interruption
+- only leave the textbox when they manually click outside, press Tab, or intentionally save/cancel
+
+The input must NOT lose focus after each character.
+
+====================================
+REQUIRED FIX
+====================================
+
+Please debug and fix the Admin Dashboard editable fields.
+
+Check for issues such as:
+- component re-rendering after every keystroke
+- unstable keys causing input remount
+- saving/submitting on every character
+- onChange triggering full state refresh
+- parent component reloading data after each input update
+- edit mode being reset after every state change
+- form blur/save logic firing too early
+
+====================================
+SCOPE
+====================================
+
+Apply this fix to all editable text fields in the Admin Dashboard, including:
+- user fields
+- submission fields
+- names
+- positions
+- locations
+- any dashboard inline edit textbox
+
+====================================
+EXPECTED RESULT
+====================================
+
+After the fix:
+- typing inside Admin Dashboard textboxes works normally
+- input focus remains stable
+- user can complete full text before leaving the field
+- no automatic exit after one character
+- editing experience becomes smooth and usable
+```
