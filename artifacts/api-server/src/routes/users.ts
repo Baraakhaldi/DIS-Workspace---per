@@ -82,6 +82,41 @@ router.post("/auth/user", async (req, res) => {
   }
 });
 
+router.get("/auth/user", async (req, res) => {
+  const token = req.headers["x-user-token"];
+  if (typeof token !== "string" || !token) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  const sessionEntry = userSessions.get(token);
+  if (!sessionEntry) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  try {
+    const rows = await db.select().from(usersTable).where(eq(usersTable.id, sessionEntry.userId)).limit(1);
+    const user = rows[0];
+    if (!user) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+    res.json({
+      id: user.id,
+      name: `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim(),
+      email: user.email,
+      position: user.position ?? null,
+      firstName: user.firstName ?? null,
+      lastName: user.lastName ?? null,
+      firstNameEn: user.firstNameEn ?? null,
+      lastNameEn: user.lastNameEn ?? null,
+      avatarUrl: user.avatarUrl ?? null,
+    });
+  } catch (e) {
+    req.log.error({ err: e }, "[auth/user GET]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.delete("/auth/user", (req, res) => {
   const token = req.headers["x-user-token"];
   if (typeof token === "string") {

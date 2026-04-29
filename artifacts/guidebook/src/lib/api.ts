@@ -405,6 +405,16 @@ export async function loginUser(email: string, password: string): Promise<LoginU
   );
 }
 
+export async function fetchCurrentUser(): Promise<Omit<LoginUserResponse, "token"> | null> {
+  const token = getUserToken();
+  if (!token) return null;
+  const res = await fetch(`${BASE}/auth/user`, {
+    headers: { "x-user-token": token },
+  });
+  if (!res.ok) return null;
+  return res.json() as Promise<Omit<LoginUserResponse, "token">>;
+}
+
 export async function fetchUserById(id: number): Promise<ApiUser> {
   return json<ApiUser>(
     await fetch(`${BASE}/users/${id}`, {

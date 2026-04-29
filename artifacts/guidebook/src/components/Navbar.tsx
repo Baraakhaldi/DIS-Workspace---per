@@ -11,6 +11,7 @@ import {
   SheetClose,
 } from "@/components/ui/sheet";
 import { getUserSession, signOut, getDisplayName, getDisplayInitial, resolveAvatarUrl, type UserSession } from "@/pages/sign-in-up";
+import { fetchCurrentUser } from "@/lib/api";
 import { useUserInitiativeContext } from "@/contexts/UserInitiativeContext";
 import { useLanguage } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme-context";
@@ -53,7 +54,18 @@ export function Navbar({ items }: NavbarProps) {
   const { isDark } = useTheme();
 
   useEffect(() => {
-    setSession(getUserSession());
+    const local = getUserSession();
+    setSession(local);
+    if (local) {
+      fetchCurrentUser().then(fresh => {
+        if (!fresh) return;
+        const current = getUserSession();
+        if (!current) return;
+        const updated: UserSession = { ...current, ...fresh };
+        localStorage.setItem("k_user_auth", JSON.stringify(updated));
+        setSession(updated);
+      }).catch(() => {});
+    }
     const onStorage = () => setSession(getUserSession());
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
