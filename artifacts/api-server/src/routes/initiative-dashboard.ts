@@ -70,6 +70,8 @@ router.get("/initiative-dashboard/by-slug/:slug", async (req: AuthedRequest, res
     const initiative = await db.select().from(initiativesTable).where(eq(initiativesTable.id, dashboard.initiativeId)).limit(1);
     const isSubmitter = initiative[0]?.userId === session.userId;
 
+    let userRole: string = isSubmitter ? "submitter" : "member";
+
     if (!isSubmitter) {
       const memberRows = await db.select().from(initiativeMembersTable).where(
         and(eq(initiativeMembersTable.dashboardId, dashboard.id), eq(initiativeMembersTable.userId, session.userId))
@@ -78,11 +80,13 @@ router.get("/initiative-dashboard/by-slug/:slug", async (req: AuthedRequest, res
         res.status(403).json({ error: "Forbidden" });
         return;
       }
+      userRole = memberRows[0].role ?? "member";
     }
 
     res.json({
       ...dashboardRow(dashboard),
       initiativeName: initiative[0]?.name ?? "",
+      userRole,
     });
   } catch (e) {
     req.log.error({ err: e }, "[initiative-dashboard GET by-slug]");

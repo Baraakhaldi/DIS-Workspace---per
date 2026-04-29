@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { useRoute, useLocation } from "wouter";
 import { fetchDashboardBySlug, setupInitiativeDashboard, type ApiInitiativeDashboard } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
+import OverviewSection from "./initiative-dashboard/overview";
+import TracksSection from "./initiative-dashboard/tracks";
 
 const INITIATIVE_TYPES = [
   { key: "conference",  ar: "مؤتمر",      en: "Conference" },
@@ -42,7 +44,7 @@ export default function InitiativeDashboardPage() {
   const [, params] = useRoute<{ slug: string }>("/dashboard/:slug");
   const slug = params?.slug ?? "";
   const [, setLocation] = useLocation();
-  const { dir } = useLanguage();
+  const { dir, lang } = useLanguage();
 
   const [dashboard, setDashboard] = useState<ApiInitiativeDashboard | null>(null);
   const [loading, setLoading] = useState(true);
@@ -217,9 +219,6 @@ export default function InitiativeDashboardPage() {
     );
   }
 
-  const tracks = dashboard.tracks;
-  const typeLabel = INITIATIVE_TYPES.find(t => t.key === dashboard.type);
-
   return (
     <div dir={dir} style={{ minHeight: "100vh", background: "var(--k-bg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", display: "flex", flexDirection: "column" }}>
       <header style={{ background: "var(--k-bg-2)", borderBottom: "1px solid var(--k-divider)", padding: "0.75rem 1.5rem", display: "flex", alignItems: "center", gap: "1rem", position: "sticky", top: 0, zIndex: 50 }}>
@@ -270,7 +269,7 @@ export default function InitiativeDashboardPage() {
                   whiteSpace: "nowrap",
                 }}
               >
-                {link.ar}
+                {lang === "ar" ? link.ar : link.en}
               </button>
             ))}
           </div>
@@ -293,51 +292,39 @@ export default function InitiativeDashboardPage() {
                     borderRadius: "999px",
                   }}
                 >
-                  {link.ar}
+                  {lang === "ar" ? link.ar : link.en}
                 </button>
               ))}
             </div>
           )}
 
           {activeSection === "overview" && (
-            <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
-              <div>
-                <div style={{ fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.08em", color: "var(--k-teal)", textTransform: "uppercase", marginBottom: "0.4rem" }}>
-                  نظرة عامة
-                </div>
-                <h2 style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800, fontSize: "1.5rem", color: "var(--k-fg)", margin: 0 }}>
-                  {dashboard.initiativeName}
-                </h2>
-                {typeLabel && (
-                  <span style={{ display: "inline-block", marginTop: "0.5rem", padding: "0.3rem 0.9rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", borderRadius: "999px", color: "var(--k-teal)", fontSize: "0.78rem", fontWeight: 700 }}>
-                    {typeLabel.ar} — {typeLabel.en}
-                  </span>
-                )}
-              </div>
-
-              <div>
-                <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--k-fg-muted)", marginBottom: "0.75rem" }}>المسارات المفعّلة</div>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-                  {tracks.map(tk => {
-                    const track = TRACKS.find(t => t.key === tk);
-                    return (
-                      <span key={tk} style={{ padding: "0.35rem 0.85rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)", borderRadius: "999px", color: "var(--k-fg)", fontSize: "0.82rem" }}>
-                        {track ? track.ar : tk}
-                      </span>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
+            <OverviewSection
+              dashboard={dashboard}
+              onGoToTracks={() => setActiveSection("tracks")}
+              onGoToTimeline={() => setActiveSection("timeline")}
+              onAddMember={() => setActiveSection("team")}
+            />
           )}
 
-          {activeSection !== "overview" && (
+          {activeSection === "tracks" && (
+            <TracksSection
+              dashboard={dashboard}
+              userRole={dashboard.userRole ?? (dashboard.tracks.length > 0 ? "leader" : "member")}
+            />
+          )}
+
+          {activeSection !== "overview" && activeSection !== "tracks" && (
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: 300, gap: "1rem" }}>
               <div style={{ fontSize: "2.5rem", opacity: 0.4 }}>🚧</div>
               <div style={{ color: "var(--k-fg-muted)", fontSize: "1rem", fontWeight: 600 }}>
-                {NAV_LINKS.find(l => l.key === activeSection)?.ar} — قريبًا
+                {lang === "ar"
+                  ? NAV_LINKS.find(l => l.key === activeSection)?.ar
+                  : NAV_LINKS.find(l => l.key === activeSection)?.en} — {lang === "ar" ? "قريبًا" : "Coming Soon"}
               </div>
-              <div style={{ color: "var(--k-fg-faint)", fontSize: "0.82rem" }}>Coming soon</div>
+              <div style={{ color: "var(--k-fg-faint)", fontSize: "0.82rem" }}>
+                {lang === "ar" ? "هذا القسم سيكون متاحًا قريبًا" : "This section will be available soon"}
+              </div>
             </div>
           )}
         </div>

@@ -466,6 +466,7 @@ export interface ApiInitiativeDashboard {
   setupComplete: boolean;
   createdAt: string;
   initiativeName?: string;
+  userRole?: string;
 }
 
 export async function fetchDashboardBySlug(slug: string): Promise<ApiInitiativeDashboard> {
