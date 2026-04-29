@@ -1,4 +1,4 @@
-import { pgTable, text, serial, timestamp, integer, unique } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, integer, unique, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -64,3 +64,44 @@ export const evaluationsTable = pgTable("evaluations", {
 export const insertEvaluationSchema = createInsertSchema(evaluationsTable).omit({ id: true, createdAt: true });
 export type InsertEvaluation = z.infer<typeof insertEvaluationSchema>;
 export type Evaluation = typeof evaluationsTable.$inferSelect;
+
+export const initiativeDashboardsTable = pgTable("initiative_dashboards", {
+  id: serial("id").primaryKey(),
+  initiativeId: integer("initiative_id").references(() => initiativesTable.id, { onDelete: "cascade" }).notNull().unique(),
+  slug: text("slug").notNull().unique(),
+  type: text("type").notNull().default(""),
+  tracks: text("tracks").notNull().default("[]"),
+  setupComplete: boolean("setup_complete").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertInitiativeDashboardSchema = createInsertSchema(initiativeDashboardsTable).omit({ id: true, createdAt: true });
+export type InsertInitiativeDashboard = z.infer<typeof insertInitiativeDashboardSchema>;
+export type InitiativeDashboard = typeof initiativeDashboardsTable.$inferSelect;
+
+export const initiativeLogsTable = pgTable("initiative_logs", {
+  id: serial("id").primaryKey(),
+  dashboardId: integer("dashboard_id").references(() => initiativeDashboardsTable.id, { onDelete: "cascade" }).notNull(),
+  actorUserId: integer("actor_user_id").references(() => usersTable.id, { onDelete: "set null" }),
+  action: text("action").notNull(),
+  detail: text("detail").notNull().default(""),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertInitiativeLogSchema = createInsertSchema(initiativeLogsTable).omit({ id: true, createdAt: true });
+export type InsertInitiativeLog = z.infer<typeof insertInitiativeLogSchema>;
+export type InitiativeLog = typeof initiativeLogsTable.$inferSelect;
+
+export const initiativeMembersTable = pgTable("initiative_members", {
+  id: serial("id").primaryKey(),
+  dashboardId: integer("dashboard_id").references(() => initiativeDashboardsTable.id, { onDelete: "cascade" }).notNull(),
+  userId: integer("user_id").references(() => usersTable.id, { onDelete: "cascade" }).notNull(),
+  role: text("role").notNull().default("member"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => [
+  unique("member_uniq").on(t.dashboardId, t.userId),
+]);
+
+export const insertInitiativeMemberSchema = createInsertSchema(initiativeMembersTable).omit({ id: true, createdAt: true });
+export type InsertInitiativeMember = z.infer<typeof insertInitiativeMemberSchema>;
+export type InitiativeMember = typeof initiativeMembersTable.$inferSelect;

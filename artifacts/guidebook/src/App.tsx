@@ -37,6 +37,7 @@ import Chapter58 from "@/pages/chapter-5-8";
 import UserDashboardPage from "@/pages/user-dashboard";
 import UserProfilePage from "@/pages/user-profile";
 import UserInitiativePage from "@/pages/user-initiative";
+import InitiativeDashboardPage from "@/pages/initiative-dashboard";
 import { UserRoute } from "@/components/UserRoute";
 import { CustomCursor } from "@/components/custom-cursor";
 import { ThemeProvider } from "@/lib/theme-context";
@@ -103,6 +104,7 @@ function Router() {
       <Route path="/user">{() => <UserRoute><UserDashboardPage /></UserRoute>}</Route>
       <Route path="/user/profile">{() => <UserRoute><UserProfilePage /></UserRoute>}</Route>
       <Route path="/user/initiative">{() => <UserRoute><UserInitiativePage /></UserRoute>}</Route>
+      <Route path="/dashboard/:slug">{() => <UserRoute><InitiativeDashboardPage /></UserRoute>}</Route>
       <Route path="/sections" component={NotFound} />
       <Route path="/admin" component={AdminLoginPage} />
       <Route path="/admin/dashboard" component={AdminDashboardPage} />
