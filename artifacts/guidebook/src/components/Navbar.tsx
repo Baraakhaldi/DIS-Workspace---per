@@ -189,14 +189,13 @@ export function Navbar({ items }: NavbarProps) {
                     fontWeight: 600, fontSize: "0.85rem",
                     color: "var(--k-fg)", lineHeight: 1.2, whiteSpace: "nowrap",
                   }}>{getDisplayName(session)}</div>
-                  {session.position && (
-                    <div style={{
-                      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-                      fontSize: "0.71rem", color: "var(--k-teal)",
-                      fontWeight: 500, lineHeight: 1.3, whiteSpace: "nowrap",
-                      marginTop: "0.1rem",
-                    }}>{session.position}</div>
-                  )}
+                  <div style={{
+                    fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                    fontSize: "0.71rem",
+                    color: session.position ? "var(--k-teal)" : "var(--k-fg-faint)",
+                    fontWeight: 500, lineHeight: 1.3, whiteSpace: "nowrap",
+                    marginTop: "0.1rem",
+                  }}>{session.position || t("nav.noPosition")}</div>
                 </div>
                 {(() => {
                   const imgSrc = resolveAvatarUrl(session.avatarUrl);
@@ -399,11 +398,9 @@ export function Navbar({ items }: NavbarProps) {
                     <div style={{ fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontWeight: 700, fontSize: "0.95rem", color: "var(--k-fg)" }}>
                       {getDisplayName(session)}
                     </div>
-                    {session.position && (
-                      <div style={{ fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.78rem", color: "var(--k-teal)", fontWeight: 500, marginTop: "0.15rem" }}>
-                        {session.position}
-                      </div>
-                    )}
+                    <div style={{ fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.78rem", color: session.position ? "var(--k-teal)" : "var(--k-fg-faint)", fontWeight: 500, marginTop: "0.15rem" }}>
+                      {session.position || t("nav.noPosition")}
+                    </div>
                   </div>
                 )}
 
