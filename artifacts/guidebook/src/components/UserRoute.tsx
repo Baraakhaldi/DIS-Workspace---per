@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { getUserSession } from "@/pages/sign-in-up";
 
@@ -8,16 +8,27 @@ interface UserRouteProps {
 
 export function UserRoute({ children }: UserRouteProps) {
   const [location, setLocation] = useLocation();
+  const [authenticated, setAuthenticated] = useState(() => {
+    const s = getUserSession();
+    return !!s?.id;
+  });
 
   useEffect(() => {
-    const session = getUserSession();
-    if (!session?.id) {
+    if (!authenticated) {
       setLocation(`/sign-in?returnTo=${encodeURIComponent(location)}`);
     }
+  }, [authenticated]);
+
+  useEffect(() => {
+    const onStorage = () => {
+      const s = getUserSession();
+      setAuthenticated(!!s?.id);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, []);
 
-  const session = getUserSession();
-  if (!session?.id) return null;
+  if (!authenticated) return null;
 
   return <>{children}</>;
 }

@@ -32,6 +32,7 @@ export default function UserDashboardPage() {
   const [dashboardSlug, setDashboardSlug] = useState<string | null>(null);
   const [dashboardSetupComplete, setDashboardSetupComplete] = useState(false);
   const [dashboardLoading, setDashboardLoading] = useState(false);
+  const [dashboardError, setDashboardError] = useState<"session" | "other" | null>(null);
 
   useEffect(() => {
     const s = getUserSession();
@@ -44,12 +45,16 @@ export default function UserDashboardPage() {
   useEffect(() => {
     if (initiative && initiative.status === "مقبولة" && initiative.id) {
       setDashboardLoading(true);
+      setDashboardError(null);
       fetchSlugForInitiative(initiative.id)
         .then(({ slug, setupComplete }) => {
           setDashboardSlug(slug);
           setDashboardSetupComplete(setupComplete);
         })
-        .catch(() => {})
+        .catch((e: unknown) => {
+          const msg = e instanceof Error ? e.message : "";
+          setDashboardError(msg.includes("401") || msg.includes("Unauthorized") ? "session" : "other");
+        })
         .finally(() => setDashboardLoading(false));
     }
   }, [initiative]);
@@ -97,15 +102,23 @@ export default function UserDashboardPage() {
             </div>
             {dashboardLoading ? (
               <div style={{ color: "var(--k-fg-faint)", fontSize: "0.84rem" }}>{t("user.loading")}</div>
-            ) : (
+            ) : dashboardError ? (
               <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
                 <div style={{ fontWeight: 700, fontSize: "1rem", color: "var(--k-fg)" }}>{initiative.name}</div>
-                <div style={{ fontSize: "0.82rem", color: "var(--k-fg-muted)" }}>
-                  {dashboardSetupComplete ? "لوحة التحكم جاهزة" : "إعداد لوحة التحكم مطلوب"}
+                <div style={{
+                  padding: "0.55rem 0.85rem",
+                  background: "var(--k-c-amber-bg)",
+                  border: "1px solid var(--k-c-amber-border)",
+                  borderRadius: "0.5rem",
+                  fontSize: "0.82rem",
+                  color: "var(--k-c-amber)",
+                }}>
+                  {dashboardError === "session"
+                    ? "انتهت جلستك — يرجى تسجيل الدخول مجدداً / Session expired, please sign in again"
+                    : "تعذّر تحميل لوحة القيادة — حاول مجدداً / Failed to load dashboard"}
                 </div>
                 <button
-                  onClick={() => dashboardSlug && setLocation(`/dashboard/${dashboardSlug}`)}
-                  disabled={!dashboardSlug}
+                  onClick={() => setLocation("/sign-in?returnTo=/user")}
                   style={{
                     padding: "0.55rem 1.35rem",
                     background: "var(--k-teal)",
@@ -115,9 +128,32 @@ export default function UserDashboardPage() {
                     fontFamily: "'IBM Plex Sans Arabic', sans-serif",
                     fontSize: "0.84rem",
                     fontWeight: 700,
-                    cursor: dashboardSlug ? "pointer" : "default",
+                    cursor: "pointer",
                     width: "fit-content",
-                    opacity: dashboardSlug ? 1 : 0.5,
+                  }}
+                >
+                  تسجيل الدخول / Sign in
+                </button>
+              </div>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
+                <div style={{ fontWeight: 700, fontSize: "1rem", color: "var(--k-fg)" }}>{initiative.name}</div>
+                <div style={{ fontSize: "0.82rem", color: "var(--k-fg-muted)" }}>
+                  {dashboardSetupComplete ? "لوحة التحكم جاهزة" : "إعداد لوحة التحكم مطلوب"}
+                </div>
+                <button
+                  onClick={() => dashboardSlug && setLocation(`/dashboard/${dashboardSlug}`)}
+                  style={{
+                    padding: "0.55rem 1.35rem",
+                    background: "var(--k-teal)",
+                    border: "none",
+                    borderRadius: "999px",
+                    color: "#fff",
+                    fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                    fontSize: "0.84rem",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                    width: "fit-content",
                   }}
                 >
                   {dashboardSetupComplete ? "فتح لوحة القيادة / Open Dashboard" : "إعداد اللوحة / Set up Dashboard"}
