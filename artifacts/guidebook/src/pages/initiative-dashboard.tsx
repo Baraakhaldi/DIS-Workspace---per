@@ -39,7 +39,7 @@ const TRACKS = [
   { key: "other",                ar: "أخرى",                 en: "Other" },
 ];
 
-const NAV_LINKS = [
+const BASE_NAV_LINKS = [
   { key: "overview",  ar: "نظرة عامة",   en: "Overview",  path: "" },
   { key: "timeline",  ar: "الجدول الزمني", en: "Timeline", path: "/timeline" },
   { key: "tracks",    ar: "المسارات",     en: "Tracks",    path: "/tracks" },
@@ -50,11 +50,16 @@ const NAV_LINKS = [
   { key: "resources", ar: "المكتبة",      en: "Resources", path: "/resources" },
 ];
 
+const ADMIN_NAV_LINK = { key: "admin", ar: "قسم الإدارة", en: "Admin Section", path: "/admin" };
+
 export default function InitiativeDashboardPage() {
   const [, params] = useRoute<{ slug: string }>("/dashboard/:slug");
   const slug = params?.slug ?? "";
   const [, setLocation] = useLocation();
   const { dir, lang } = useLanguage();
+
+  const isAdmin = ["admin", "super_admin"].includes(getAdminRole());
+  const navLinks = isAdmin ? [...BASE_NAV_LINKS, ADMIN_NAV_LINK] : BASE_NAV_LINKS;
 
   const [dashboard, setDashboard] = useState<ApiInitiativeDashboard | null>(null);
   const [loading, setLoading] = useState(true);
@@ -247,9 +252,15 @@ export default function InitiativeDashboardPage() {
         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
           <ThemeToggle />
           <LanguageToggle />
-          <button onClick={() => setLocation("/user")} style={{ ...btnBase, background: "none", border: "none", padding: "0.4rem 0.8rem", color: "var(--k-fg-muted)", fontSize: "0.82rem" }}>
-            ← الرئيسية
-          </button>
+          {isAdmin ? (
+            <button onClick={() => setLocation("/admin/dashboard/initiatives")} style={{ ...btnBase, background: "none", border: "1px solid var(--k-border)", padding: "0.35rem 0.8rem", color: "var(--k-fg-muted)", fontSize: "0.78rem", borderRadius: "0.5rem" }}>
+              {lang === "ar" ? "← لوحة الإدارة" : "← Admin Panel"}
+            </button>
+          ) : (
+            <button onClick={() => setLocation("/user")} style={{ ...btnBase, background: "none", border: "none", padding: "0.4rem 0.8rem", color: "var(--k-fg-muted)", fontSize: "0.82rem" }}>
+              ← الرئيسية
+            </button>
+          )}
         </div>
       </header>
 
@@ -266,7 +277,7 @@ export default function InitiativeDashboardPage() {
           flexShrink: 0,
         }}>
           <div style={{ padding: "1rem 0.75rem", display: "flex", flexDirection: "column", gap: "0.25rem" }}>
-            {NAV_LINKS.map(link => (
+            {navLinks.map(link => (
               <button
                 key={link.key}
                 onClick={() => { setActiveSection(link.key); setSidebarOpen(false); }}
@@ -276,7 +287,7 @@ export default function InitiativeDashboardPage() {
                   background: activeSection === link.key ? "var(--k-teal-18)" : "transparent",
                   border: "none",
                   borderRadius: "0.5rem",
-                  color: activeSection === link.key ? "var(--k-teal)" : "var(--k-fg-muted)",
+                  color: activeSection === link.key ? "var(--k-teal)" : (link.key === "admin" ? "var(--k-c-amber)" : "var(--k-fg-muted)"),
                   fontSize: "0.88rem",
                   textAlign: dir === "rtl" ? "right" : "left",
                   width: "100%",
@@ -292,18 +303,25 @@ export default function InitiativeDashboardPage() {
         <div style={{ flex: 1, padding: "2rem 1.5rem", maxWidth: 900, margin: "0 auto", width: "100%" }}>
           {!sidebarOpen && (
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem", marginBottom: "1.5rem" }}>
-              {NAV_LINKS.map(link => (
+              {navLinks.map(link => (
                 <button
                   key={link.key}
                   onClick={() => setActiveSection(link.key)}
                   style={{
                     ...btnBase,
                     padding: "0.4rem 1rem",
-                    background: activeSection === link.key ? "var(--k-teal-18)" : "var(--k-bg-2)",
-                    border: `1px solid ${activeSection === link.key ? "var(--k-teal)" : "var(--k-border)"}`,
-                    color: activeSection === link.key ? "var(--k-teal)" : "var(--k-fg-muted)",
+                    background: activeSection === link.key
+                      ? (link.key === "admin" ? "var(--k-c-amber-bg)" : "var(--k-teal-18)")
+                      : "var(--k-bg-2)",
+                    border: `1px solid ${activeSection === link.key
+                      ? (link.key === "admin" ? "var(--k-c-amber-border)" : "var(--k-teal)")
+                      : (link.key === "admin" ? "var(--k-c-amber-border)" : "var(--k-border)")}`,
+                    color: activeSection === link.key
+                      ? (link.key === "admin" ? "var(--k-c-amber)" : "var(--k-teal)")
+                      : (link.key === "admin" ? "var(--k-c-amber)" : "var(--k-fg-muted)"),
                     fontSize: "0.82rem",
                     borderRadius: "999px",
+                    fontWeight: link.key === "admin" ? 700 : undefined,
                   }}
                 >
                   {lang === "ar" ? link.ar : link.en}
@@ -318,58 +336,99 @@ export default function InitiativeDashboardPage() {
               onGoToTracks={() => setActiveSection("tracks")}
               onGoToTimeline={() => setActiveSection("timeline")}
               onAddMember={() => setActiveSection("team")}
-              isAdmin={["admin", "super_admin"].includes(getAdminRole())}
+              isAdmin={isAdmin}
             />
           )}
 
           {activeSection === "tracks" && (
             <TracksSection
               dashboard={dashboard}
-              userRole={dashboard.userRole ?? (dashboard.tracks.length > 0 ? "leader" : "member")}
+              userRole={isAdmin ? "leader" : (dashboard.userRole ?? (dashboard.tracks.length > 0 ? "leader" : "member"))}
             />
           )}
 
           {activeSection === "timeline" && (
             <TimelineSection
               dashboard={dashboard}
-              userRole={dashboard.userRole ?? "member"}
-              isAdmin={["admin", "super_admin"].includes(getAdminRole())}
+              userRole={isAdmin ? "leader" : (dashboard.userRole ?? "member")}
+              isAdmin={isAdmin}
             />
           )}
 
           {activeSection === "finance" && (
             <FinanceSection
               dashboard={dashboard}
-              userRole={dashboard.userRole ?? "member"}
+              userRole={isAdmin ? "leader" : (dashboard.userRole ?? "member")}
             />
           )}
 
           {activeSection === "team" && (
             <TeamSection
               dashboard={dashboard}
-              userRole={dashboard.userRole ?? "member"}
+              userRole={isAdmin ? "leader" : (dashboard.userRole ?? "member")}
             />
           )}
 
           {activeSection === "logs" && (
             <LogsSection
               dashboard={dashboard}
-              userRole={dashboard.userRole ?? "member"}
+              userRole={isAdmin ? "leader" : (dashboard.userRole ?? "member")}
             />
           )}
 
           {activeSection === "chat" && (
             <ChatSection
               dashboard={dashboard}
-              userRole={dashboard.userRole ?? "member"}
+              userRole={isAdmin ? "admin" : (dashboard.userRole ?? "member")}
             />
           )}
 
           {activeSection === "resources" && (
             <ResourcesSection
               dashboard={dashboard}
-              isAdmin={["admin", "super_admin"].includes(getAdminRole())}
+              isAdmin={isAdmin}
             />
+          )}
+
+          {activeSection === "admin" && isAdmin && (
+            <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+              <div style={{
+                background: "linear-gradient(135deg, var(--k-bg-2) 0%, rgba(245,158,11,0.06) 100%)",
+                border: "1px solid var(--k-c-amber-border)",
+                borderRadius: "1rem",
+                padding: "2rem 1.5rem",
+              }}>
+                <div style={{ fontSize: "0.7rem", fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--k-c-amber)", marginBottom: "0.5rem" }}>
+                  {lang === "ar" ? "حصري للمشرفين" : "Admin Only"}
+                </div>
+                <h2 style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800, fontSize: "1.5rem", color: "var(--k-fg)", margin: "0 0 0.5rem" }}>
+                  {lang === "ar" ? "قسم الإدارة" : "Admin Section"}
+                </h2>
+                <p style={{ color: "var(--k-fg-muted)", fontSize: "0.9rem", margin: "0 0 1.5rem", lineHeight: 1.6 }}>
+                  {lang === "ar"
+                    ? "هذا القسم مخصص للمشرفين فقط وسيحتوي على أدوات الإدارة والإشراف على هذه المبادرة."
+                    : "This section is reserved for admins and will contain management and supervision tools for this initiative."}
+                </p>
+                <div style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "0.5rem",
+                  padding: "0.6rem 1.2rem",
+                  background: "var(--k-c-amber-bg)",
+                  border: "1px solid var(--k-c-amber-border)",
+                  borderRadius: "0.65rem",
+                  fontSize: "0.84rem",
+                  color: "var(--k-c-amber)",
+                  fontWeight: 600,
+                }}>
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                    <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.5"/>
+                    <path d="M8 5v4M8 11v.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+                  </svg>
+                  {lang === "ar" ? "يتم بناء هذا القسم / This section is coming soon" : "This section is coming soon / يتم بناء هذا القسم"}
+                </div>
+              </div>
+            </div>
           )}
         </div>
       </div>

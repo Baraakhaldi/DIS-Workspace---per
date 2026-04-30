@@ -250,7 +250,7 @@ export default function AdminInitiativeListingPage() {
                   </div>
 
                   <button
-                    onClick={() => setLocation(`/admin/dashboard/acceptance/${d.slug}`)}
+                    onClick={() => setLocation(`/dashboard/${d.slug}`)}
                     style={{ ...btnBase, padding: "0.55rem 1rem", background: "var(--k-teal)", border: "none", color: "#fff", fontSize: "0.84rem", textAlign: "center" }}
                   >
                     {ar ? "فتح اللوحة" : "Open Dashboard"}
