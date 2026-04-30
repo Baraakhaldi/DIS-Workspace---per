@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useLanguage } from "@/lib/i18n";
 import type { ApiInitiativeDashboard, ApiInitiativeNote } from "@/lib/api";
 import {
-  fetchInitiativeNotes, createInitiativeNote, deleteInitiativeNote,
+  fetchInitiativeNotes, createInitiativeNote, updateInitiativeNote, deleteInitiativeNote,
 } from "@/lib/api";
 import {
   FINANCE_PLACEHOLDER,
@@ -58,6 +58,9 @@ export default function OverviewSection({ dashboard, onGoToTracks, onGoToTimelin
   const [noteContext, setNoteContext] = useState("general");
   const [noteSaving, setNoteSaving] = useState(false);
   const [noteMsg, setNoteMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [editingNoteId, setEditingNoteId] = useState<number | null>(null);
+  const [editDraft, setEditDraft] = useState("");
+  const [editContext, setEditContext] = useState("general");
 
   useEffect(() => {
     let cancelled = false;
@@ -92,6 +95,33 @@ export default function OverviewSection({ dashboard, onGoToTracks, onGoToTimelin
       setNoteMsg({ type: "err", text: ar ? "تعذر الحذف" : "Failed to delete" });
       setTimeout(() => setNoteMsg(null), 3000);
     }
+  }
+
+  function startEditNote(note: ApiInitiativeNote) {
+    setEditingNoteId(note.id);
+    setEditDraft(note.content);
+    setEditContext(note.context);
+  }
+
+  function cancelEditNote() {
+    setEditingNoteId(null);
+    setEditDraft("");
+    setEditContext("general");
+  }
+
+  async function handleSaveEdit(noteId: number) {
+    if (!editDraft.trim()) return;
+    setNoteSaving(true);
+    try {
+      const updated = await updateInitiativeNote(dashboard.id, noteId, { content: editDraft.trim(), context: editContext });
+      setNotes(prev => prev.map(n => n.id === noteId ? updated : n));
+      cancelEditNote();
+      setNoteMsg({ type: "ok", text: ar ? "تم التحديث" : "Note updated" });
+      setTimeout(() => setNoteMsg(null), 3000);
+    } catch {
+      setNoteMsg({ type: "err", text: ar ? "تعذر التحديث" : "Failed to update" });
+      setTimeout(() => setNoteMsg(null), 3000);
+    } finally { setNoteSaving(false); }
   }
 
   const typeLabel = INITIATIVE_TYPES.find(t => t.key === dashboard.type);
@@ -362,30 +392,86 @@ export default function OverviewSection({ dashboard, onGoToTracks, onGoToTimelin
                 const dateStr = ar
                   ? new Date(note.createdAt).toLocaleDateString("ar-SA", { month: "short", day: "numeric" })
                   : new Date(note.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+                const isEditing = editingNoteId === note.id;
                 return (
                   <div key={note.id} style={{
                     padding: "0.75rem 1rem",
-                    background: "var(--k-bg)",
-                    border: "1px solid var(--k-border)",
+                    background: isEditing ? "var(--k-bg-2)" : "var(--k-bg)",
+                    border: `1px solid ${isEditing ? "var(--k-teal-45)" : "var(--k-border)"}`,
                     borderRadius: "0.65rem",
                     borderInlineStart: `3px solid ${ctx.color}`,
                   }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.4rem" }}>
-                      <span style={{ fontSize: "0.68rem", fontWeight: 700, padding: "0.1rem 0.5rem", background: `${ctx.color}18`, color: ctx.color, border: `1px solid ${ctx.color}40`, borderRadius: "999px" }}>
-                        {ar ? ctx.ar : ctx.en}
-                      </span>
-                      <span style={{ fontSize: "0.7rem", color: "var(--k-fg-faint)", marginInlineStart: "auto" }}>{dateStr}</span>
-                      {isAdmin && (
-                        <button
-                          onClick={() => handleDeleteNote(note.id)}
-                          title={ar ? "حذف" : "Delete"}
-                          style={{ ...btnBase, padding: "0.1rem 0.3rem", background: "transparent", border: "1px solid var(--k-border)", color: "var(--k-fg-faint)", fontSize: "0.68rem", lineHeight: 1 }}
-                        >
-                          ✕
-                        </button>
-                      )}
-                    </div>
-                    <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--k-fg)", lineHeight: 1.55, whiteSpace: "pre-wrap" }}>{note.content}</p>
+                    {isEditing ? (
+                      <>
+                        <div style={{ display: "flex", gap: "0.3rem", flexWrap: "wrap", marginBottom: "0.45rem" }}>
+                          {allContexts.map(c => (
+                            <button
+                              key={c.key}
+                              onClick={() => setEditContext(c.key)}
+                              style={{
+                                ...btnBase,
+                                padding: "0.15rem 0.5rem",
+                                fontSize: "0.68rem",
+                                background: editContext === c.key ? `${c.color}20` : "var(--k-bg)",
+                                border: `1px solid ${editContext === c.key ? c.color : "var(--k-border)"}`,
+                                color: editContext === c.key ? c.color : "var(--k-fg-muted)",
+                              }}
+                            >
+                              {ar ? c.ar : c.en}
+                            </button>
+                          ))}
+                        </div>
+                        <textarea
+                          value={editDraft}
+                          onChange={e => setEditDraft(e.target.value)}
+                          rows={3}
+                          style={{ width: "100%", padding: "0.45rem 0.65rem", background: "var(--k-bg)", border: "1px solid var(--k-border)", borderRadius: "0.45rem", color: "var(--k-fg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.84rem", resize: "vertical", boxSizing: "border-box" }}
+                        />
+                        <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.35rem" }}>
+                          <button
+                            onClick={() => handleSaveEdit(note.id)}
+                            disabled={noteSaving || !editDraft.trim()}
+                            style={{ ...btnBase, padding: "0.35rem 1rem", background: "var(--k-teal)", color: "#fff", fontSize: "0.78rem", opacity: noteSaving ? 0.7 : 1, border: "none" }}
+                          >
+                            {noteSaving ? (ar ? "…" : "…") : (ar ? "حفظ" : "Save")}
+                          </button>
+                          <button
+                            onClick={cancelEditNote}
+                            style={{ ...btnBase, padding: "0.35rem 0.75rem", background: "transparent", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.78rem" }}
+                          >
+                            {ar ? "إلغاء" : "Cancel"}
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.4rem" }}>
+                          <span style={{ fontSize: "0.68rem", fontWeight: 700, padding: "0.1rem 0.5rem", background: `${ctx.color}18`, color: ctx.color, border: `1px solid ${ctx.color}40`, borderRadius: "999px" }}>
+                            {ar ? ctx.ar : ctx.en}
+                          </span>
+                          <span style={{ fontSize: "0.7rem", color: "var(--k-fg-faint)", marginInlineStart: "auto" }}>{dateStr}</span>
+                          {isAdmin && (
+                            <>
+                              <button
+                                onClick={() => startEditNote(note)}
+                                title={ar ? "تعديل" : "Edit"}
+                                style={{ ...btnBase, padding: "0.1rem 0.35rem", background: "transparent", border: "1px solid var(--k-border)", color: "var(--k-fg-faint)", fontSize: "0.68rem", lineHeight: 1 }}
+                              >
+                                ✎
+                              </button>
+                              <button
+                                onClick={() => handleDeleteNote(note.id)}
+                                title={ar ? "حذف" : "Delete"}
+                                style={{ ...btnBase, padding: "0.1rem 0.3rem", background: "transparent", border: "1px solid var(--k-border)", color: "var(--k-fg-faint)", fontSize: "0.68rem", lineHeight: 1 }}
+                              >
+                                ✕
+                              </button>
+                            </>
+                          )}
+                        </div>
+                        <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--k-fg)", lineHeight: 1.55, whiteSpace: "pre-wrap" }}>{note.content}</p>
+                      </>
+                    )}
                   </div>
                 );
               })}

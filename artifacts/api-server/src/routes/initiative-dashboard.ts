@@ -1517,11 +1517,24 @@ router.get("/initiative-dashboard/:dashboardId/notes", async (req: AuthedRequest
   }
 });
 
-const ALLOWED_CONTEXT_RE = /^[a-z0-9_]{1,64}$/i;
+const BASE_NOTE_CONTEXTS = ["general", "timeline", "finance", "team", "marketing", "operations"];
 const DEFAULT_CONTEXT = "general";
-function sanitizeContext(ctx: unknown): string {
-  if (typeof ctx === "string" && ALLOWED_CONTEXT_RE.test(ctx.trim())) return ctx.trim().toLowerCase();
+
+function sanitizeContext(ctx: unknown, allowedTrackKeys: string[] = []): string {
+  if (typeof ctx !== "string") return DEFAULT_CONTEXT;
+  const v = ctx.trim().toLowerCase();
+  if (BASE_NOTE_CONTEXTS.includes(v)) return v;
+  if (allowedTrackKeys.includes(v)) return v;
   return DEFAULT_CONTEXT;
+}
+
+async function getDashboardTracks(dashboardId: number): Promise<string[]> {
+  const rows = await db.select({ tracks: initiativeDashboardsTable.tracks })
+    .from(initiativeDashboardsTable)
+    .where(eq(initiativeDashboardsTable.id, dashboardId))
+    .limit(1);
+  if (!rows[0]) return [];
+  try { return JSON.parse(rows[0].tracks) as string[]; } catch { return []; }
 }
 
 router.post("/initiative-dashboard/:dashboardId/notes", requireRole("super_admin", "admin"), async (req, res) => {
@@ -1534,10 +1547,11 @@ router.post("/initiative-dashboard/:dashboardId/notes", requireRole("super_admin
   const authorId = adminSession?.userId ?? null;
 
   try {
+    const trackKeys = await getDashboardTracks(dashboardId);
     const [note] = await db.insert(initiativeNotesTable).values({
       dashboardId,
       content: content.trim(),
-      context: sanitizeContext(context),
+      context: sanitizeContext(context, trackKeys),
       authorId,
     }).returning();
     await db.insert(initiativeLogsTable).values({
@@ -1564,10 +1578,11 @@ router.patch("/initiative-dashboard/:dashboardId/notes/:noteId", requireRole("su
   if (typeof content !== "string" || !content.trim()) { res.status(400).json({ error: "content required" }); return; }
 
   try {
+    const trackKeys = await getDashboardTracks(dashboardId);
     const [updated] = await db.update(initiativeNotesTable)
       .set({
         content: content.trim(),
-        context: sanitizeContext(context),
+        context: sanitizeContext(context, trackKeys),
         updatedAt: new Date(),
       })
       .where(and(eq(initiativeNotesTable.id, noteId), eq(initiativeNotesTable.dashboardId, dashboardId)))

@@ -556,37 +556,40 @@ export default function AdminDashboardPage() {
               {item.label}
             </button>
           ))}
-          {isAdminOrSuper && (
-            <>
-              <div style={{ height: 1, background: "var(--k-divider)", margin: "0.5rem 0" }} />
-              <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "var(--k-fg-faint)", textTransform: "uppercase", letterSpacing: "0.06em", padding: "0 0.6rem", marginBottom: "0.2rem" }}>
-                {lang === "ar" ? "لوحات المبادرات" : "Initiative Dashboards"}
-              </div>
-              <button
-                onClick={() => { setLocation("/admin/dashboard/initiatives"); setSidebarOpen(false); }}
-                style={{
-                  display: "flex", alignItems: "center", gap: "0.6rem",
-                  padding: "0.6rem 0.75rem",
-                  background: location.includes("/admin/dashboard/initiatives") || location.includes("/admin/dashboard/acceptance") ? "var(--k-teal-07)" : "transparent",
-                  border: location.includes("/admin/dashboard/initiatives") || location.includes("/admin/dashboard/acceptance") ? "1px solid var(--k-teal-30)" : "1px solid transparent",
-                  borderRadius: "0.55rem",
-                  color: location.includes("/admin/dashboard/initiatives") || location.includes("/admin/dashboard/acceptance") ? "var(--k-teal)" : "var(--k-fg-60)",
-                  fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-                  fontSize: "0.875rem",
-                  fontWeight: 500,
-                  cursor: "pointer",
-                  textAlign: dir === "rtl" ? "right" : "left", width: "100%",
-                  transition: "all 0.15s ease",
-                }}
-              >
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                  <rect x="1" y="1" width="14" height="9" rx="1.5" stroke="currentColor" strokeWidth="1.4"/>
-                  <path d="M4 13h8M5 11v2M11 11v2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
-                </svg>
-                {lang === "ar" ? "لوحات إدارة المبادرات" : "Initiative Dashboards"}
-              </button>
-            </>
-          )}
+          {isAdminOrSuper && (() => {
+            const dashActive = location.includes("/admin/dashboard/initiatives") || location.includes("/admin/dashboard/acceptance");
+            return (
+              <>
+                <div style={{ height: 1, background: "var(--k-divider)", margin: "0.5rem 0" }} />
+                <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "var(--k-fg-faint)", textTransform: "uppercase", letterSpacing: "0.06em", padding: "0 0.6rem", marginBottom: "0.2rem" }}>
+                  {lang === "ar" ? "لوحات القيادة" : "Dashboards"}
+                </div>
+                <button
+                  onClick={() => { setLocation("/admin/dashboard/initiatives"); setSidebarOpen(false); }}
+                  style={{
+                    display: "flex", alignItems: "center", gap: "0.6rem",
+                    padding: "0.6rem 0.75rem",
+                    background: dashActive ? "var(--k-teal-07)" : "transparent",
+                    border: dashActive ? "1px solid var(--k-teal-30)" : "1px solid transparent",
+                    borderRadius: "0.55rem",
+                    color: dashActive ? "var(--k-teal)" : "var(--k-fg-60)",
+                    fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                    fontSize: "0.875rem",
+                    fontWeight: dashActive ? 700 : 500,
+                    cursor: "pointer",
+                    textAlign: dir === "rtl" ? "right" : "left", width: "100%",
+                    transition: "all 0.15s ease",
+                  }}
+                >
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                    <rect x="1" y="1" width="14" height="9" rx="1.5" stroke="currentColor" strokeWidth="1.4"/>
+                    <path d="M4 13h8M5 11v2M11 11v2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
+                  </svg>
+                  {lang === "ar" ? "لوحات المبادرات" : "Initiative Dashboards"}
+                </button>
+              </>
+            );
+          })()}
         </aside>
 
         <main style={{ flex: 1, padding: "2rem", overflowY: "auto", minWidth: 0 }}>
