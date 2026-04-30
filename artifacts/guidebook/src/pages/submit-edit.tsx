@@ -10,6 +10,12 @@ const EDIT_ID_KEY = "k_submit_edit_id";
 
 export const DRAFT_KEY = "k_submit_draft";
 
+const WORD_LIMIT = 250;
+function countWords(text: string): number {
+  return text.trim() === "" ? 0 : text.trim().split(/\s+/).length;
+}
+const TEXTAREA_Q_IDS = ["q9", "q10", "q11", "q12", "q13", "q14"];
+
 const PAL = [
   { c: "var(--k-c-blue)",   bg: "var(--k-c-blue-bg)",   b: "var(--k-c-blue-border)"   },
   { c: "var(--k-c-teal)",   bg: "var(--k-c-teal-bg)",   b: "var(--k-c-teal-border)"   },
@@ -21,19 +27,20 @@ const PAL = [
 ] as const;
 
 const REVIEW_QUESTIONS = [
-  { id: "q0",  num: 1,  labelKey: "submitEdit.rl.q0"  },
-  { id: "q1",  num: 2,  labelKey: "submitEdit.rl.q1"  },
-  { id: "q2",  num: 3,  labelKey: "submitEdit.rl.q2"  },
-  { id: "q4",  num: 4,  labelKey: "submitEdit.rl.q4"  },
-  { id: "q8",  num: 5,  labelKey: "submitEdit.rl.q8"  },
-  { id: "q9",  num: 6,  labelKey: "submitEdit.rl.q9"  },
-  { id: "q10", num: 7,  labelKey: "submitEdit.rl.q10" },
-  { id: "q11", num: 8,  labelKey: "submitEdit.rl.q11" },
-  { id: "q12", num: 9,  labelKey: "submitEdit.rl.q12" },
-  { id: "q13", num: 10, labelKey: "submitEdit.rl.q13" },
-  { id: "q14", num: 11, labelKey: "submitEdit.rl.q14" },
-  { id: "q15", num: 12, labelKey: "submitEdit.rl.q15" },
-  { id: "q16", num: 13, labelKey: "submitEdit.rl.q16" },
+  { id: "q0",    num: 1,  labelKey: "submitEdit.rl.q0",   editQIdx: 0  },
+  { id: "q1",    num: 2,  labelKey: "submitEdit.rl.q1",   editQIdx: 1  },
+  { id: "q2",    num: 3,  labelKey: "submitEdit.rl.q2",   editQIdx: 2  },
+  { id: "q4_en", num: 4,  labelKey: "submitEdit.rl.q4en", editQIdx: 3  },
+  { id: "q4_ar", num: 5,  labelKey: "submitEdit.rl.q4ar", editQIdx: 3, optional: true },
+  { id: "q8",    num: 6,  labelKey: "submitEdit.rl.q8",   editQIdx: 4  },
+  { id: "q9",    num: 7,  labelKey: "submitEdit.rl.q9",   editQIdx: 5  },
+  { id: "q10",   num: 8,  labelKey: "submitEdit.rl.q10",  editQIdx: 6  },
+  { id: "q11",   num: 9,  labelKey: "submitEdit.rl.q11",  editQIdx: 7  },
+  { id: "q12",   num: 10, labelKey: "submitEdit.rl.q12",  editQIdx: 8  },
+  { id: "q13",   num: 11, labelKey: "submitEdit.rl.q13",  editQIdx: 9  },
+  { id: "q14",   num: 12, labelKey: "submitEdit.rl.q14",  editQIdx: 10 },
+  { id: "q15",   num: 13, labelKey: "submitEdit.rl.q15",  editQIdx: 11 },
+  { id: "q16",   num: 14, labelKey: "submitEdit.rl.q16",  editQIdx: 12 },
 ];
 
 
@@ -68,11 +75,16 @@ export default function SubmitEditPage() {
 
   const handleConfirm = async () => {
     if (confirming) return;
+    const overLimit = TEXTAREA_Q_IDS.find(id => countWords((answers[id] as string) ?? "") > WORD_LIMIT);
+    if (overLimit) {
+      setConfirmError(t("submit.wordLimitErrorAr"));
+      return;
+    }
     setConfirming(true);
     setConfirmError(null);
     try {
       const getStr = (id: string) => (answers[id] as string) ?? "";
-      const name        = getStr("q4") || (lang === "ar" ? "بدون اسم" : "Untitled");
+      const name        = getStr("q4_en") || getStr("q4") || (lang === "ar" ? "بدون اسم" : "Untitled");
       const description = getStr("q9");
       const category    = getStr("q0") || getStr("q1") || "other";
       const teamSize    = getStr("q8") || (lang === "ar" ? "غير محدد" : "Unspecified");
@@ -80,7 +92,7 @@ export default function SubmitEditPage() {
 
       const answersJson: Record<string, { label: string; value: string }> = {};
       for (const [k, v] of Object.entries(answers)) {
-        if (k.startsWith("__")) continue;
+        if (k === "__q16_path") continue;
         answersJson[k] = {
           label: k,
           value: Array.isArray(v) ? (v as string[]).join(", ") : (v as string),
@@ -154,7 +166,7 @@ export default function SubmitEditPage() {
             {editMode ? t("submitEdit.successDescEdit") : t("submitEdit.successDesc")}
           </p>
           <button
-            onClick={() => setLocation(editMode ? "/user/initiative" : "/guidebook")}
+            onClick={() => setLocation(editMode ? "/user/initiative" : "/")}
             style={{
               padding: "0.75rem 2.5rem", background: "var(--k-teal)", color: "var(--k-bg)",
               border: "none", borderRadius: "999px",
@@ -164,7 +176,7 @@ export default function SubmitEditPage() {
               boxShadow: "0 4px 20px rgba(26,171,181,0.3)",
             }}
           >
-            {editMode ? t("submitEdit.viewInitiative") : t("submitEdit.goGuidebook")}
+            {editMode ? t("submitEdit.viewInitiative") : t("submitEdit.goHome")}
           </button>
         </div>
       </div>
@@ -227,7 +239,8 @@ export default function SubmitEditPage() {
             const rawStr = raw ? (Array.isArray(raw) ? (raw as string[]).join("، ") : String(raw)) : "";
             const val = rawStr || "—";
             const pal = PAL[idx % PAL.length];
-            const isEmpty = !raw || (Array.isArray(raw) ? raw.length === 0 : String(raw).trim() === "");
+            const isRawEmpty = !raw || (Array.isArray(raw) ? raw.length === 0 : String(raw).trim() === "");
+            const isEmpty = isRawEmpty && !(q as { optional?: boolean }).optional;
             return (
               <div key={q.id} style={{
                 display: "flex", alignItems: "flex-start", gap: "1rem",
@@ -263,7 +276,7 @@ export default function SubmitEditPage() {
                   </div>
                 </div>
                 <button
-                  onClick={() => setLocation(`/submit?editQ=${idx}`)}
+                  onClick={() => setLocation(`/submit?editQ=${q.editQIdx}`)}
                   style={{
                     flexShrink: 0, padding: "0.3rem 0.75rem",
                     background: "transparent",
