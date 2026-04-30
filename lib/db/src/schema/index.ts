@@ -118,6 +118,7 @@ export const initiativePhasesTable = pgTable("initiative_phases", {
   dashboardId: integer("dashboard_id").references(() => initiativeDashboardsTable.id, { onDelete: "cascade" }).notNull(),
   name: text("name").notNull(),
   nameEn: text("name_en").notNull().default(""),
+  description: text("description").notNull().default(""),
   startDate: text("start_date").notNull().default(""),
   endDate: text("end_date").notNull().default(""),
   status: text("status").notNull().default("upcoming"),
