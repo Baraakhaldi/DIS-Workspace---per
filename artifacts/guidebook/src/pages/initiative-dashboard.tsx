@@ -4,6 +4,7 @@ import { fetchDashboardBySlug, setupInitiativeDashboard, getAdminRole, type ApiI
 import { useLanguage } from "@/lib/i18n";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LanguageToggle } from "@/components/language-toggle";
+import { getUserSession, getDisplayName, getDisplayInitial, resolveAvatarUrl, type UserSession } from "@/pages/sign-in-up";
 import OverviewSection from "./initiative-dashboard/overview";
 import TracksSection from "./initiative-dashboard/tracks";
 import TimelineSection from "./initiative-dashboard/timeline";
@@ -60,6 +61,14 @@ export default function InitiativeDashboardPage() {
 
   const isAdmin = ["admin", "super_admin"].includes(getAdminRole());
   const navLinks = isAdmin ? [...BASE_NAV_LINKS, ADMIN_NAV_LINK] : BASE_NAV_LINKS;
+
+  const [userSession, setUserSession] = useState<UserSession | null>(() => getUserSession());
+
+  useEffect(() => {
+    const onStorage = () => setUserSession(getUserSession());
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   const [dashboard, setDashboard] = useState<ApiInitiativeDashboard | null>(null);
   const [loading, setLoading] = useState(true);
@@ -252,6 +261,51 @@ export default function InitiativeDashboardPage() {
         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
           <ThemeToggle />
           <LanguageToggle />
+          {!isAdmin && userSession && (() => {
+            const imgSrc = resolveAvatarUrl(userSession.avatarUrl);
+            const initial = getDisplayInitial(userSession);
+            return (
+              <button
+                onClick={() => setLocation("/user/profile")}
+                title={getDisplayName(userSession)}
+                style={{
+                  ...btnBase,
+                  background: "none",
+                  border: "none",
+                  padding: 0,
+                  width: 34,
+                  height: 34,
+                  borderRadius: "50%",
+                  overflow: "hidden",
+                  flexShrink: 0,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                {imgSrc ? (
+                  <img src={imgSrc} alt={getDisplayName(userSession)} style={{ width: 34, height: 34, borderRadius: "50%", objectFit: "cover", display: "block" }} />
+                ) : (
+                  <div style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: "50%",
+                    background: "var(--k-teal-18)",
+                    border: "1.5px solid var(--k-teal-45)",
+                    color: "var(--k-teal)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: "0.82rem",
+                    fontWeight: 700,
+                    fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                  }}>
+                    {initial}
+                  </div>
+                )}
+              </button>
+            );
+          })()}
           {isAdmin ? (
             <button onClick={() => setLocation("/admin/dashboard/initiatives")} style={{ ...btnBase, background: "none", border: "1px solid var(--k-border)", padding: "0.35rem 0.8rem", color: "var(--k-fg-muted)", fontSize: "0.78rem", borderRadius: "0.5rem" }}>
               {lang === "ar" ? "← لوحة الإدارة" : "← Admin Panel"}
