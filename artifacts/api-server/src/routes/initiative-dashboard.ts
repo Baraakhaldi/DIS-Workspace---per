@@ -245,24 +245,26 @@ async function seedPlaceholderData(dashboardId: number) {
 
 router.get("/initiative-dashboard/by-slug/:slug", async (req: AuthedRequest, res: Response) => {
   const token = req.headers["x-user-token"];
+  const adminToken = req.headers["x-admin-token"];
   const session = lookupUserSession(token);
-  if (!session) {
-    res.status(401).json({ error: "Unauthorized" });
-    return;
-  }
+  const adminSession = lookupAdminSession(adminToken);
 
   const slug = String(req.params.slug ?? "");
   try {
     const rows = await db.select().from(initiativeDashboardsTable).where(eq(initiativeDashboardsTable.slug, slug)).limit(1);
     const dashboard = rows[0];
-    if (!dashboard) {
-      res.status(404).json({ error: "Dashboard not found" });
+    if (!dashboard) { res.status(404).json({ error: "Dashboard not found" }); return; }
+
+    const initiative = await db.select().from(initiativesTable).where(eq(initiativesTable.id, dashboard.initiativeId)).limit(1);
+
+    if (adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin")) {
+      res.json({ ...dashboardRow(dashboard), initiativeName: initiative[0]?.name ?? "", initiativeBudget: initiative[0]?.budget ?? "", userRole: "admin" });
       return;
     }
 
-    const initiative = await db.select().from(initiativesTable).where(eq(initiativesTable.id, dashboard.initiativeId)).limit(1);
-    const isSubmitter = initiative[0]?.userId === session.userId;
+    if (!session) { res.status(401).json({ error: "Unauthorized" }); return; }
 
+    const isSubmitter = initiative[0]?.userId === session.userId;
     const memberRows = await db.select().from(initiativeMembersTable).where(
       and(eq(initiativeMembersTable.dashboardId, dashboard.id), eq(initiativeMembersTable.userId, session.userId))
     ).limit(1);
@@ -273,16 +275,10 @@ router.get("/initiative-dashboard/by-slug/:slug", async (req: AuthedRequest, res
     } else if (isSubmitter) {
       userRole = "submitter";
     } else {
-      res.status(403).json({ error: "Forbidden" });
-      return;
+      res.status(403).json({ error: "Forbidden" }); return;
     }
 
-    res.json({
-      ...dashboardRow(dashboard),
-      initiativeName: initiative[0]?.name ?? "",
-      initiativeBudget: initiative[0]?.budget ?? "",
-      userRole,
-    });
+    res.json({ ...dashboardRow(dashboard), initiativeName: initiative[0]?.name ?? "", initiativeBudget: initiative[0]?.budget ?? "", userRole });
   } catch (e) {
     req.log.error({ err: e }, "[initiative-dashboard GET by-slug]");
     res.status(500).json({ error: "Internal server error" });
@@ -448,8 +444,12 @@ router.get("/initiative-dashboard/slug-for/:initiativeId", async (req: AuthedReq
 
 router.get("/initiative-dashboard/:dashboardId/phases", async (req: AuthedRequest, res: Response) => {
   const token = req.headers["x-user-token"];
+  const adminToken = req.headers["x-admin-token"];
   const session = lookupUserSession(token);
-  if (!session) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const adminSession = lookupAdminSession(adminToken);
+  const isAdminAccess = !!(adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin"));
+
+  if (!session && !isAdminAccess) { res.status(401).json({ error: "Unauthorized" }); return; }
 
   const dashboardId = Number(req.params.dashboardId);
   if (!Number.isInteger(dashboardId) || dashboardId <= 0) { res.status(400).json({ error: "Invalid dashboardId" }); return; }
@@ -458,11 +458,13 @@ router.get("/initiative-dashboard/:dashboardId/phases", async (req: AuthedReques
     const dashRows = await db.select().from(initiativeDashboardsTable).where(eq(initiativeDashboardsTable.id, dashboardId)).limit(1);
     if (!dashRows[0]) { res.status(404).json({ error: "Dashboard not found" }); return; }
 
-    const initiative = await db.select().from(initiativesTable).where(eq(initiativesTable.id, dashRows[0].initiativeId)).limit(1);
-    const isSubmitter = initiative[0]?.userId === session.userId;
-    if (!isSubmitter) {
-      const member = await getDashboardMembership(dashboardId, session.userId);
-      if (!member) { res.status(403).json({ error: "Forbidden" }); return; }
+    if (!isAdminAccess && session) {
+      const initiative = await db.select().from(initiativesTable).where(eq(initiativesTable.id, dashRows[0].initiativeId)).limit(1);
+      const isSubmitter = initiative[0]?.userId === session.userId;
+      if (!isSubmitter) {
+        const member = await getDashboardMembership(dashboardId, session.userId);
+        if (!member) { res.status(403).json({ error: "Forbidden" }); return; }
+      }
     }
 
     const phases = await db.select().from(initiativePhasesTable)
@@ -483,7 +485,7 @@ router.get("/initiative-dashboard/:dashboardId/phases", async (req: AuthedReques
       createdAt: phase.createdAt.toISOString(),
       tasks: tasks
         .filter(t => t.phaseId === phase.id)
-        .map(t => ({
+        .map(t => serializeTask({
           ...t,
           createdAt: t.createdAt.toISOString(),
           financeItemName: t.financeEntryId ? (financeMap.get(t.financeEntryId) ?? null) : null,
@@ -609,19 +611,29 @@ router.patch("/initiative-dashboard/:dashboardId/phases/:phaseId", async (req: A
   }
 });
 
-router.post("/initiative-dashboard/:dashboardId/tasks", requireUserAuth, async (req: AuthedRequest, res: Response) => {
-  const session = req.userSession!;
+router.post("/initiative-dashboard/:dashboardId/tasks", async (req: AuthedRequest, res: Response) => {
+  const token = req.headers["x-user-token"];
+  const adminToken = req.headers["x-admin-token"];
+  const userSession = lookupUserSession(token);
+  const adminSession = lookupAdminSession(adminToken);
   const dashboardId = Number(req.params.dashboardId);
 
   try {
-    const member = await getDashboardMembership(dashboardId, session.userId);
-    if (!member || (member.role !== "leader" && member.role !== "track_lead")) {
-      res.status(403).json({ error: "Only leaders or track leads can add tasks" });
-      return;
+    let actorUserId: number | null = null;
+    if (adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin")) {
+      actorUserId = adminSession.userId ?? null;
+    } else if (userSession) {
+      const member = await getDashboardMembership(dashboardId, userSession.userId);
+      if (!member || (member.role !== "leader" && member.role !== "track_lead")) {
+        res.status(403).json({ error: "Only leaders or track leads can add tasks" }); return;
+      }
+      if (!await assertNotLocked(dashboardId, res)) return;
+      actorUserId = userSession.userId;
+    } else {
+      res.status(401).json({ error: "Unauthorized" }); return;
     }
-    if (!await assertNotLocked(dashboardId, res)) return;
 
-    const { phaseId, title, titleEn, description, status, assigneeName, trackKey, dueDate, financeEntryId } = (req.body ?? {}) as Record<string, unknown>;
+    const { phaseId, title, titleEn, description, status, assigneeName, assignedUserId, trackKey, dueDate, financeEntryId } = (req.body ?? {}) as Record<string, unknown>;
     if (!phaseId || typeof phaseId !== "number") { res.status(400).json({ error: "phaseId required" }); return; }
     if (!title || typeof title !== "string") { res.status(400).json({ error: "title required" }); return; }
 
@@ -633,6 +645,7 @@ router.post("/initiative-dashboard/:dashboardId/tasks", requireUserAuth, async (
       description: typeof description === "string" ? description : "",
       status: typeof status === "string" ? status : "pending",
       assigneeName: typeof assigneeName === "string" ? assigneeName : undefined,
+      assignedUserId: typeof assignedUserId === "number" ? assignedUserId : undefined,
       trackKey: typeof trackKey === "string" ? trackKey : undefined,
       dueDate: typeof dueDate === "string" ? dueDate : undefined,
       financeEntryId: typeof financeEntryId === "number" ? financeEntryId : undefined,
@@ -640,39 +653,61 @@ router.post("/initiative-dashboard/:dashboardId/tasks", requireUserAuth, async (
 
     await db.insert(initiativeLogsTable).values({
       dashboardId,
-      actorUserId: session.userId,
+      actorUserId,
       action: "task_created",
       detail: JSON.stringify({ taskId: inserted.id, phaseId, title }),
+      category: "global",
     });
 
-    res.json({ ...inserted, createdAt: inserted.createdAt.toISOString() });
+    res.json(serializeTask({ ...inserted, createdAt: inserted.createdAt.toISOString() }));
   } catch (e) {
     req.log.error({ err: e }, "[initiative-dashboard POST tasks]");
     res.status(500).json({ error: "Internal server error" });
   }
 });
 
+type Attachment = { name?: string; url: string };
+
+function normalizeAttachmentArray(val: unknown): Attachment[] | null {
+  let arr: unknown;
+  if (Array.isArray(val)) {
+    arr = val;
+  } else if (typeof val === "string") {
+    try { arr = JSON.parse(val); } catch { return null; }
+  } else {
+    return null;
+  }
+  if (!Array.isArray(arr)) return null;
+  for (const item of arr) {
+    if (typeof item !== "object" || item === null) return null;
+    if (typeof (item as Record<string, unknown>).url !== "string" || !(item as Record<string, unknown>).url) return null;
+  }
+  return arr as Attachment[];
+}
+
 function parseJsonArray(val: unknown): string | null {
-  if (typeof val !== "string") return null;
-  try {
-    const parsed = JSON.parse(val);
-    if (!Array.isArray(parsed)) return null;
-    for (const item of parsed) {
-      if (typeof item !== "object" || item === null) return null;
-      if (typeof item.url !== "string" || !item.url) return null;
-    }
-    return val;
-  } catch { return null; }
+  const arr = normalizeAttachmentArray(val);
+  return arr === null ? null : JSON.stringify(arr);
 }
 
 function enforceFileLimit(val: unknown, limit: number): string | null {
-  const str = parseJsonArray(val);
-  if (str === null) return null;
-  try {
-    const arr = JSON.parse(str) as unknown[];
-    if (arr.length > limit) return null;
-    return str;
-  } catch { return null; }
+  const arr = normalizeAttachmentArray(val);
+  if (arr === null || arr.length > limit) return null;
+  return JSON.stringify(arr);
+}
+
+function serializeTask(t: Record<string, unknown>): Record<string, unknown> {
+  const parseField = (v: unknown): Attachment[] => {
+    if (!v || typeof v !== "string") return [];
+    try { return JSON.parse(v) as Attachment[]; } catch { return []; }
+  };
+  return {
+    ...t,
+    inputFileUrls: parseField(t.inputFileUrls),
+    inputLinkUrls: parseField(t.inputLinkUrls),
+    outputFileUrls: parseField(t.outputFileUrls),
+    outputLinkUrls: parseField(t.outputLinkUrls),
+  };
 }
 
 router.patch("/initiative-dashboard/:dashboardId/tasks/:taskId", async (req: AuthedRequest, res: Response) => {
@@ -746,7 +781,7 @@ router.patch("/initiative-dashboard/:dashboardId/tasks/:taskId", async (req: Aut
       category: "global",
     });
 
-    res.json({ ...updated, createdAt: updated.createdAt.toISOString() });
+    res.json(serializeTask({ ...updated, createdAt: updated.createdAt.toISOString() }));
   } catch (e) {
     req.log.error({ err: e }, "[initiative-dashboard PATCH task]");
     res.status(500).json({ error: "Internal server error" });

@@ -488,7 +488,7 @@ export interface ApiInitiativeDashboard {
 export async function fetchDashboardBySlug(slug: string): Promise<ApiInitiativeDashboard> {
   return json<ApiInitiativeDashboard>(
     await fetch(`${BASE}/initiative-dashboard/by-slug/${encodeURIComponent(slug)}`, {
-      headers: { "x-user-token": getUserToken() },
+      headers: { "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
     }),
   );
 }
@@ -543,11 +543,11 @@ export interface ApiInitiativeTask {
   dueDate: string | null;
   financeEntryId: number | null;
   financeItemName: string | null;
-  inputFileUrls: string;
-  inputLinkUrls: string;
+  inputFileUrls: FileAttachment[];
+  inputLinkUrls: FileAttachment[];
   outputDescription: string;
-  outputFileUrls: string;
-  outputLinkUrls: string;
+  outputFileUrls: FileAttachment[];
+  outputLinkUrls: FileAttachment[];
   notes: string;
   isPlaceholder: boolean;
   createdAt: string;
@@ -594,7 +594,7 @@ export interface ApiFinanceEntry {
 export async function fetchDashboardPhases(dashboardId: number): Promise<ApiInitiativePhase[]> {
   return json<ApiInitiativePhase[]>(
     await fetch(`${BASE}/initiative-dashboard/${dashboardId}/phases`, {
-      headers: { "x-user-token": getUserToken() },
+      headers: { "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
     }),
   );
 }
@@ -640,8 +640,8 @@ export async function createDashboardTask(dashboardId: number, payload: {
 export async function updateDashboardTask(dashboardId: number, taskId: number, payload: Partial<{
   title: string; titleEn: string; description: string; status: string; assigneeName: string;
   assignedUserId: number | null; trackKey: string; dueDate: string; financeEntryId: number;
-  inputFileUrls: string; inputLinkUrls: string;
-  outputDescription: string; outputFileUrls: string; outputLinkUrls: string; notes: string;
+  inputFileUrls: FileAttachment[]; inputLinkUrls: FileAttachment[];
+  outputDescription: string; outputFileUrls: FileAttachment[]; outputLinkUrls: FileAttachment[]; notes: string;
 }>): Promise<ApiInitiativeTask> {
   return json<ApiInitiativeTask>(
     await fetch(`${BASE}/initiative-dashboard/${dashboardId}/tasks/${taskId}`, {
