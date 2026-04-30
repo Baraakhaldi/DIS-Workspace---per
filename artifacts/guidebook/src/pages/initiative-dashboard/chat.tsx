@@ -378,6 +378,9 @@ export default function ChatSection({ dashboard, userRole }: ChatSectionProps) {
               messages.map((msg, i) => {
                 const ri = roleInfo(msg.senderRole);
                 const attachs = Array.isArray(msg.attachments) ? msg.attachments : [];
+                const positionLabel = ar
+                  ? (msg.senderPositionTitle ?? null)
+                  : ((msg.senderPositionTitleEn || msg.senderPositionTitle) ?? null);
                 return (
                   <div
                     key={msg.id}
@@ -405,7 +408,7 @@ export default function ChatSection({ dashboard, userRole }: ChatSectionProps) {
                         borderRadius: "999px",
                         border: `1px solid color-mix(in srgb, ${ri.color} 30%, transparent)`,
                       }}>
-                        {ar ? ri.ar : ri.en}
+                        {positionLabel ?? (ar ? ri.ar : ri.en)}
                       </span>
                       <span style={{ fontSize: "0.72rem", color: "var(--k-fg-faint)", marginInlineStart: "auto" }}>
                         {formatTime(msg.createdAt, lang)}

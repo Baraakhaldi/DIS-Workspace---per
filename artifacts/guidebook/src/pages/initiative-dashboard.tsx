@@ -310,8 +310,28 @@ export default function InitiativeDashboardPage() {
               <button
                 onClick={() => setLocation("/user")}
                 title={getDisplayName(userSession)}
-                style={{ ...btnBase, background: "none", border: "none", padding: 0, display: "flex", alignItems: "center", justifyContent: "center" }}
+                style={{ ...btnBase, background: "none", border: "none", padding: "0.2rem 0", display: "flex", alignItems: "center", gap: "0.55rem" }}
               >
+                <div style={{ textAlign: "right" }}>
+                  <div style={{
+                    fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                    fontWeight: 600, fontSize: "0.82rem",
+                    color: "var(--k-fg)", lineHeight: 1.2, whiteSpace: "nowrap",
+                  }}>
+                    {getDisplayName(userSession)}
+                  </div>
+                  {userSession.position && (
+                    <div style={{
+                      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                      fontSize: "0.68rem",
+                      color: "var(--k-teal)",
+                      fontWeight: 500, lineHeight: 1.3, whiteSpace: "nowrap",
+                      marginTop: "0.1rem",
+                    }}>
+                      {userSession.position}
+                    </div>
+                  )}
+                </div>
                 {imgSrc ? (
                   <img src={imgSrc} alt={getDisplayName(userSession)}
                     style={{ width: 36, height: 36, borderRadius: "50%", objectFit: "cover", flexShrink: 0, border: "1.5px solid var(--k-teal-30)" }} />

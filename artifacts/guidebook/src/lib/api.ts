@@ -1028,6 +1028,8 @@ export interface ApiChatMessage {
   senderId: number | null;
   senderRole: string;
   senderName: string | null;
+  senderPositionTitle: string | null;
+  senderPositionTitleEn: string | null;
   text: string;
   attachments: ChatAttachment[];
   chatDate: string;

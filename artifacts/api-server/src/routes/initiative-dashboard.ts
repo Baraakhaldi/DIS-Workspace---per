@@ -1881,6 +1881,8 @@ router.get("/initiative-dashboard/:dashboardId/chat", async (req: AuthedRequest,
       createdAt: initiativeChatMessagesTable.createdAt,
       senderFirstName: usersTable.firstName,
       senderLastName: usersTable.lastName,
+      senderPositionTitle: sql<string | null>`(SELECT title FROM initiative_team_positions WHERE assigned_user_id = ${initiativeChatMessagesTable.senderId} AND dashboard_id = ${initiativeChatMessagesTable.dashboardId} ORDER BY "order" ASC LIMIT 1)`,
+      senderPositionTitleEn: sql<string | null>`(SELECT title_en FROM initiative_team_positions WHERE assigned_user_id = ${initiativeChatMessagesTable.senderId} AND dashboard_id = ${initiativeChatMessagesTable.dashboardId} ORDER BY "order" ASC LIMIT 1)`,
     })
       .from(initiativeChatMessagesTable)
       .leftJoin(usersTable, eq(initiativeChatMessagesTable.senderId, usersTable.id))
@@ -1895,6 +1897,8 @@ router.get("/initiative-dashboard/:dashboardId/chat", async (req: AuthedRequest,
       createdAt: m.createdAt.toISOString(),
       attachments: (() => { try { return JSON.parse(m.attachments); } catch { return []; } })(),
       senderName: m.senderFirstName ? `${m.senderFirstName} ${m.senderLastName ?? ""}`.trim() : null,
+      senderPositionTitle: m.senderPositionTitle ?? null,
+      senderPositionTitleEn: m.senderPositionTitleEn ?? null,
     })));
   } catch (e) {
     req.log.error({ err: e }, "[GET initiative-dashboard chat]");
@@ -1937,11 +1941,21 @@ router.post("/initiative-dashboard/:dashboardId/chat", async (req: AuthedRequest
           .from(usersTable).where(eq(usersTable.id, access.senderId)).limit(1)
       : [];
 
+    const positionRow = access.senderId
+      ? await db.select({ title: initiativeTeamPositionsTable.title, titleEn: initiativeTeamPositionsTable.titleEn })
+          .from(initiativeTeamPositionsTable)
+          .where(and(eq(initiativeTeamPositionsTable.assignedUserId, access.senderId), eq(initiativeTeamPositionsTable.dashboardId, dashboardId)))
+          .orderBy(asc(initiativeTeamPositionsTable.order))
+          .limit(1)
+      : [];
+
     res.status(201).json({
       ...inserted,
       createdAt: inserted.createdAt.toISOString(),
       attachments: safeAttachments,
       senderName: userRow[0] ? `${userRow[0].firstName} ${userRow[0].lastName}`.trim() : null,
+      senderPositionTitle: positionRow[0]?.title ?? null,
+      senderPositionTitleEn: positionRow[0]?.titleEn ?? null,
     });
   } catch (e) {
     req.log.error({ err: e }, "[POST initiative-dashboard chat]");
