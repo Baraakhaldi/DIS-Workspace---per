@@ -6,21 +6,10 @@ import { fetchUserById, fetchSlugForInitiative, fetchMyDashboards, type ApiUser 
 import { useUserInitiativeContext } from "@/contexts/UserInitiativeContext";
 import { useLanguage } from "@/lib/i18n";
 
-const STATUS_KEYS: Record<string, string> = {
-  "مقترحة":      "status.proposed",
-  "قيد الدراسة": "status.underReview",
-  "مقبولة":      "status.accepted",
-  "مرفوضة":      "status.rejected",
-  "مؤجلة":       "status.deferred",
-};
 
-const STATUS_PAL: Record<string, { c: string; bg: string; b: string }> = {
-  "مقترحة":      { c: "var(--k-c-blue)",   bg: "var(--k-c-blue-bg)",   b: "var(--k-c-blue-border)"   },
-  "قيد الدراسة": { c: "var(--k-c-amber)",  bg: "var(--k-c-amber-bg)",  b: "var(--k-c-amber-border)"  },
-  "مقبولة":      { c: "var(--k-c-teal)",   bg: "var(--k-c-teal-bg)",   b: "var(--k-c-teal-border)"   },
-  "مرفوضة":      { c: "var(--k-c-orange)", bg: "var(--k-c-orange-bg)", b: "var(--k-c-orange-border)" },
-  "مؤجلة":       { c: "var(--k-fg-faint)", bg: "var(--k-bg-2)",        b: "var(--k-divider)"          },
-};
+type InitiativeEntry =
+  | { kind: "own"; name: string; dashboardSlug: string | null; setupComplete: boolean; dashboardLoading: boolean; dashboardError: "session" | "other" | null }
+  | { kind: "shared"; name: string; slug: string; role: string };
 
 export default function UserDashboardPage() {
   const [, setLocation] = useLocation();
@@ -67,19 +56,42 @@ export default function UserDashboardPage() {
     }
   }, [initiative]);
 
-  const pal = initiative ? (STATUS_PAL[initiative.status] ?? null) : null;
-  const statusLabel = initiative ? t(STATUS_KEYS[initiative.status] ?? "status.proposed") : null;
-
-  const filteredMemberDashboards = memberDashboards.filter(
-    d => d.initiativeName !== initiative?.name
-  );
-
   const cardStyle: React.CSSProperties = {
     background: "var(--k-bg-card, var(--k-bg-2))",
     border: "1px solid var(--k-border)",
     borderRadius: "1rem",
     padding: "1.5rem",
   };
+
+  const isOwnAccepted = initiative?.status === "مقبولة";
+
+  const sharedOnlyDashboards = memberDashboards.filter(
+    d => !isOwnAccepted || d.initiativeName !== initiative?.name
+  );
+
+  const initiativesLoading = initLoading || memberDashboardsLoading;
+
+  const combinedEntries: InitiativeEntry[] = [];
+
+  if (isOwnAccepted && initiative) {
+    combinedEntries.push({
+      kind: "own",
+      name: initiative.name,
+      dashboardSlug,
+      setupComplete: dashboardSetupComplete,
+      dashboardLoading,
+      dashboardError,
+    });
+  }
+
+  for (const d of sharedOnlyDashboards) {
+    combinedEntries.push({
+      kind: "shared",
+      name: d.initiativeName,
+      slug: d.slug,
+      role: d.role,
+    });
+  }
 
   return (
     <div style={{ minHeight: "100vh", background: "var(--k-bg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", display: "flex", flexDirection: "column", overflowX: "hidden" }}>
@@ -106,91 +118,145 @@ export default function UserDashboardPage() {
           </div>
         </div>
 
-        {/* Workspace card — only for accepted initiatives */}
-        {initiative?.status === "مقبولة" && (
-          <div style={{ ...cardStyle, marginBottom: "1.5rem", borderColor: "var(--k-teal-45)" }}>
-            <div style={{ fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.06em", color: "var(--k-teal)", textTransform: "uppercase", marginBottom: "0.75rem" }}>
-              مساحة العمل / Workspace
-            </div>
-            {dashboardLoading ? (
-              <div style={{ color: "var(--k-fg-faint)", fontSize: "0.84rem" }}>{t("user.loading")}</div>
-            ) : dashboardError ? (
-              <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
-                <div style={{ fontWeight: 700, fontSize: "1rem", color: "var(--k-fg)" }}>{initiative.name}</div>
-                <div style={{
-                  padding: "0.55rem 0.85rem",
-                  background: "var(--k-c-amber-bg)",
-                  border: "1px solid var(--k-c-amber-border)",
-                  borderRadius: "0.5rem",
-                  fontSize: "0.82rem",
-                  color: "var(--k-c-amber)",
-                }}>
-                  {dashboardError === "session"
-                    ? "انتهت جلستك — يرجى تسجيل الدخول مجدداً / Session expired, please sign in again"
-                    : "تعذّر تحميل لوحة القيادة — حاول مجدداً / Failed to load dashboard"}
-                </div>
-                <button
-                  onClick={() => setLocation("/sign-in?returnTo=/user")}
-                  style={{
-                    padding: "0.55rem 1.35rem",
-                    background: "var(--k-teal)",
-                    border: "none",
-                    borderRadius: "999px",
-                    color: "#fff",
-                    fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-                    fontSize: "0.84rem",
-                    fontWeight: 700,
-                    cursor: "pointer",
-                    width: "fit-content",
-                  }}
-                >
-                  تسجيل الدخول / Sign in
-                </button>
-              </div>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
-                <div style={{ fontWeight: 700, fontSize: "1rem", color: "var(--k-fg)" }}>{initiative.name}</div>
-                <div style={{ fontSize: "0.82rem", color: "var(--k-fg-muted)" }}>
-                  {dashboardSetupComplete ? "لوحة التحكم جاهزة" : "إعداد لوحة التحكم مطلوب"}
-                </div>
-                <button
-                  onClick={() => dashboardSlug && setLocation(`/dashboard/${dashboardSlug}`)}
-                  style={{
-                    padding: "0.55rem 1.35rem",
-                    background: "var(--k-teal)",
-                    border: "none",
-                    borderRadius: "999px",
-                    color: "#fff",
-                    fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-                    fontSize: "0.84rem",
-                    fontWeight: 700,
-                    cursor: "pointer",
-                    width: "fit-content",
-                  }}
-                >
-                  {dashboardSetupComplete ? "فتح لوحة القيادة / Open Dashboard" : "إعداد اللوحة / Set up Dashboard"}
-                </button>
-              </div>
-            )}
+        {/* Profile info card */}
+        <div style={{ ...cardStyle, marginBottom: "1.5rem" }}>
+          <div style={{ fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.06em", color: "var(--k-teal)", textTransform: "uppercase", marginBottom: "0.75rem" }}>
+            {t("user.myData")}
           </div>
-        )}
+          {user ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+              {[
+                { labelKey: "user.name", val: `${user.firstName} ${user.lastName}`.trim() },
+                { labelKey: "user.gender", val: user.gender === "male" ? t("user.male") : user.gender === "female" ? t("user.female") : "—" },
+                { labelKey: "user.major", val: user.major || "—" },
+                { labelKey: "user.gradYear", val: user.graduationYear || "—" },
+              ].map(({ labelKey, val }) => (
+                <div key={labelKey} style={{ display: "flex", justifyContent: "space-between", fontSize: "0.84rem" }}>
+                  <span style={{ color: "var(--k-fg-muted)" }}>{t(labelKey)}</span>
+                  <span style={{ color: "var(--k-fg)", fontWeight: 500 }}>{val}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div style={{ color: "var(--k-fg-faint)", fontSize: "0.84rem" }}>{t("user.loading")}</div>
+          )}
+        </div>
 
-        {/* Member dashboards section */}
-        {memberDashboardsLoading ? (
-          <div style={{ color: "var(--k-fg-faint)", fontSize: "0.84rem", marginBottom: "1.5rem" }}>
-            {t("user.loading")}
+        {/* Unified My Initiatives section */}
+        <div style={{ marginBottom: "1.5rem" }}>
+          <div style={{ fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.06em", color: "var(--k-fg-muted)", textTransform: "uppercase", marginBottom: "0.75rem" }}>
+            مباداراتي / My Initiatives
           </div>
-        ) : filteredMemberDashboards.length > 0 ? (
-          <div style={{ marginBottom: "1.5rem" }}>
-            <div style={{ fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.06em", color: "var(--k-fg-muted)", textTransform: "uppercase", marginBottom: "0.75rem" }}>
-              لوحات قيادة مشتركة / Shared Dashboards
+
+          {initiativesLoading ? (
+            <div style={{ ...cardStyle, color: "var(--k-fg-faint)", fontSize: "0.84rem" }}>
+              {t("user.loading")}
             </div>
+          ) : combinedEntries.length === 0 ? (
+            <div style={{ ...cardStyle, color: "var(--k-fg-faint)", fontSize: "0.88rem", textAlign: "center", padding: "2rem 1.5rem" }}>
+              لا توجد مبادرات حالياً / You have no initiatives running yet
+            </div>
+          ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-              {filteredMemberDashboards.map(d => {
-                const roleLabel = d.role === "leader" ? "قائد / Leader" : "عضو / Member";
+              {combinedEntries.map((entry, i) => {
+                if (entry.kind === "own") {
+                  return (
+                    <div
+                      key={`own-${i}`}
+                      style={{
+                        ...cardStyle,
+                        borderColor: "var(--k-teal-45)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: "1rem",
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <div style={{ display: "flex", flexDirection: "column", gap: "0.35rem", flex: 1, minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, fontSize: "0.95rem", color: "var(--k-fg)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {entry.name}
+                        </div>
+                        <span style={{
+                          display: "inline-block",
+                          padding: "0.2rem 0.7rem",
+                          background: "var(--k-teal-18)",
+                          border: "1.5px solid var(--k-teal-45)",
+                          borderRadius: "999px",
+                          fontSize: "0.74rem",
+                          fontWeight: 700,
+                          color: "var(--k-teal)",
+                          width: "fit-content",
+                        }}>
+                          مبادرتي / My Initiative
+                        </span>
+                      </div>
+
+                      {entry.dashboardLoading ? (
+                        <div style={{ color: "var(--k-fg-faint)", fontSize: "0.84rem", flexShrink: 0 }}>{t("user.loading")}</div>
+                      ) : entry.dashboardError ? (
+                        <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", alignItems: "flex-end" }}>
+                          <div style={{
+                            padding: "0.4rem 0.75rem",
+                            background: "var(--k-c-amber-bg)",
+                            border: "1px solid var(--k-c-amber-border)",
+                            borderRadius: "0.5rem",
+                            fontSize: "0.78rem",
+                            color: "var(--k-c-amber)",
+                            maxWidth: 220,
+                            textAlign: "center",
+                          }}>
+                            {entry.dashboardError === "session"
+                              ? "انتهت جلستك — يرجى تسجيل الدخول مجدداً / Session expired"
+                              : "تعذّر تحميل لوحة القيادة / Failed to load dashboard"}
+                          </div>
+                          {entry.dashboardError === "session" && (
+                            <button
+                              onClick={() => setLocation("/sign-in?returnTo=/user")}
+                              style={{
+                                padding: "0.5rem 1.25rem",
+                                background: "var(--k-teal)",
+                                border: "none",
+                                borderRadius: "999px",
+                                color: "#fff",
+                                fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                                fontSize: "0.84rem",
+                                fontWeight: 700,
+                                cursor: "pointer",
+                                flexShrink: 0,
+                              }}
+                            >
+                              تسجيل الدخول / Sign in
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => entry.dashboardSlug && setLocation(`/dashboard/${entry.dashboardSlug}`)}
+                          style={{
+                            padding: "0.5rem 1.25rem",
+                            background: "var(--k-teal)",
+                            border: "none",
+                            borderRadius: "999px",
+                            color: "#fff",
+                            fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                            fontSize: "0.84rem",
+                            fontWeight: 700,
+                            cursor: "pointer",
+                            flexShrink: 0,
+                          }}
+                        >
+                          {entry.setupComplete ? "فتح اللوحة / Open Dashboard" : "إعداد اللوحة / Set up Dashboard"}
+                        </button>
+                      )}
+                    </div>
+                  );
+                }
+
+                const roleLabel = entry.role === "leader" ? "قائد / Leader" : "عضو / Member";
                 return (
                   <div
-                    key={d.slug}
+                    key={`shared-${entry.slug}`}
                     style={{
                       ...cardStyle,
                       display: "flex",
@@ -200,26 +266,26 @@ export default function UserDashboardPage() {
                       flexWrap: "wrap",
                     }}
                   >
-                    <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem", flex: 1, minWidth: 0 }}>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "0.35rem", flex: 1, minWidth: 0 }}>
                       <div style={{ fontWeight: 700, fontSize: "0.95rem", color: "var(--k-fg)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {d.initiativeName}
+                        {entry.name}
                       </div>
                       <span style={{
                         display: "inline-block",
                         padding: "0.2rem 0.7rem",
-                        background: "var(--k-teal-18)",
-                        border: "1px solid var(--k-teal-30)",
+                        background: "var(--k-bg-2)",
+                        border: "1px solid var(--k-border)",
                         borderRadius: "999px",
                         fontSize: "0.74rem",
                         fontWeight: 700,
-                        color: "var(--k-teal)",
+                        color: "var(--k-fg-muted)",
                         width: "fit-content",
                       }}>
                         {roleLabel}
                       </span>
                     </div>
                     <button
-                      onClick={() => setLocation(`/dashboard/${d.slug}`)}
+                      onClick={() => setLocation(`/dashboard/${entry.slug}`)}
                       style={{
                         padding: "0.5rem 1.25rem",
                         background: "var(--k-teal)",
@@ -239,75 +305,7 @@ export default function UserDashboardPage() {
                 );
               })}
             </div>
-          </div>
-        ) : null}
-
-        {/* Cards grid */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1rem", marginBottom: "1.5rem" }}>
-
-          {/* Profile info card */}
-          <div style={cardStyle}>
-            <div style={{ fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.06em", color: "var(--k-teal)", textTransform: "uppercase", marginBottom: "0.75rem" }}>
-              {t("user.myData")}
-            </div>
-            {user ? (
-              <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-                {[
-                  { labelKey: "user.name", val: `${user.firstName} ${user.lastName}`.trim() },
-                  { labelKey: "user.gender", val: user.gender === "male" ? t("user.male") : user.gender === "female" ? t("user.female") : "—" },
-                  { labelKey: "user.major", val: user.major || "—" },
-                  { labelKey: "user.gradYear", val: user.graduationYear || "—" },
-                ].map(({ labelKey, val }) => (
-                  <div key={labelKey} style={{ display: "flex", justifyContent: "space-between", fontSize: "0.84rem" }}>
-                    <span style={{ color: "var(--k-fg-muted)" }}>{t(labelKey)}</span>
-                    <span style={{ color: "var(--k-fg)", fontWeight: 500 }}>{val}</span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div style={{ color: "var(--k-fg-faint)", fontSize: "0.84rem" }}>{t("user.loading")}</div>
-            )}
-          </div>
-
-          {/* Initiative status card */}
-          <div style={cardStyle}>
-            <div style={{ fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.06em", color: "var(--k-teal)", textTransform: "uppercase", marginBottom: "0.75rem" }}>
-              {t("user.initiativeStatus")}
-            </div>
-            {initLoading ? (
-              <div style={{ color: "var(--k-fg-faint)", fontSize: "0.84rem" }}>{t("user.loading")}</div>
-            ) : initiative && pal ? (
-              <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
-                <div style={{ fontWeight: 700, fontSize: "1rem", color: "var(--k-fg)" }}>{initiative.name}</div>
-                <span style={{
-                  display: "inline-block", padding: "0.3rem 0.9rem",
-                  background: pal.bg, border: `1px solid ${pal.b}`,
-                  borderRadius: "999px", fontSize: "0.78rem", fontWeight: 700,
-                  color: pal.c, width: "fit-content",
-                }}>
-                  {statusLabel}
-                </span>
-                <div style={{ fontSize: "0.8rem", color: "var(--k-fg-muted)", lineHeight: 1.5 }}>
-                  {initiative.description?.substring(0, 100)}{initiative.description?.length > 100 ? "…" : ""}
-                </div>
-              </div>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
-                <div style={{ color: "var(--k-fg-faint)", fontSize: "0.84rem" }}>{t("user.noInitiative")}</div>
-                <button
-                  onClick={() => setLocation("/apply")}
-                  style={{
-                    padding: "0.5rem 1.25rem", background: "var(--k-teal-18)",
-                    border: "1px solid var(--k-teal-45)", borderRadius: "999px",
-                    color: "var(--k-teal)", fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-                    fontSize: "0.84rem", fontWeight: 600, cursor: "pointer", width: "fit-content",
-                  }}
-                >
-                  {t("user.submitNow")}
-                </button>
-              </div>
-            )}
-          </div>
+          )}
         </div>
 
         {/* Quick action buttons */}
