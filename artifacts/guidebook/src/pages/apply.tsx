@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useLocation } from "wouter";
 import { Navbar } from "@/components/Navbar";
+import { SlideHeader } from "@/components/SlideHeader";
 import { useLanguage } from "@/lib/i18n";
 import { useIsMobile } from "@/lib/useIsMobile";
 
@@ -476,6 +477,125 @@ function SlideVisual({ type, accent }: { type: string; accent: PalEntry }) {
   return null;
 }
 
+// ─── Slide stepper (dot progress indicator for slides view) ───────────────────
+
+function SlideStepper({
+  slides,
+  currentIdx,
+  onGoTo,
+}: {
+  slides: Slide[];
+  currentIdx: number;
+  onGoTo: (idx: number) => void;
+}) {
+  const { dir } = useLanguage();
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+  const [tipVisible, setTipVisible] = useState(false);
+  const fadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const n = slides.length;
+
+  function dotColor(i: number): string {
+    if (i <= currentIdx) return "#1aabb5";
+    return "var(--k-border)";
+  }
+  function segColor(i: number): string {
+    return i + 1 <= currentIdx ? "#1aabb5" : "var(--k-border)";
+  }
+  function rp(i: number) { return (i / (n - 1)) * 100; }
+
+  function showTip(idx: number) {
+    if (fadeTimer.current) clearTimeout(fadeTimer.current);
+    setHoverIdx(idx);
+    requestAnimationFrame(() => setTipVisible(true));
+  }
+  function hideTip() {
+    setTipVisible(false);
+    fadeTimer.current = setTimeout(() => setHoverIdx(null), 200);
+  }
+
+  return (
+    <div
+      style={{ width: "100%", maxWidth: 720, position: "relative", height: 24, marginBottom: "1.25rem", overflow: "visible" }}
+      onMouseMove={(e) => setMousePos({ x: e.clientX, y: e.clientY })}
+      onMouseLeave={hideTip}
+    >
+      {/* Background track */}
+      <div style={{ position: "absolute", top: "50%", left: 0, right: 0, height: 1.5, background: "var(--k-border)", transform: "translateY(-50%)", borderRadius: 2 }} />
+
+      {/* Colored segments */}
+      {Array.from({ length: n - 1 }, (_, i) => {
+        const r = rp(i), w = rp(i + 1) - r, destIdx = i + 1;
+        return (
+          <div
+            key={`seg-${i}`}
+            onClick={() => onGoTo(destIdx)}
+            onMouseEnter={() => showTip(destIdx)}
+            style={{
+              position: "absolute", top: "50%",
+              right: `calc(${r}% + 5px)`, width: `calc(${w}% - 10px)`,
+              height: 12, transform: "translateY(-50%)",
+              cursor: "pointer", zIndex: 1,
+              display: "flex", alignItems: "center",
+            }}
+          >
+            <div style={{ width: "100%", height: 1.5, background: segColor(i), borderRadius: 2, transition: "background 0.3s ease" }} />
+          </div>
+        );
+      })}
+
+      {/* Dots */}
+      {slides.map((_, i) => {
+        const r = rp(i), isCurrent = i === currentIdx, col = dotColor(i);
+        const isHov = hoverIdx === i;
+        return (
+          <div
+            key={`dot-${i}`}
+            onClick={() => onGoTo(i)}
+            onMouseEnter={() => showTip(i)}
+            style={{
+              position: "absolute", top: "50%", right: `${r}%`,
+              transform: "translate(50%, -50%)",
+              width: isCurrent ? 10 : isHov ? 9 : 6,
+              height: isCurrent ? 10 : isHov ? 9 : 6,
+              borderRadius: "50%", background: col,
+              cursor: "pointer", zIndex: 2,
+              transition: "all 0.18s ease",
+              boxShadow: isCurrent ? `0 0 0 3px ${col}40` : "none",
+            }}
+          />
+        );
+      })}
+
+      {/* Tooltip */}
+      {hoverIdx !== null && (
+        <div style={{
+          position: "fixed",
+          left: mousePos.x,
+          top: mousePos.y - 12,
+          transform: "translate(-50%, -100%)",
+          opacity: tipVisible ? 1 : 0,
+          transition: "opacity 0.18s ease",
+          background: "var(--k-bg-card)",
+          border: "1px solid var(--k-border)",
+          borderRadius: "0.55rem",
+          padding: "0.38rem 0.75rem",
+          fontSize: "0.72rem", color: "var(--k-fg-82)",
+          maxWidth: 240, lineHeight: 1.55,
+          pointerEvents: "none", zIndex: 9999,
+          boxShadow: "0 4px 16px rgba(0,0,0,0.28)",
+          direction: dir, whiteSpace: "normal",
+        }}>
+          <span style={{ color: "#1aabb5", fontWeight: 700, marginInlineEnd: "0.3rem" }}>
+            {String(hoverIdx + 1).padStart(2, "0")}
+          </span>
+          {slides[hoverIdx].title}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── Main component ────────────────────────────────────────────────────────────
 
 export default function ApplyPage() {
@@ -521,24 +641,21 @@ export default function ApplyPage() {
   }
 
   return (
-    <div dir={dir} style={{ minHeight: "100vh", background: "var(--k-bg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", color: "var(--k-fg)" }}>
-      {/* ── Shared Navbar ── */}
-      <Navbar />
-      {/* ── Slide counter strip (slides view only) ── */}
-      {view === "slides" && (
-        <div style={{
-          position: "sticky", top: 64, zIndex: 40,
-          background: "var(--k-nav-bg)", backdropFilter: "blur(12px)",
-          WebkitBackdropFilter: "blur(12px)",
-          borderBottom: "1px solid var(--k-nav-border)",
-          padding: "0.45rem 2rem",
-          display: "flex", alignItems: "center", justifyContent: "flex-start",
-          direction: dir,
-        }}>
-          <span style={{ fontSize: "0.82rem", color: "var(--k-fg-60)", fontWeight: 500 }}>
-            {t("apply.slideOf", { n: String(slideIdx + 1), total: String(SLIDES.length) })}
-          </span>
-        </div>
+    <div
+      dir={dir}
+      style={{
+        ...(view === "slides"
+          ? { height: "100vh", display: "flex", flexDirection: "column" }
+          : { minHeight: "100vh" }
+        ),
+        background: "var(--k-bg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", color: "var(--k-fg)",
+      }}
+    >
+      {/* ── Header — Navbar for intro, SlideHeader for slides ── */}
+      {view === "intro" ? (
+        <Navbar />
+      ) : (
+        <SlideHeader backHref="/apply" title={t("apply.title")} />
       )}
       {/* ════════════════ INTRO VIEW ════════════════ */}
       {view === "intro" && (
@@ -678,25 +795,33 @@ export default function ApplyPage() {
       )}
       {/* ════════════════ SLIDES VIEW ════════════════ */}
       {view === "slides" && (
-        <div style={{ minHeight: "calc(100vh - 60px)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "2rem 1.5rem 3rem" }}>
+        <div style={{
+          flex: 1, overflow: "auto",
+          display: "flex", flexDirection: "column", alignItems: "center",
+          padding: "0.65rem 1.25rem 2rem",
+        }}>
           {(() => {
             const accent = PAL[slideIdx % PAL.length];
             return (
               <>
-          {/* Progress bar */}
-          <div style={{ width: "100%", maxWidth: 680, height: 3, background: "var(--k-border)", borderRadius: 2, marginBottom: "2.5rem", overflow: "hidden" }}>
-            <div style={{ height: "100%", background: "linear-gradient(to left, #115F66, rgba(17,95,102,0.5))", borderRadius: 2, width: `${((slideIdx + 1) / SLIDES.length) * 100}%`, transition: "width 0.35s ease" }} />
+          {/* Slide stepper */}
+          <div style={{ width: "100%", maxWidth: 720, flexShrink: 0, paddingTop: "0.75rem" }}>
+            <SlideStepper
+              slides={SLIDES}
+              currentIdx={slideIdx}
+              onGoTo={(idx) => goTo(idx, idx > slideIdx ? "next" : "prev")}
+            />
           </div>
 
           {/* Slide card */}
           <div
             ref={slideRef}
             style={{
-              width: "100%", maxWidth: 680,
+              width: "100%", maxWidth: 720,
               background: "var(--k-bg-card)",
               borderRadius: "1.25rem",
               border: "1px solid var(--k-border)",
-              boxShadow: "0 8px 48px rgba(0,0,0,0.18)",
+              boxShadow: "0 8px 48px rgba(0,0,0,0.22), 0 2px 12px rgba(26,171,181,0.05)",
               padding: "clamp(1.75rem, 4vw, 2.75rem)",
               opacity: animating ? 0 : 1,
               transform: animating ? `translateX(${direction === "next" ? "20px" : "-20px"})` : "translateX(0)",
@@ -834,7 +959,7 @@ export default function ApplyPage() {
           </div>
 
           {/* Navigation */}
-          <div style={{ display: "flex", alignItems: "center", gap: "1rem", marginTop: "2rem", width: "100%", maxWidth: 680, justifyContent: "space-between" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "1rem", marginTop: "1.5rem", width: "100%", maxWidth: 720, justifyContent: "space-between" }}>
             <button
               onClick={() => slideIdx > 0 && goTo(slideIdx - 1, "prev")}
               disabled={slideIdx === 0}
@@ -857,20 +982,9 @@ export default function ApplyPage() {
               {t("apply.prev")}
             </button>
 
-            <div style={{ display: "flex", gap: "0.4rem" }}>
-              {SLIDES.map((_, i) => (
-                <button
-                  key={i}
-                  onClick={() => goTo(i, i > slideIdx ? "next" : "prev")}
-                  title={`${i + 1}`}
-                  style={{
-                    width: i === slideIdx ? 22 : 7, height: 7, borderRadius: 4,
-                    background: i === slideIdx ? "#115F66" : "var(--k-border)",
-                    border: "none", cursor: "pointer", padding: 0, transition: "all 0.25s ease",
-                  }}
-                />
-              ))}
-            </div>
+            <span style={{ fontSize: "0.78rem", color: "var(--k-fg-25)" }}>
+              {t("apply.keyHint")}
+            </span>
 
             <button
               onClick={() => !isLast && goTo(slideIdx + 1, "next")}
@@ -894,10 +1008,6 @@ export default function ApplyPage() {
               </svg>
             </button>
           </div>
-
-          <p style={{ marginTop: "1.2rem", fontSize: "0.78rem", color: "var(--k-fg-25)", textAlign: "center" }}>
-            {t("apply.keyHint")}
-          </p>
               </>
             );
           })()}
