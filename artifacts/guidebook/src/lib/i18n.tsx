@@ -485,10 +485,6 @@ const translations: Dict = {
   "regs.s7.title":            { ar: "ضوابط التسويق والترويج", en: "Marketing & Promotion Regulations" },
   "regs.s8.title":            { ar: "ضوابط الصرف والمالية", en: "Financial Regulations" },
 
-  // ── Budget Setup (chapter-card only) ─────────────────────────────────────
-  "budget.startSlides":       { ar: "ابدأ العرض التقديمي",  en: "Start Presentation" },
-  "budget.backToChapter":     { ar: "العودة للفصل",         en: "Back to Chapter" },
-
   // ── Sign In ───────────────────────────────────────────────────────────────
   "signIn.title":             { ar: "تسجيل الدخول",         en: "Sign In" },
   "signIn.subtitle":          { ar: "أدخل بياناتك للمتابعة", en: "Enter your details to continue" },
