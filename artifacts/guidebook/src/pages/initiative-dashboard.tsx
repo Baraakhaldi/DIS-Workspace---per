@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { useRoute, useLocation } from "wouter";
 import { fetchDashboardBySlug, setupInitiativeDashboard, type ApiInitiativeDashboard } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { LanguageToggle } from "@/components/language-toggle";
 import OverviewSection from "./initiative-dashboard/overview";
 import TracksSection from "./initiative-dashboard/tracks";
 import TimelineSection from "./initiative-dashboard/timeline";
@@ -238,9 +240,13 @@ export default function InitiativeDashboardPage() {
         <span style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800, fontSize: "1rem", color: "var(--k-fg)", flex: 1 }}>
           {dashboard.initiativeName}
         </span>
-        <button onClick={() => setLocation("/user")} style={{ ...btnBase, background: "none", border: "none", padding: "0.4rem 0.8rem", color: "var(--k-fg-muted)", fontSize: "0.82rem" }}>
-          ← الرئيسية
-        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          <ThemeToggle />
+          <LanguageToggle />
+          <button onClick={() => setLocation("/user")} style={{ ...btnBase, background: "none", border: "none", padding: "0.4rem 0.8rem", color: "var(--k-fg-muted)", fontSize: "0.82rem" }}>
+            ← الرئيسية
+          </button>
+        </div>
       </header>
 
       <div style={{ display: "flex", flex: 1 }}>
