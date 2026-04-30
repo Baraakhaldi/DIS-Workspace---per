@@ -1103,3 +1103,84 @@ export async function createInitiativeResource(dashboardId: number, payload: {
     }),
   );
 }
+
+export interface ApiInitiativeAlert {
+  id: number;
+  dashboardId: number;
+  message: string;
+  messageEn: string;
+  severity: string;
+  scopeType: string;
+  scopeKey: string | null;
+  createdByUserId: number | null;
+  resolvedAt: string | null;
+  resolvedByUserId: number | null;
+  createdAt: string;
+}
+
+export interface CreateAlertPayload {
+  message: string;
+  messageEn?: string;
+  severity?: "info" | "warning" | "critical";
+  scopeType?: "general" | "track" | "finance" | "timeline";
+  scopeKey?: string;
+}
+
+export async function fetchInitiativeAlerts(dashboardId: number, includeResolved = false): Promise<ApiInitiativeAlert[]> {
+  const url = `${BASE}/initiative-dashboard/${dashboardId}/alerts${includeResolved ? "?includeResolved=true" : ""}`;
+  return json<ApiInitiativeAlert[]>(await fetch(url, {
+    headers: { "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
+  }));
+}
+
+export async function createInitiativeAlert(dashboardId: number, payload: CreateAlertPayload): Promise<ApiInitiativeAlert> {
+  return json<ApiInitiativeAlert>(await fetch(`${BASE}/initiative-dashboard/${dashboardId}/alerts`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
+    body: JSON.stringify(payload),
+  }));
+}
+
+export async function resolveInitiativeAlert(dashboardId: number, alertId: number): Promise<ApiInitiativeAlert> {
+  return json<ApiInitiativeAlert>(await fetch(`${BASE}/initiative-dashboard/${dashboardId}/alerts/${alertId}/resolve`, {
+    method: "PATCH",
+    headers: { "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
+  }));
+}
+
+export interface ApiActivityEntry {
+  id: number;
+  descriptionAr: string;
+  descriptionEn: string;
+  actorName: string | null;
+  createdAt: string;
+  category: string;
+}
+
+export async function fetchInitiativeActivity(dashboardId: number, limit = 10): Promise<ApiActivityEntry[]> {
+  return json<ApiActivityEntry[]>(await fetch(`${BASE}/initiative-dashboard/${dashboardId}/activity?limit=${limit}`, {
+    headers: { "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
+  }));
+}
+
+export interface ApiTaskSnapshot {
+  id: number;
+  title: string;
+  titleEn: string | null;
+  status: string;
+  dueDate: string | null;
+  trackKey: string | null;
+  createdAt: string;
+}
+
+export interface ApiTimelineSnapshot {
+  upcoming: ApiTaskSnapshot[];
+  overdue: ApiTaskSnapshot[];
+  recentDone: ApiTaskSnapshot[];
+}
+
+export async function fetchTimelineSnapshot(dashboardId: number): Promise<ApiTimelineSnapshot> {
+  return json<ApiTimelineSnapshot>(await fetch(`${BASE}/initiative-dashboard/${dashboardId}/timeline-snapshot`, {
+    headers: { "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
+  }));
+}

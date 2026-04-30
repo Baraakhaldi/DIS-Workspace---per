@@ -12,9 +12,10 @@ import {
   initiativeNotesTable,
   initiativeChatMessagesTable,
   initiativeResourcesTable,
+  initiativeAlertsTable,
   usersTable,
 } from "@workspace/db";
-import { eq, and, inArray, asc, desc, sql } from "drizzle-orm";
+import { eq, and, inArray, asc, desc, sql, lt, gte, lte, isNull, or } from "drizzle-orm";
 import { requireUserAuth, lookupUserSession } from "./users";
 import { requireAdminAuth, requireRole, lookupAdminSession } from "./adminAuth";
 
@@ -1944,6 +1945,273 @@ router.post("/initiative-dashboard/:dashboardId/chat", async (req: AuthedRequest
     });
   } catch (e) {
     req.log.error({ err: e }, "[POST initiative-dashboard chat]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+function describeLog(action: string, detail: string): { ar: string; en: string } {
+  let d: Record<string, string> = {};
+  try { d = JSON.parse(detail) as Record<string, string>; } catch {}
+  switch (action) {
+    case "setup_complete": return { ar: "تم إطلاق لوحة التحكم", en: "Dashboard was launched" };
+    case "phase_updated": return { ar: `تم تحديث مرحلة: ${d.phase ?? ""}`, en: `Phase updated: ${d.phase ?? ""}` };
+    case "task_status_changed": return { ar: `تم تغيير حالة المهمة: ${d.title ?? ""}`, en: `Task updated: ${d.title ?? ""}` };
+    case "task_created": return { ar: `تم إضافة مهمة: ${d.title ?? ""}`, en: `Task added: ${d.title ?? ""}` };
+    case "task_deleted": return { ar: `تم حذف مهمة: ${d.title ?? ""}`, en: `Task deleted: ${d.title ?? ""}` };
+    case "team_position_created": return { ar: `تم إضافة منصب: ${d.title ?? ""}`, en: `Position added: ${d.title ?? ""}` };
+    case "team_position_updated": return { ar: `تم تحديث منصب: ${d.title ?? ""}`, en: `Position updated: ${d.title ?? ""}` };
+    case "team_position_deleted": return { ar: `تم حذف منصب: ${d.title ?? ""}`, en: `Position deleted: ${d.title ?? ""}` };
+    case "finance_entry_added": return { ar: `تم إضافة بند مالي: ${d.itemName ?? ""}`, en: `Finance item added: ${d.itemName ?? ""}` };
+    case "finance_approved": return { ar: `تمت الموافقة على: ${d.itemName ?? ""}`, en: `Approved: ${d.itemName ?? ""}` };
+    case "finance_rejected": return { ar: `تم رفض: ${d.itemName ?? ""}`, en: `Rejected: ${d.itemName ?? ""}` };
+    case "note_added": return { ar: "تم إضافة ملاحظة إدارية", en: "Admin note added" };
+    case "member_added": return { ar: "تم إضافة عضو جديد للفريق", en: "New team member added" };
+    case "member_removed": return { ar: "تم إزالة عضو من الفريق", en: "Team member removed" };
+    case "admin_status_changed": return { ar: `تم تغيير الحالة إلى: ${d.to ?? ""}`, en: `Status changed to: ${d.to ?? ""}` };
+    case "admin_note_added": return { ar: "تم إضافة ملاحظة من الإشراف", en: "Supervisor note added" };
+    case "admin_reviewed": return { ar: "تمت المراجعة الإدارية للمبادرة", en: "Initiative reviewed by admin" };
+    case "alert_created": return { ar: "تم إضافة تنبيه جديد", en: "New alert added" };
+    case "alert_resolved": return { ar: "تم إغلاق تنبيه", en: "Alert resolved" };
+    case "chat_message": return { ar: "تم إرسال رسالة في المحادثة", en: "Chat message sent" };
+    case "resource_added": return { ar: "تم إضافة مورد للمكتبة", en: "Resource added to library" };
+    default: return { ar: action, en: action };
+  }
+}
+
+async function assertReadAccess(dashboardId: number, req: Request, res: Response): Promise<boolean> {
+  const token = req.headers["x-user-token"];
+  const adminToken = req.headers["x-admin-token"];
+  const adminSession = lookupAdminSession(adminToken);
+  if (adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin")) return true;
+  const userSession = lookupUserSession(token);
+  if (!userSession) { res.status(401).json({ error: "Unauthorized" }); return false; }
+  const dashRows = await db.select({ initiativeId: initiativeDashboardsTable.initiativeId })
+    .from(initiativeDashboardsTable).where(eq(initiativeDashboardsTable.id, dashboardId)).limit(1);
+  if (!dashRows[0]) { res.status(404).json({ error: "Dashboard not found" }); return false; }
+  const initiative = await db.select({ userId: initiativesTable.userId })
+    .from(initiativesTable).where(eq(initiativesTable.id, dashRows[0].initiativeId)).limit(1);
+  const isSubmitter = initiative[0]?.userId === userSession.userId;
+  if (!isSubmitter) {
+    const member = await getDashboardMembership(dashboardId, userSession.userId);
+    if (!member) { res.status(403).json({ error: "Forbidden" }); return false; }
+  }
+  return true;
+}
+
+router.get("/initiative-dashboard/:dashboardId/alerts", async (req: AuthedRequest, res: Response) => {
+  const dashboardId = Number(req.params.dashboardId);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0) { res.status(400).json({ error: "Invalid dashboardId" }); return; }
+  const ok = await assertReadAccess(dashboardId, req, res);
+  if (!ok) return;
+  const includeResolved = req.query.includeResolved === "true";
+  try {
+    const conditions = [eq(initiativeAlertsTable.dashboardId, dashboardId)];
+    if (!includeResolved) conditions.push(isNull(initiativeAlertsTable.resolvedAt));
+    const rows = await db.select().from(initiativeAlertsTable)
+      .where(and(...conditions))
+      .orderBy(desc(initiativeAlertsTable.createdAt));
+    res.json(rows.map(r => ({
+      ...r,
+      createdAt: r.createdAt.toISOString(),
+      resolvedAt: r.resolvedAt ? r.resolvedAt.toISOString() : null,
+    })));
+  } catch (e) {
+    req.log.error({ err: e }, "[GET initiative-dashboard alerts]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/initiative-dashboard/:dashboardId/alerts", async (req: AuthedRequest, res: Response) => {
+  const dashboardId = Number(req.params.dashboardId);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0) { res.status(400).json({ error: "Invalid dashboardId" }); return; }
+
+  const token = req.headers["x-user-token"];
+  const adminToken = req.headers["x-admin-token"];
+  const adminSession = lookupAdminSession(adminToken);
+  const isAdminUser = !!(adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin"));
+  const userSession = lookupUserSession(token);
+
+  let actorUserId: number | null = null;
+  if (isAdminUser) {
+    actorUserId = adminSession?.userId ?? null;
+  } else if (userSession) {
+    const member = await getDashboardMembership(dashboardId, userSession.userId);
+    if (!member || (member.role !== "leader" && member.role !== "co_leader")) {
+      res.status(403).json({ error: "Only leaders and admins can create alerts" });
+      return;
+    }
+    actorUserId = userSession.userId;
+  } else {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const { message, messageEn, severity, scopeType, scopeKey } = (req.body ?? {}) as Record<string, unknown>;
+  if (typeof message !== "string" || !message.trim()) { res.status(400).json({ error: "message required" }); return; }
+
+  const validSeverities = ["info", "warning", "critical"];
+  const validScopeTypes = ["general", "track", "finance", "timeline"];
+  const safeSeverity = validSeverities.includes(String(severity)) ? String(severity) : "info";
+  const safeScopeType = validScopeTypes.includes(String(scopeType)) ? String(scopeType) : "general";
+
+  try {
+    const dashRows = await db.select({ id: initiativeDashboardsTable.id })
+      .from(initiativeDashboardsTable).where(eq(initiativeDashboardsTable.id, dashboardId)).limit(1);
+    if (!dashRows[0]) { res.status(404).json({ error: "Dashboard not found" }); return; }
+
+    const [inserted] = await db.insert(initiativeAlertsTable).values({
+      dashboardId,
+      message: message.trim(),
+      messageEn: typeof messageEn === "string" ? messageEn.trim() : "",
+      severity: safeSeverity,
+      scopeType: safeScopeType,
+      scopeKey: typeof scopeKey === "string" ? scopeKey.trim() || null : null,
+      createdByUserId: actorUserId,
+    }).returning();
+
+    await db.insert(initiativeLogsTable).values({
+      dashboardId,
+      actorUserId,
+      action: "alert_created",
+      detail: JSON.stringify({ severity: safeSeverity, scope: safeScopeType }),
+      category: "global",
+    });
+
+    res.status(201).json({ ...inserted, createdAt: inserted.createdAt.toISOString(), resolvedAt: null });
+  } catch (e) {
+    req.log.error({ err: e }, "[POST initiative-dashboard alerts]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.patch("/initiative-dashboard/:dashboardId/alerts/:alertId/resolve", async (req: AuthedRequest, res: Response) => {
+  const dashboardId = Number(req.params.dashboardId);
+  const alertId = Number(req.params.alertId);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0) { res.status(400).json({ error: "Invalid dashboardId" }); return; }
+  if (!Number.isInteger(alertId) || alertId <= 0) { res.status(400).json({ error: "Invalid alertId" }); return; }
+
+  const token = req.headers["x-user-token"];
+  const adminToken = req.headers["x-admin-token"];
+  const adminSession = lookupAdminSession(adminToken);
+  const isAdminUser = !!(adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin"));
+  const userSession = lookupUserSession(token);
+
+  let resolverUserId: number | null = null;
+  if (isAdminUser) {
+    resolverUserId = adminSession?.userId ?? null;
+  } else if (userSession) {
+    const member = await getDashboardMembership(dashboardId, userSession.userId);
+    if (!member || (member.role !== "leader" && member.role !== "co_leader")) {
+      res.status(403).json({ error: "Only leaders and admins can resolve alerts" });
+      return;
+    }
+    resolverUserId = userSession.userId;
+  } else {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  try {
+    const alertRows = await db.select().from(initiativeAlertsTable)
+      .where(and(eq(initiativeAlertsTable.id, alertId), eq(initiativeAlertsTable.dashboardId, dashboardId))).limit(1);
+    if (!alertRows[0]) { res.status(404).json({ error: "Alert not found" }); return; }
+
+    const [updated] = await db.update(initiativeAlertsTable)
+      .set({ resolvedAt: new Date(), resolvedByUserId: resolverUserId })
+      .where(eq(initiativeAlertsTable.id, alertId))
+      .returning();
+
+    res.json({ ...updated, createdAt: updated.createdAt.toISOString(), resolvedAt: updated.resolvedAt?.toISOString() ?? null });
+  } catch (e) {
+    req.log.error({ err: e }, "[PATCH initiative-dashboard alerts resolve]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/initiative-dashboard/:dashboardId/activity", async (req: AuthedRequest, res: Response) => {
+  const dashboardId = Number(req.params.dashboardId);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0) { res.status(400).json({ error: "Invalid dashboardId" }); return; }
+  const ok = await assertReadAccess(dashboardId, req, res);
+  if (!ok) return;
+  const limit = Math.min(Number(req.query.limit) || 10, 30);
+  try {
+    const rows = await db.select({
+      id: initiativeLogsTable.id,
+      action: initiativeLogsTable.action,
+      detail: initiativeLogsTable.detail,
+      category: initiativeLogsTable.category,
+      createdAt: initiativeLogsTable.createdAt,
+      actorUserId: initiativeLogsTable.actorUserId,
+      firstName: usersTable.firstName,
+      lastName: usersTable.lastName,
+    })
+      .from(initiativeLogsTable)
+      .leftJoin(usersTable, eq(initiativeLogsTable.actorUserId, usersTable.id))
+      .where(eq(initiativeLogsTable.dashboardId, dashboardId))
+      .orderBy(desc(initiativeLogsTable.createdAt))
+      .limit(limit);
+
+    res.json(rows.map(r => {
+      const desc2 = describeLog(r.action, r.detail);
+      const actorName = r.firstName ? `${r.firstName} ${r.lastName ?? ""}`.trim() : null;
+      return {
+        id: r.id,
+        descriptionAr: desc2.ar,
+        descriptionEn: desc2.en,
+        actorName,
+        createdAt: r.createdAt.toISOString(),
+        category: r.category,
+      };
+    }));
+  } catch (e) {
+    req.log.error({ err: e }, "[GET initiative-dashboard activity]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/initiative-dashboard/:dashboardId/timeline-snapshot", async (req: AuthedRequest, res: Response) => {
+  const dashboardId = Number(req.params.dashboardId);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0) { res.status(400).json({ error: "Invalid dashboardId" }); return; }
+  const ok = await assertReadAccess(dashboardId, req, res);
+  if (!ok) return;
+
+  const today = new Date().toISOString().slice(0, 10);
+  const in7 = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+
+  try {
+    const allTasks = await db.select({
+      id: initiativeTasksTable.id,
+      title: initiativeTasksTable.title,
+      titleEn: initiativeTasksTable.titleEn,
+      status: initiativeTasksTable.status,
+      dueDate: initiativeTasksTable.dueDate,
+      trackKey: initiativeTasksTable.trackKey,
+      createdAt: initiativeTasksTable.createdAt,
+    })
+      .from(initiativeTasksTable)
+      .where(eq(initiativeTasksTable.dashboardId, dashboardId));
+
+    const upcoming = allTasks
+      .filter(t => t.dueDate && t.dueDate >= today && t.dueDate <= in7 && t.status !== "done")
+      .sort((a, b) => (a.dueDate ?? "").localeCompare(b.dueDate ?? ""))
+      .slice(0, 5)
+      .map(t => ({ ...t, createdAt: t.createdAt.toISOString() }));
+
+    const overdue = allTasks
+      .filter(t => t.dueDate && t.dueDate < today && t.status !== "done")
+      .sort((a, b) => (a.dueDate ?? "").localeCompare(b.dueDate ?? ""))
+      .slice(0, 5)
+      .map(t => ({ ...t, createdAt: t.createdAt.toISOString() }));
+
+    const recentDone = allTasks
+      .filter(t => t.status === "done")
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, 5)
+      .map(t => ({ ...t, createdAt: t.createdAt.toISOString() }));
+
+    res.json({ upcoming, overdue, recentDone });
+  } catch (e) {
+    req.log.error({ err: e }, "[GET initiative-dashboard timeline-snapshot]");
     res.status(500).json({ error: "Internal server error" });
   }
 });

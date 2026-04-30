@@ -250,3 +250,21 @@ export const initiativeResourcesTable = pgTable("initiative_resources", {
 export const insertInitiativeResourceSchema = createInsertSchema(initiativeResourcesTable).omit({ id: true, createdAt: true });
 export type InsertInitiativeResource = z.infer<typeof insertInitiativeResourceSchema>;
 export type InitiativeResource = typeof initiativeResourcesTable.$inferSelect;
+
+export const initiativeAlertsTable = pgTable("initiative_alerts", {
+  id: serial("id").primaryKey(),
+  dashboardId: integer("dashboard_id").references(() => initiativeDashboardsTable.id, { onDelete: "cascade" }).notNull(),
+  message: text("message").notNull(),
+  messageEn: text("message_en").notNull().default(""),
+  severity: text("severity").notNull().default("info"),
+  scopeType: text("scope_type").notNull().default("general"),
+  scopeKey: text("scope_key"),
+  createdByUserId: integer("created_by_user_id").references(() => usersTable.id, { onDelete: "set null" }),
+  resolvedAt: timestamp("resolved_at"),
+  resolvedByUserId: integer("resolved_by_user_id").references(() => usersTable.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertInitiativeAlertSchema = createInsertSchema(initiativeAlertsTable).omit({ id: true, createdAt: true });
+export type InsertInitiativeAlert = z.infer<typeof insertInitiativeAlertSchema>;
+export type InitiativeAlert = typeof initiativeAlertsTable.$inferSelect;
