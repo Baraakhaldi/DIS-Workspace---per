@@ -1,7 +1,7 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import { useLocation } from "wouter";
 import { SlideHeader } from "@/components/SlideHeader";
-import { submitInitiative, checkUserSubmission } from "@/lib/api";
+import { submitInitiative, checkUserSubmission, loadDraft, saveDraft, deleteDraft } from "@/lib/api";
 import { getUserSession } from "@/pages/sign-in-up";
 import { DRAFT_KEY } from "@/pages/submit-edit";
 import { useLanguage } from "@/lib/i18n";
@@ -1329,7 +1329,11 @@ export default function SubmitPage() {
   const [validationModal, setValidationModal] = useState<{ id: string; label: string }[] | null>(null);
   const [stepError, setStepError] = useState<string | null>(null);
   const [alreadySubmitted, setAlreadySubmitted] = useState(false);
+  const [serverDraft, setServerDraft] = useState<{ answers: Record<string, string | string[]>; updatedAt: string } | null>(null);
+  const [autoSaveStatus, setAutoSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
   const cardRef = useRef<HTMLDivElement>(null);
+  const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const answersInitializedRef = useRef(false);
 
   const REQUIRED_QUESTIONS: { id: string; label: string }[] = [
     { id: "q0",    label: t("submit.q0.q") },
@@ -1457,15 +1461,32 @@ export default function SubmitPage() {
       }).catch(() => {});
     }
 
+    let restoredFromSession = false;
     try {
       const raw = sessionStorage.getItem(DRAFT_KEY);
       if (raw) {
         const { answers: saved } = JSON.parse(raw) as { answers: Record<string, string | string[]> };
-        if (saved && typeof saved === "object") {
+        if (saved && typeof saved === "object" && Object.keys(saved).length > 0) {
           setAnswers(saved);
+          restoredFromSession = true;
         }
       }
     } catch {}
+
+    if (!restoredFromSession) {
+      loadDraft().then(draft => {
+        if (draft) {
+          try {
+            const parsed = JSON.parse(draft.answers) as Record<string, string | string[]>;
+            if (parsed && typeof parsed === "object" && Object.keys(parsed).length > 0) {
+              setServerDraft({ answers: parsed, updatedAt: draft.updatedAt });
+            }
+          } catch {}
+        }
+      }).catch(() => {});
+    }
+
+    answersInitializedRef.current = true;
 
     const params = new URLSearchParams(window.location.search);
     const editQ = parseInt(params.get("editQ") ?? "", 10);
@@ -1473,6 +1494,25 @@ export default function SubmitPage() {
       setQIdx(editQ);
     }
   }, []);
+
+  const triggerAutoSave = useCallback((currentAnswers: Record<string, string | string[]>) => {
+    if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+    autoSaveTimerRef.current = setTimeout(async () => {
+      setAutoSaveStatus("saving");
+      await saveDraft(currentAnswers as Record<string, unknown>);
+      setAutoSaveStatus("saved");
+      setTimeout(() => setAutoSaveStatus("idle"), 2500);
+    }, 5000);
+  }, []);
+
+  useEffect(() => {
+    if (!answersInitializedRef.current) return;
+    if (Object.keys(answers).length === 0) return;
+    triggerAutoSave(answers);
+    return () => {
+      if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+    };
+  }, [answers, triggerAutoSave]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -1562,6 +1602,73 @@ export default function SubmitPage() {
         </div>
       )}
 
+      {/* ── Server draft restore modal ── */}
+      {serverDraft && (
+        <div style={{
+          position: "fixed", inset: 0, zIndex: 9998,
+          background: "rgba(0,0,0,0.65)", backdropFilter: "blur(4px)",
+          display: "flex", alignItems: "center", justifyContent: "center",
+          padding: "1.5rem",
+        }}>
+          <div style={{
+            background: "var(--k-bg-card)", border: "1px solid var(--k-border)",
+            borderRadius: "1.25rem", padding: "2.5rem 2rem",
+            maxWidth: 420, width: "100%", textAlign: "center",
+            direction: dir, boxShadow: "0 8px 60px rgba(0,0,0,0.5)",
+          }}>
+            <div style={{
+              width: 56, height: 56, borderRadius: "50%", margin: "0 auto 1.25rem",
+              background: "var(--k-c-blue-bg)", border: "1.5px solid var(--k-c-blue-border)",
+              display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.5rem",
+            }}>💾</div>
+            <h3 style={{
+              fontFamily: "'KFUPM Display', sans-serif", fontWeight: 700,
+              fontSize: "1.2rem", color: "var(--k-fg)", margin: "0 0 0.65rem",
+            }}>
+              {dir === "rtl" ? "لديك مسودة محفوظة" : "You have a saved draft"}
+            </h3>
+            <p style={{
+              fontSize: "0.88rem", color: "var(--k-fg-muted)", lineHeight: 1.75, margin: "0 0 1.75rem",
+            }}>
+              {dir === "rtl"
+                ? `تم حفظ إجاباتك السابقة. هل تريد استعادتها؟`
+                : `Your previous answers were saved. Would you like to restore them?`}
+            </p>
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem", alignItems: "center" }}>
+              <button
+                onClick={() => {
+                  setAnswers(serverDraft.answers);
+                  try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ answers: serverDraft.answers })); } catch {}
+                  setServerDraft(null);
+                }}
+                style={{
+                  padding: "0.7rem 2rem", background: "var(--k-teal)", color: "var(--k-bg)",
+                  border: "none", borderRadius: "999px",
+                  fontFamily: "'KFUPM Display', sans-serif",
+                  fontSize: "0.95rem", fontWeight: 700, cursor: "pointer", width: "100%",
+                }}
+              >
+                {dir === "rtl" ? "استعادة المسودة" : "Restore Draft"}
+              </button>
+              <button
+                onClick={() => {
+                  deleteDraft().catch(() => {});
+                  setServerDraft(null);
+                }}
+                style={{
+                  padding: "0.65rem 2rem", background: "none", color: "var(--k-fg-muted)",
+                  border: "1px solid var(--k-border)", borderRadius: "999px",
+                  fontFamily: "'KFUPM Display', sans-serif",
+                  fontSize: "0.9rem", fontWeight: 500, cursor: "pointer", width: "100%",
+                }}
+              >
+                {dir === "rtl" ? "ابدأ من جديد" : "Start fresh"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── Content ── */}
       <div style={{
         flex: 1, overflow: "hidden",
@@ -1569,6 +1676,22 @@ export default function SubmitPage() {
         padding: "0.65rem 1.25rem",
         gap: "0.55rem",
       }}>
+        {/* Auto-save status indicator */}
+        {autoSaveStatus !== "idle" && (
+          <div style={{
+            position: "fixed", bottom: "1.25rem", insetInlineStart: "1.25rem",
+            zIndex: 1000, fontSize: "0.75rem", color: "var(--k-fg-muted)",
+            background: "var(--k-bg-card)", border: "1px solid var(--k-border)",
+            borderRadius: "999px", padding: "0.3rem 0.85rem",
+            boxShadow: "0 2px 12px rgba(0,0,0,0.18)",
+            display: "flex", alignItems: "center", gap: "0.4rem",
+          }}>
+            {autoSaveStatus === "saving"
+              ? (dir === "rtl" ? "⏳ جارٍ الحفظ..." : "⏳ Saving...")
+              : (dir === "rtl" ? "✓ تم الحفظ تلقائياً" : "✓ Draft saved")}
+          </div>
+        )}
+
         {/* Progress stepper */}
         <div style={{ width: "100%", maxWidth: 720, flexShrink: 0 }}>
         <ProgressStepper
