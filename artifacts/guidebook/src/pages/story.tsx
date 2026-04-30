@@ -620,22 +620,6 @@ function BottomReveal({ onBack }: { onBack: () => void }) {
         >
           {t("story.applyBtn")}
         </button>
-        <button
-          onClick={onBack}
-          style={{
-            padding: "15px 36px",
-            borderRadius: 14,
-            background: "var(--k-bg-card-alt)",
-            border: "1px solid var(--k-border)",
-            color: "var(--k-fg)",
-            fontSize: 15,
-            cursor: "pointer",
-            letterSpacing: 0.5,
-            fontFamily: "inherit",
-          }}
-        >
-          {t("guidebook.title")}
-        </button>
       </div>
     </section>
   );
