@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useRoute, useLocation } from "wouter";
-import { fetchDashboardBySlug, setupInitiativeDashboard, type ApiInitiativeDashboard } from "@/lib/api";
+import { fetchDashboardBySlug, setupInitiativeDashboard, getAdminRole, type ApiInitiativeDashboard } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LanguageToggle } from "@/components/language-toggle";
@@ -314,6 +314,7 @@ export default function InitiativeDashboardPage() {
               onGoToTracks={() => setActiveSection("tracks")}
               onGoToTimeline={() => setActiveSection("timeline")}
               onAddMember={() => setActiveSection("team")}
+              isAdmin={["admin", "super_admin"].includes(getAdminRole())}
             />
           )}
 
