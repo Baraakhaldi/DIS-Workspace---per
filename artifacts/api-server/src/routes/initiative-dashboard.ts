@@ -1517,6 +1517,13 @@ router.get("/initiative-dashboard/:dashboardId/notes", async (req: AuthedRequest
   }
 });
 
+const ALLOWED_CONTEXT_RE = /^[a-z0-9_]{1,64}$/i;
+const DEFAULT_CONTEXT = "general";
+function sanitizeContext(ctx: unknown): string {
+  if (typeof ctx === "string" && ALLOWED_CONTEXT_RE.test(ctx.trim())) return ctx.trim().toLowerCase();
+  return DEFAULT_CONTEXT;
+}
+
 router.post("/initiative-dashboard/:dashboardId/notes", requireRole("super_admin", "admin"), async (req, res) => {
   const dashboardId = Number(req.params.dashboardId);
   if (!Number.isInteger(dashboardId) || dashboardId <= 0) { res.status(400).json({ error: "Invalid dashboardId" }); return; }
@@ -1530,7 +1537,7 @@ router.post("/initiative-dashboard/:dashboardId/notes", requireRole("super_admin
     const [note] = await db.insert(initiativeNotesTable).values({
       dashboardId,
       content: content.trim(),
-      context: typeof context === "string" && context.trim() ? context.trim() : "general",
+      context: sanitizeContext(context),
       authorId,
     }).returning();
     await db.insert(initiativeLogsTable).values({
@@ -1560,7 +1567,7 @@ router.patch("/initiative-dashboard/:dashboardId/notes/:noteId", requireRole("su
     const [updated] = await db.update(initiativeNotesTable)
       .set({
         content: content.trim(),
-        context: typeof context === "string" && context.trim() ? context.trim() : "general",
+        context: sanitizeContext(context),
         updatedAt: new Date(),
       })
       .where(and(eq(initiativeNotesTable.id, noteId), eq(initiativeNotesTable.dashboardId, dashboardId)))
