@@ -625,13 +625,13 @@ export async function updateDashboardPhase(dashboardId: number, phaseId: number,
 }
 
 export async function createDashboardTask(dashboardId: number, payload: {
-  phaseId: number; title: string; titleEn?: string; status?: string;
+  phaseId: number; title: string; titleEn?: string; description?: string; status?: string;
   assigneeName?: string; trackKey?: string; dueDate?: string; financeEntryId?: number;
 }): Promise<ApiInitiativeTask> {
   return json<ApiInitiativeTask>(
     await fetch(`${BASE}/initiative-dashboard/${dashboardId}/tasks`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-user-token": getUserToken() },
+      headers: { "Content-Type": "application/json", "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
       body: JSON.stringify(payload),
     }),
   );
@@ -656,7 +656,7 @@ export async function deleteDashboardTask(dashboardId: number, taskId: number): 
   await json<{ ok: boolean }>(
     await fetch(`${BASE}/initiative-dashboard/${dashboardId}/tasks/${taskId}`, {
       method: "DELETE",
-      headers: { "x-user-token": getUserToken() },
+      headers: { "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
     }),
   );
 }
@@ -665,7 +665,7 @@ export async function deleteDashboardPhase(dashboardId: number, phaseId: number)
   await json<{ ok: boolean }>(
     await fetch(`${BASE}/initiative-dashboard/${dashboardId}/phases/${phaseId}`, {
       method: "DELETE",
-      headers: { "x-user-token": getUserToken() },
+      headers: { "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
     }),
   );
 }

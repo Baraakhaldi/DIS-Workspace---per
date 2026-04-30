@@ -266,12 +266,13 @@ export default function TimelineSection({ dashboard, userRole }: TimelineProps) 
     try {
       const created = await createDashboardTask(dashboard.id, {
         phaseId: taskForm.phaseId, title: taskForm.title, titleEn: taskForm.titleEn,
+        description: taskForm.description || undefined,
         status: taskForm.status,
         assigneeName: taskForm.assigneeName || undefined,
         trackKey: taskForm.trackKey || undefined,
         dueDate: taskForm.dueDate || undefined,
       });
-      const full = { ...created, description: "", inputFileUrls: "[]", inputLinkUrls: "[]", outputDescription: "", outputFileUrls: "[]", outputLinkUrls: "[]", notes: "", financeItemName: null } as ApiInitiativeTask;
+      const full: ApiInitiativeTask = { ...created, financeItemName: created.financeItemName ?? null };
       setPhases(prev => prev.map(p => p.id === taskForm.phaseId ? { ...p, tasks: [...p.tasks, full] } : p));
       setShowTaskModal(false); setTaskForm(emptyTaskForm(0));
     } catch (e: unknown) { setTaskError(e instanceof Error ? e.message : (ar ? "حدث خطأ" : "An error occurred")); }
@@ -610,7 +611,7 @@ export default function TimelineSection({ dashboard, userRole }: TimelineProps) 
                     </div>
 
                     <AttachmentSection ar={ar} labelAr="ملفات المخرجات" labelEn="Output Files" type="file"
-                      editMode={editMode}
+                      editMode={editMode} maxItems={5}
                       items={editMode && editState ? editState.outputFiles : parseFiles(selectedTask.outputFileUrls ?? "[]")}
                       onChange={items => setField("outputFiles", items as FileAttachment[])} />
 
@@ -778,9 +779,10 @@ interface AttachmentSectionProps {
   editMode: boolean;
   items: Array<FileAttachment | LinkAttachment>;
   onChange: (items: Array<FileAttachment | LinkAttachment>) => void;
+  maxItems?: number;
 }
 
-function AttachmentSection({ ar, labelAr, labelEn, type, editMode, items, onChange }: AttachmentSectionProps) {
+function AttachmentSection({ ar, labelAr, labelEn, type, editMode, items, onChange, maxItems }: AttachmentSectionProps) {
   const [draftName, setDraftName] = useState("");
   const [draftUrl, setDraftUrl] = useState("");
 
@@ -788,8 +790,10 @@ function AttachmentSection({ ar, labelAr, labelEn, type, editMode, items, onChan
   const input: React.CSSProperties = { padding: "0.45rem 0.65rem", border: "1px solid var(--k-border)", borderRadius: "0.45rem", background: "var(--k-bg)", color: "var(--k-fg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.82rem", outline: "none", boxSizing: "border-box" };
   const btnBase: React.CSSProperties = { fontFamily: "'IBM Plex Sans Arabic', sans-serif", cursor: "pointer", border: "none", borderRadius: "0.5rem", fontWeight: 700, transition: "all 0.15s" };
 
+  const atCapacity = maxItems !== undefined && items.length >= maxItems;
+
   function addItem() {
-    if (!draftUrl.trim()) return;
+    if (!draftUrl.trim() || atCapacity) return;
     const nameLabel = draftName.trim() || draftUrl;
     if (type === "file") {
       onChange([...(items as FileAttachment[]), { name: nameLabel, url: draftUrl.trim() }]);
@@ -829,15 +833,28 @@ function AttachmentSection({ ar, labelAr, labelEn, type, editMode, items, onChan
         </div>
       )}
       {editMode && (
-        <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
-          <input value={draftName} onChange={e => setDraftName(e.target.value)} placeholder={ar ? (type === "file" ? "اسم الملف" : "عنوان الرابط") : (type === "file" ? "File name" : "Link label")}
-            style={{ ...input, flex: "1 1 120px" }} />
-          <input value={draftUrl} onChange={e => setDraftUrl(e.target.value)} placeholder="https://…"
-            style={{ ...input, flex: "2 1 200px" }} />
-          <button onClick={addItem} disabled={!draftUrl.trim()}
-            style={{ ...btnBase, padding: "0.45rem 0.85rem", background: draftUrl.trim() ? "var(--k-teal-18)" : "var(--k-bg)", border: "1px solid var(--k-teal-45)", color: draftUrl.trim() ? "var(--k-teal)" : "var(--k-fg-faint)", fontSize: "0.78rem" }}>
-            + {ar ? "إضافة" : "Add"}
-          </button>
+        <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+          {atCapacity ? (
+            <div style={{ fontSize: "0.76rem", color: "var(--k-fg-faint)", padding: "0.3rem 0" }}>
+              {ar ? `الحد الأقصى ${maxItems} ملفات` : `Maximum ${maxItems} files reached`}
+            </div>
+          ) : (
+            <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+              <input value={draftName} onChange={e => setDraftName(e.target.value)} placeholder={ar ? (type === "file" ? "اسم الملف" : "عنوان الرابط") : (type === "file" ? "File name" : "Link label")}
+                style={{ ...input, flex: "1 1 120px" }} />
+              <input value={draftUrl} onChange={e => setDraftUrl(e.target.value)} placeholder="https://…"
+                style={{ ...input, flex: "2 1 200px" }} />
+              <button onClick={addItem} disabled={!draftUrl.trim()}
+                style={{ ...btnBase, padding: "0.45rem 0.85rem", background: draftUrl.trim() ? "var(--k-teal-18)" : "var(--k-bg)", border: "1px solid var(--k-teal-45)", color: draftUrl.trim() ? "var(--k-teal)" : "var(--k-fg-faint)", fontSize: "0.78rem" }}>
+                + {ar ? "إضافة" : "Add"}
+              </button>
+            </div>
+          )}
+          {maxItems !== undefined && (
+            <div style={{ fontSize: "0.7rem", color: "var(--k-fg-faint)" }}>
+              {items.length}/{maxItems} {ar ? "ملفات" : "files"}
+            </div>
+          )}
         </div>
       )}
     </div>

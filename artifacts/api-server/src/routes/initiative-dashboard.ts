@@ -596,7 +596,7 @@ router.post("/initiative-dashboard/:dashboardId/tasks", requireUserAuth, async (
     }
     if (!await assertNotLocked(dashboardId, res)) return;
 
-    const { phaseId, title, titleEn, status, assigneeName, trackKey, dueDate, financeEntryId } = (req.body ?? {}) as Record<string, unknown>;
+    const { phaseId, title, titleEn, description, status, assigneeName, trackKey, dueDate, financeEntryId } = (req.body ?? {}) as Record<string, unknown>;
     if (!phaseId || typeof phaseId !== "number") { res.status(400).json({ error: "phaseId required" }); return; }
     if (!title || typeof title !== "string") { res.status(400).json({ error: "title required" }); return; }
 
@@ -605,6 +605,7 @@ router.post("/initiative-dashboard/:dashboardId/tasks", requireUserAuth, async (
       dashboardId,
       title,
       titleEn: typeof titleEn === "string" ? titleEn : "",
+      description: typeof description === "string" ? description : "",
       status: typeof status === "string" ? status : "pending",
       assigneeName: typeof assigneeName === "string" ? assigneeName : undefined,
       trackKey: typeof trackKey === "string" ? trackKey : undefined,
@@ -628,7 +629,25 @@ router.post("/initiative-dashboard/:dashboardId/tasks", requireUserAuth, async (
 
 function parseJsonArray(val: unknown): string | null {
   if (typeof val !== "string") return null;
-  try { const parsed = JSON.parse(val); return Array.isArray(parsed) ? val : null; } catch { return null; }
+  try {
+    const parsed = JSON.parse(val);
+    if (!Array.isArray(parsed)) return null;
+    for (const item of parsed) {
+      if (typeof item !== "object" || item === null) return null;
+      if (typeof item.url !== "string" || !item.url) return null;
+    }
+    return val;
+  } catch { return null; }
+}
+
+function enforceFileLimit(val: unknown, limit: number): string | null {
+  const str = parseJsonArray(val);
+  if (str === null) return null;
+  try {
+    const arr = JSON.parse(str) as unknown[];
+    if (arr.length > limit) return null;
+    return str;
+  } catch { return null; }
 }
 
 router.patch("/initiative-dashboard/:dashboardId/tasks/:taskId", async (req: AuthedRequest, res: Response) => {
@@ -648,6 +667,9 @@ router.patch("/initiative-dashboard/:dashboardId/tasks/:taskId", async (req: Aut
     } else if (userSession) {
       const member = await getDashboardMembership(dashboardId, userSession.userId);
       if (!member) { res.status(403).json({ error: "Forbidden" }); return; }
+      if (member.role !== "leader" && member.role !== "track_lead") {
+        res.status(403).json({ error: "Only leaders and track leads can update tasks" }); return;
+      }
       if (!await assertNotLocked(dashboardId, res)) return;
       actorUserId = userSession.userId;
     } else {
@@ -673,12 +695,16 @@ router.patch("/initiative-dashboard/:dashboardId/tasks/:taskId", async (req: Aut
     if (typeof outputDescription === "string") updateData.outputDescription = outputDescription;
     const inputFileStr = parseJsonArray(inputFileUrls);
     if (inputFileStr !== null) updateData.inputFileUrls = inputFileStr;
+    else if (inputFileUrls !== undefined) { res.status(400).json({ error: "inputFileUrls must be a valid JSON array of {name, url} objects" }); return; }
     const inputLinkStr = parseJsonArray(inputLinkUrls);
     if (inputLinkStr !== null) updateData.inputLinkUrls = inputLinkStr;
-    const outputFileStr = parseJsonArray(outputFileUrls);
+    else if (inputLinkUrls !== undefined) { res.status(400).json({ error: "inputLinkUrls must be a valid JSON array of {label, url} objects" }); return; }
+    const outputFileStr = enforceFileLimit(outputFileUrls, 5);
     if (outputFileStr !== null) updateData.outputFileUrls = outputFileStr;
+    else if (outputFileUrls !== undefined) { res.status(400).json({ error: "outputFileUrls must be a valid JSON array of up to 5 {name, url} objects" }); return; }
     const outputLinkStr = parseJsonArray(outputLinkUrls);
     if (outputLinkStr !== null) updateData.outputLinkUrls = outputLinkStr;
+    else if (outputLinkUrls !== undefined) { res.status(400).json({ error: "outputLinkUrls must be a valid JSON array of {label, url} objects" }); return; }
 
     const [updated] = await db.update(initiativeTasksTable)
       .set(updateData)
@@ -702,17 +728,28 @@ router.patch("/initiative-dashboard/:dashboardId/tasks/:taskId", async (req: Aut
   }
 });
 
-router.delete("/initiative-dashboard/:dashboardId/tasks/:taskId", requireUserAuth, async (req: AuthedRequest, res: Response) => {
-  const session = req.userSession!;
+router.delete("/initiative-dashboard/:dashboardId/tasks/:taskId", async (req: AuthedRequest, res: Response) => {
+  const token = req.headers["x-user-token"];
+  const adminToken = req.headers["x-admin-token"];
+  const userSession = lookupUserSession(token);
+  const adminSession = lookupAdminSession(adminToken);
   const dashboardId = Number(req.params.dashboardId);
   const taskId = Number(req.params.taskId);
 
   try {
-    const member = await getDashboardMembership(dashboardId, session.userId);
-    if (!member || (member.role !== "leader" && member.role !== "track_lead")) {
-      res.status(403).json({ error: "Only leaders or track leads can delete tasks" }); return;
+    let actorUserId: number | null = null;
+    if (adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin")) {
+      actorUserId = adminSession.userId ?? null;
+    } else if (userSession) {
+      const member = await getDashboardMembership(dashboardId, userSession.userId);
+      if (!member || (member.role !== "leader" && member.role !== "track_lead")) {
+        res.status(403).json({ error: "Only leaders or track leads can delete tasks" }); return;
+      }
+      if (!await assertNotLocked(dashboardId, res)) return;
+      actorUserId = userSession.userId;
+    } else {
+      res.status(401).json({ error: "Unauthorized" }); return;
     }
-    if (!await assertNotLocked(dashboardId, res)) return;
 
     const taskRows = await db.select({ id: initiativeTasksTable.id, title: initiativeTasksTable.title })
       .from(initiativeTasksTable)
@@ -724,7 +761,7 @@ router.delete("/initiative-dashboard/:dashboardId/tasks/:taskId", requireUserAut
 
     await db.insert(initiativeLogsTable).values({
       dashboardId,
-      actorUserId: session.userId,
+      actorUserId,
       action: "task_deleted",
       detail: JSON.stringify({ taskId, title: taskRows[0].title }),
       category: "global",
@@ -737,17 +774,28 @@ router.delete("/initiative-dashboard/:dashboardId/tasks/:taskId", requireUserAut
   }
 });
 
-router.delete("/initiative-dashboard/:dashboardId/phases/:phaseId", requireUserAuth, async (req: AuthedRequest, res: Response) => {
-  const session = req.userSession!;
+router.delete("/initiative-dashboard/:dashboardId/phases/:phaseId", async (req: AuthedRequest, res: Response) => {
+  const token = req.headers["x-user-token"];
+  const adminToken = req.headers["x-admin-token"];
+  const userSession = lookupUserSession(token);
+  const adminSession = lookupAdminSession(adminToken);
   const dashboardId = Number(req.params.dashboardId);
   const phaseId = Number(req.params.phaseId);
 
   try {
-    const member = await getDashboardMembership(dashboardId, session.userId);
-    if (!member || member.role !== "leader") {
-      res.status(403).json({ error: "Only leaders can delete phases" }); return;
+    let actorUserId: number | null = null;
+    if (adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin")) {
+      actorUserId = adminSession.userId ?? null;
+    } else if (userSession) {
+      const member = await getDashboardMembership(dashboardId, userSession.userId);
+      if (!member || member.role !== "leader") {
+        res.status(403).json({ error: "Only leaders can delete phases" }); return;
+      }
+      if (!await assertNotLocked(dashboardId, res)) return;
+      actorUserId = userSession.userId;
+    } else {
+      res.status(401).json({ error: "Unauthorized" }); return;
     }
-    if (!await assertNotLocked(dashboardId, res)) return;
 
     const phaseRows = await db.select({ id: initiativePhasesTable.id, name: initiativePhasesTable.name })
       .from(initiativePhasesTable)
@@ -759,7 +807,7 @@ router.delete("/initiative-dashboard/:dashboardId/phases/:phaseId", requireUserA
 
     await db.insert(initiativeLogsTable).values({
       dashboardId,
-      actorUserId: session.userId,
+      actorUserId,
       action: "phase_deleted",
       detail: JSON.stringify({ phaseId, name: phaseRows[0].name }),
       category: "global",
