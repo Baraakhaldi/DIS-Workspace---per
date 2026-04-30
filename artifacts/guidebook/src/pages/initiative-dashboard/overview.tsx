@@ -1,14 +1,16 @@
 import React, { useState, useEffect } from "react";
 import { useLanguage } from "@/lib/i18n";
-import type { ApiInitiativeDashboard, ApiInitiativeNote } from "@/lib/api";
+import type {
+  ApiInitiativeDashboard, ApiInitiativeNote, ApiInitiativeAlert,
+  ApiActivityEntry, ApiTimelineSnapshot,
+} from "@/lib/api";
 import {
   fetchInitiativeNotes, createInitiativeNote, updateInitiativeNote, deleteInitiativeNote,
+  fetchInitiativeAlerts, createInitiativeAlert, resolveInitiativeAlert,
+  fetchInitiativeActivity, fetchTimelineSnapshot,
 } from "@/lib/api";
 import {
   FINANCE_PLACEHOLDER,
-  TIMELINE_PLACEHOLDER,
-  SAMPLE_ALERTS,
-  SAMPLE_LOGS,
   TRACK_PLACEHOLDER_DATA,
 } from "./placeholder-data";
 
@@ -62,12 +64,60 @@ export default function OverviewSection({ dashboard, onGoToTracks, onGoToTimelin
   const [editDraft, setEditDraft] = useState("");
   const [editContext, setEditContext] = useState("general");
 
+  const [alerts, setAlerts] = useState<ApiInitiativeAlert[]>([]);
+  const [alertsLoading, setAlertsLoading] = useState(true);
+  const [activity, setActivity] = useState<ApiActivityEntry[]>([]);
+  const [activityLoading, setActivityLoading] = useState(true);
+  const [snapshot, setSnapshot] = useState<ApiTimelineSnapshot | null>(null);
+  const [snapshotLoading, setSnapshotLoading] = useState(true);
+
+  const [alertDraftAr, setAlertDraftAr] = useState("");
+  const [alertDraftEn, setAlertDraftEn] = useState("");
+  const [alertSeverity, setAlertSeverity] = useState<"info" | "warning" | "critical">("info");
+  const [alertScope, setAlertScope] = useState<"general" | "track" | "finance" | "timeline">("general");
+  const [alertSaving, setAlertSaving] = useState(false);
+  const [alertMsg, setAlertMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [showAlertForm, setShowAlertForm] = useState(false);
+
+  const isLeader = dashboard.userRole === "leader" || dashboard.userRole === "co_leader";
+  const canManageAlerts = isAdmin || isLeader;
+
   useEffect(() => {
     let cancelled = false;
     fetchInitiativeNotes(dashboard.id).then(data => {
       if (!cancelled) setNotes(data);
     }).catch(() => {}).finally(() => {
       if (!cancelled) setNotesLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [dashboard.id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchInitiativeAlerts(dashboard.id).then(data => {
+      if (!cancelled) setAlerts(data);
+    }).catch(() => {}).finally(() => {
+      if (!cancelled) setAlertsLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [dashboard.id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchInitiativeActivity(dashboard.id, 10).then(data => {
+      if (!cancelled) setActivity(data);
+    }).catch(() => {}).finally(() => {
+      if (!cancelled) setActivityLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [dashboard.id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchTimelineSnapshot(dashboard.id).then(data => {
+      if (!cancelled) setSnapshot(data);
+    }).catch(() => {}).finally(() => {
+      if (!cancelled) setSnapshotLoading(false);
     });
     return () => { cancelled = true; };
   }, [dashboard.id]);
@@ -122,6 +172,40 @@ export default function OverviewSection({ dashboard, onGoToTracks, onGoToTimelin
       setNoteMsg({ type: "err", text: ar ? "تعذر التحديث" : "Failed to update" });
       setTimeout(() => setNoteMsg(null), 3000);
     } finally { setNoteSaving(false); }
+  }
+
+  async function handleAddAlert() {
+    if (!alertDraftAr.trim()) return;
+    setAlertSaving(true);
+    try {
+      const created = await createInitiativeAlert(dashboard.id, {
+        message: alertDraftAr.trim(),
+        messageEn: alertDraftEn.trim(),
+        severity: alertSeverity,
+        scopeType: alertScope,
+      });
+      setAlerts(prev => [created, ...prev]);
+      setAlertDraftAr("");
+      setAlertDraftEn("");
+      setAlertSeverity("info");
+      setAlertScope("general");
+      setShowAlertForm(false);
+      setAlertMsg({ type: "ok", text: ar ? "تم إضافة التنبيه" : "Alert added" });
+      setTimeout(() => setAlertMsg(null), 3000);
+    } catch {
+      setAlertMsg({ type: "err", text: ar ? "حدث خطأ" : "Failed to add alert" });
+      setTimeout(() => setAlertMsg(null), 3000);
+    } finally { setAlertSaving(false); }
+  }
+
+  async function handleResolveAlert(alertId: number) {
+    try {
+      const updated = await resolveInitiativeAlert(dashboard.id, alertId);
+      setAlerts(prev => prev.filter(a => a.id !== updated.id));
+    } catch {
+      setAlertMsg({ type: "err", text: ar ? "تعذر الإغلاق" : "Failed to resolve alert" });
+      setTimeout(() => setAlertMsg(null), 3000);
+    }
   }
 
   const typeLabel = INITIATIVE_TYPES.find(t => t.key === dashboard.type);
@@ -264,53 +348,191 @@ export default function OverviewSection({ dashboard, onGoToTracks, onGoToTimelin
 
       {/* Timeline Snapshot */}
       <div style={{ ...card, background: "linear-gradient(135deg, rgba(52,152,219,0.08) 0%, var(--k-bg-2) 100%)" }}>
-        <div style={sectionTitle}>{ar ? "لمحة الجدول الزمني" : "Timeline Snapshot"}</div>
-        <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
-          <div style={{ flex: "1 1 200px", background: "var(--k-bg)", border: "1px solid var(--k-border)", borderRadius: "0.75rem", padding: "1rem" }}>
-            <div style={{ fontSize: "0.7rem", color: "var(--k-fg-faint)", marginBottom: "0.25rem" }}>{ar ? "المرحلة الحالية" : "Current Phase"}</div>
-            <div style={{ fontSize: "1rem", fontWeight: 700, color: "var(--k-fg)" }}>{ar ? TIMELINE_PLACEHOLDER.currentPhaseAr : TIMELINE_PLACEHOLDER.currentPhaseEn}</div>
-          </div>
-          <div style={{ flex: "1 1 200px", background: "var(--k-bg)", border: "1px solid var(--k-border)", borderRadius: "0.75rem", padding: "1rem" }}>
-            <div style={{ fontSize: "0.7rem", color: "var(--k-fg-faint)", marginBottom: "0.25rem" }}>{ar ? "الموعد النهائي" : "Deadline"}</div>
-            <div style={{ fontSize: "1rem", fontWeight: 700, color: "#e67e22" }}>{ar ? TIMELINE_PLACEHOLDER.deadlineAr : TIMELINE_PLACEHOLDER.deadlineEn}</div>
-          </div>
-          <div style={{ flex: "1 1 200px", background: "var(--k-bg)", border: "1px solid var(--k-border)", borderRadius: "0.75rem", padding: "1rem" }}>
-            <div style={{ fontSize: "0.7rem", color: "var(--k-fg-faint)", marginBottom: "0.25rem" }}>{ar ? "المرحلة التالية" : "Next Phase"}</div>
-            <div style={{ fontSize: "1rem", fontWeight: 700, color: "var(--k-teal)" }}>{ar ? TIMELINE_PLACEHOLDER.nextPhaseAr : TIMELINE_PLACEHOLDER.nextPhaseEn}</div>
-          </div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.75rem" }}>
+          <div style={sectionTitle}>{ar ? "لمحة الجدول الزمني" : "Timeline Snapshot"}</div>
+          <button onClick={onGoToTimeline} style={{ ...btnBase, padding: "0.25rem 0.7rem", background: "transparent", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.72rem" }}>
+            {ar ? "عرض الكل" : "View All"}
+          </button>
         </div>
+        {snapshotLoading ? (
+          <div style={{ color: "var(--k-fg-faint)", fontSize: "0.82rem" }}>{ar ? "جاري التحميل…" : "Loading…"}</div>
+        ) : !snapshot ? (
+          <div style={{ color: "var(--k-fg-faint)", fontSize: "0.82rem" }}>{ar ? "تعذر تحميل البيانات" : "Failed to load"}</div>
+        ) : (
+          <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
+            {[
+              { labelAr: "قادم قريباً", labelEn: "Due Soon", items: snapshot.upcoming, color: "#3498db", emptyAr: "لا توجد مهام قادمة", emptyEn: "No upcoming tasks" },
+              { labelAr: "متأخرة", labelEn: "Overdue", items: snapshot.overdue, color: "#e74c3c", emptyAr: "لا توجد مهام متأخرة", emptyEn: "No overdue tasks" },
+              { labelAr: "مكتملة مؤخراً", labelEn: "Recently Done", items: snapshot.recentDone, color: "#2ecc71", emptyAr: "لا توجد مهام مكتملة", emptyEn: "No completed tasks" },
+            ].map(bucket => (
+              <div key={bucket.labelEn} style={{ flex: "1 1 200px", background: "var(--k-bg)", border: `1px solid ${bucket.color}30`, borderRadius: "0.75rem", padding: "0.85rem" }}>
+                <div style={{ fontSize: "0.7rem", color: bucket.color, fontWeight: 700, marginBottom: "0.5rem", display: "flex", alignItems: "center", gap: "0.35rem" }}>
+                  <span style={{ width: 7, height: 7, borderRadius: "50%", background: bucket.color, display: "inline-block" }} />
+                  {ar ? bucket.labelAr : bucket.labelEn}
+                  <span style={{ marginInlineStart: "auto", background: `${bucket.color}18`, color: bucket.color, padding: "0.05rem 0.4rem", borderRadius: "999px", fontSize: "0.65rem" }}>
+                    {bucket.items.length}
+                  </span>
+                </div>
+                {bucket.items.length === 0 ? (
+                  <div style={{ fontSize: "0.76rem", color: "var(--k-fg-faint)" }}>{ar ? bucket.emptyAr : bucket.emptyEn}</div>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
+                    {bucket.items.map(task => (
+                      <div key={task.id} style={{ fontSize: "0.77rem", color: "var(--k-fg-muted)", display: "flex", alignItems: "flex-start", gap: "0.3rem" }}>
+                        <span style={{ color: bucket.color, flexShrink: 0 }}>•</span>
+                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {ar ? task.title : (task.titleEn || task.title)}
+                        </span>
+                        {task.dueDate && (
+                          <span style={{ marginInlineStart: "auto", fontSize: "0.65rem", color: "var(--k-fg-faint)", flexShrink: 0 }}>
+                            {task.dueDate}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Alerts Panel */}
       <div style={card}>
-        <div style={sectionTitle}>{ar ? "التنبيهات" : "Alerts"}</div>
-        <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
-          {SAMPLE_ALERTS.map(alert => (
-            <div key={alert.id} style={{ padding: "0.75rem 1rem", borderRadius: "0.65rem", background: alert.type === "warning" ? "rgba(230,126,34,0.08)" : "rgba(52,152,219,0.08)", border: `1px solid ${alert.type === "warning" ? "rgba(230,126,34,0.35)" : "rgba(52,152,219,0.35)"}`, display: "flex", gap: "0.65rem", alignItems: "flex-start" }}>
-              <span style={{ fontSize: "1rem", flexShrink: 0, marginTop: "0.1rem" }}>{alert.type === "warning" ? "⚠️" : "ℹ️"}</span>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: "0.84rem", color: alert.type === "warning" ? "#e67e22" : "#3498db", marginBottom: "0.15rem" }}>{ar ? alert.titleAr : alert.titleEn}</div>
-                <div style={{ fontSize: "0.78rem", color: "var(--k-fg-muted)" }}>{ar ? alert.bodyAr : alert.bodyEn}</div>
-              </div>
-            </div>
-          ))}
+        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.75rem", flexWrap: "wrap" }}>
+          <div style={sectionTitle}>{ar ? "التنبيهات" : "Alerts"}</div>
+          {alerts.length > 0 && (
+            <span style={{ fontSize: "0.68rem", padding: "0.05rem 0.45rem", background: "rgba(231,76,60,0.12)", color: "#e74c3c", border: "1px solid rgba(231,76,60,0.3)", borderRadius: "999px" }}>
+              {alerts.length}
+            </span>
+          )}
+          {canManageAlerts && (
+            <button
+              onClick={() => setShowAlertForm(v => !v)}
+              style={{ ...btnBase, padding: "0.25rem 0.7rem", background: showAlertForm ? "var(--k-bg-3)" : "var(--k-teal-18)", border: `1px solid ${showAlertForm ? "var(--k-border)" : "var(--k-teal-45)"}`, color: showAlertForm ? "var(--k-fg-muted)" : "var(--k-teal)", fontSize: "0.72rem", marginInlineStart: "auto" }}
+            >
+              {showAlertForm ? (ar ? "إلغاء" : "Cancel") : (ar ? "+ تنبيه جديد" : "+ New Alert")}
+            </button>
+          )}
         </div>
+
+        {/* Alert creation form */}
+        {showAlertForm && canManageAlerts && (
+          <div style={{ marginBottom: "1rem", padding: "0.9rem 1rem", background: "var(--k-bg)", border: "1px solid var(--k-border)", borderRadius: "0.65rem" }}>
+            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.5rem" }}>
+              {(["info", "warning", "critical"] as const).map(s => {
+                const color = s === "critical" ? "#e74c3c" : s === "warning" ? "#e67e22" : "#3498db";
+                const labelAr = s === "critical" ? "حرج" : s === "warning" ? "تحذير" : "معلومة";
+                const labelEn = s === "critical" ? "Critical" : s === "warning" ? "Warning" : "Info";
+                return (
+                  <button key={s} onClick={() => setAlertSeverity(s)} style={{ ...btnBase, padding: "0.2rem 0.6rem", fontSize: "0.7rem", background: alertSeverity === s ? `${color}20` : "transparent", border: `1px solid ${alertSeverity === s ? color : "var(--k-border)"}`, color: alertSeverity === s ? color : "var(--k-fg-muted)" }}>
+                    {ar ? labelAr : labelEn}
+                  </button>
+                );
+              })}
+              <span style={{ width: "1px", background: "var(--k-divider)", margin: "0 0.2rem" }} />
+              {(["general", "timeline", "finance"] as const).map(sc => {
+                const labelAr = sc === "timeline" ? "جدول زمني" : sc === "finance" ? "مالية" : "عام";
+                const labelEn = sc === "timeline" ? "Timeline" : sc === "finance" ? "Finance" : "General";
+                return (
+                  <button key={sc} onClick={() => setAlertScope(sc)} style={{ ...btnBase, padding: "0.2rem 0.6rem", fontSize: "0.7rem", background: alertScope === sc ? "rgba(26,171,181,0.15)" : "transparent", border: `1px solid ${alertScope === sc ? "var(--k-teal)" : "var(--k-border)"}`, color: alertScope === sc ? "var(--k-teal)" : "var(--k-fg-muted)" }}>
+                    {ar ? labelAr : labelEn}
+                  </button>
+                );
+              })}
+            </div>
+            <input
+              value={alertDraftAr}
+              onChange={e => setAlertDraftAr(e.target.value)}
+              placeholder={ar ? "نص التنبيه بالعربية *" : "Alert message in Arabic *"}
+              style={{ width: "100%", padding: "0.45rem 0.7rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)", borderRadius: "0.45rem", color: "var(--k-fg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.84rem", boxSizing: "border-box", marginBottom: "0.35rem" }}
+            />
+            <input
+              value={alertDraftEn}
+              onChange={e => setAlertDraftEn(e.target.value)}
+              placeholder={ar ? "نص التنبيه بالإنجليزية (اختياري)" : "Alert message in English (optional)"}
+              style={{ width: "100%", padding: "0.45rem 0.7rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)", borderRadius: "0.45rem", color: "var(--k-fg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.84rem", boxSizing: "border-box", marginBottom: "0.45rem" }}
+            />
+            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+              <button
+                onClick={handleAddAlert}
+                disabled={alertSaving || !alertDraftAr.trim()}
+                style={{ ...btnBase, padding: "0.4rem 1.1rem", background: alertDraftAr.trim() ? "var(--k-teal)" : "var(--k-bg-3)", color: "#fff", fontSize: "0.8rem", border: "none", opacity: alertSaving ? 0.7 : 1 }}
+              >
+                {alertSaving ? (ar ? "جاري الإضافة…" : "Adding…") : (ar ? "إضافة تنبيه" : "Add Alert")}
+              </button>
+              {alertMsg && <span style={{ fontSize: "0.78rem", color: alertMsg.type === "ok" ? "var(--k-teal)" : "#e74c3c" }}>{alertMsg.text}</span>}
+            </div>
+          </div>
+        )}
+
+        {alertsLoading ? (
+          <div style={{ color: "var(--k-fg-faint)", fontSize: "0.82rem" }}>{ar ? "جاري التحميل…" : "Loading…"}</div>
+        ) : alerts.length === 0 ? (
+          <div style={{ color: "var(--k-fg-faint)", fontSize: "0.82rem", textAlign: "center" as const, padding: "1rem 0" }}>
+            {ar ? "لا توجد تنبيهات نشطة" : "No active alerts"}
+          </div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
+            {alerts.map(alert => {
+              const color = alert.severity === "critical" ? "#e74c3c" : alert.severity === "warning" ? "#e67e22" : "#3498db";
+              const icon = alert.severity === "critical" ? "🔴" : alert.severity === "warning" ? "⚠️" : "ℹ️";
+              const displayMsg = ar ? alert.message : (alert.messageEn || alert.message);
+              return (
+                <div key={alert.id} style={{ padding: "0.75rem 1rem", borderRadius: "0.65rem", background: `${color}08`, border: `1px solid ${color}35`, display: "flex", gap: "0.65rem", alignItems: "flex-start" }}>
+                  <span style={{ fontSize: "1rem", flexShrink: 0, marginTop: "0.1rem" }}>{icon}</span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 700, fontSize: "0.84rem", color, marginBottom: "0.1rem" }}>{displayMsg}</div>
+                    <div style={{ fontSize: "0.7rem", color: "var(--k-fg-faint)" }}>
+                      {ar ? alert.scopeType : alert.scopeType} · {new Date(alert.createdAt).toLocaleDateString(ar ? "ar-SA" : "en-US", { month: "short", day: "numeric" })}
+                    </div>
+                  </div>
+                  {canManageAlerts && (
+                    <button
+                      onClick={() => handleResolveAlert(alert.id)}
+                      title={ar ? "إغلاق التنبيه" : "Resolve alert"}
+                      style={{ ...btnBase, padding: "0.2rem 0.5rem", background: "transparent", border: "1px solid var(--k-border)", color: "var(--k-fg-faint)", fontSize: "0.7rem", flexShrink: 0 }}
+                    >
+                      ✓
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      {/* Recent Logs Strip */}
+      {/* Recent Activity */}
       <div style={card}>
         <div style={sectionTitle}>{ar ? "آخر النشاطات" : "Recent Activity"}</div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
-          {SAMPLE_LOGS.map((log, idx) => (
-            <div key={log.id} style={{ display: "flex", alignItems: "flex-start", gap: "0.75rem", padding: "0.65rem 0", borderBottom: idx < SAMPLE_LOGS.length - 1 ? "1px solid var(--k-divider)" : "none" }}>
-              <div style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--k-teal)", flexShrink: 0, marginTop: "0.35rem" }} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: "0.84rem", color: "var(--k-fg)", fontWeight: 600 }}>{ar ? log.actionAr : log.actionEn}</div>
-                <div style={{ fontSize: "0.72rem", color: "var(--k-fg-faint)", marginTop: "0.15rem" }}>{ar ? log.actorAr : log.actorEn} · {ar ? log.timestampAr : log.timestampEn}</div>
-              </div>
-            </div>
-          ))}
-        </div>
+        {activityLoading ? (
+          <div style={{ color: "var(--k-fg-faint)", fontSize: "0.82rem" }}>{ar ? "جاري التحميل…" : "Loading…"}</div>
+        ) : activity.length === 0 ? (
+          <div style={{ color: "var(--k-fg-faint)", fontSize: "0.82rem", textAlign: "center" as const, padding: "0.75rem 0" }}>
+            {ar ? "لا توجد نشاطات مسجّلة" : "No activity recorded yet"}
+          </div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
+            {activity.map((entry, idx) => {
+              const dateStr = new Date(entry.createdAt).toLocaleDateString(ar ? "ar-SA" : "en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+              return (
+                <div key={entry.id} style={{ display: "flex", alignItems: "flex-start", gap: "0.75rem", padding: "0.65rem 0", borderBottom: idx < activity.length - 1 ? "1px solid var(--k-divider)" : "none" }}>
+                  <div style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--k-teal)", flexShrink: 0, marginTop: "0.35rem" }} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: "0.84rem", color: "var(--k-fg)", fontWeight: 600 }}>
+                      {ar ? entry.descriptionAr : entry.descriptionEn}
+                    </div>
+                    <div style={{ fontSize: "0.72rem", color: "var(--k-fg-faint)", marginTop: "0.15rem" }}>
+                      {entry.actorName ?? (ar ? "النظام" : "System")} · {dateStr}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Admin Notes — write UI for admin, read-only for others */}
