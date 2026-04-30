@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { useLanguage } from "@/lib/i18n";
-import type { ApiInitiativeDashboard } from "@/lib/api";
+import type { ApiInitiativeDashboard, ApiInitiativeNote } from "@/lib/api";
+import { fetchInitiativeNotes } from "@/lib/api";
 import {
   FINANCE_PLACEHOLDER,
   TIMELINE_PLACEHOLDER,
@@ -18,6 +19,19 @@ const INITIATIVE_TYPES = [
   { key: "other",       ar: "أخرى",       en: "Other" },
 ];
 
+const CONTEXT_LABELS: Record<string, { ar: string; en: string; color: string }> = {
+  general:    { ar: "عام",         en: "General",     color: "var(--k-fg-muted)" },
+  timeline:   { ar: "الجدول الزمني", en: "Timeline",  color: "#3498db" },
+  finance:    { ar: "المالية",     en: "Finance",     color: "#27ae60" },
+  team:       { ar: "الفريق",     en: "Team",         color: "#9b59b6" },
+  marketing:  { ar: "التسويق",    en: "Marketing",    color: "#e67e22" },
+  operations: { ar: "العمليات",   en: "Operations",   color: "#1abc9c" },
+};
+
+function getContextMeta(ctx: string) {
+  return CONTEXT_LABELS[ctx] ?? { ar: ctx, en: ctx, color: "var(--k-fg-muted)" };
+}
+
 interface OverviewProps {
   dashboard: ApiInitiativeDashboard;
   onGoToTracks: () => void;
@@ -28,6 +42,19 @@ interface OverviewProps {
 export default function OverviewSection({ dashboard, onGoToTracks, onGoToTimeline, onAddMember }: OverviewProps) {
   const { lang } = useLanguage();
   const ar = lang === "ar";
+
+  const [notes, setNotes] = useState<ApiInitiativeNote[]>([]);
+  const [notesLoading, setNotesLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchInitiativeNotes(dashboard.id).then(data => {
+      if (!cancelled) setNotes(data);
+    }).catch(() => {}).finally(() => {
+      if (!cancelled) setNotesLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [dashboard.id]);
 
   const typeLabel = INITIATIVE_TYPES.find(t => t.key === dashboard.type);
   const tracks = dashboard.tracks ?? [];
@@ -249,6 +276,53 @@ export default function OverviewSection({ dashboard, onGoToTracks, onGoToTimelin
           ))}
         </div>
       </div>
+
+      {/* Admin Notes (read-only) */}
+      {(!notesLoading && notes.length > 0) && (
+        <div style={{ ...card, background: "linear-gradient(135deg, var(--k-bg-2) 0%, rgba(26,171,181,0.04) 100%)" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.75rem" }}>
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" style={{ flexShrink: 0 }}>
+              <rect x="2" y="2" width="12" height="12" rx="1.5" stroke="var(--k-teal)" strokeWidth="1.4"/>
+              <path d="M5 6h6M5 9h4" stroke="var(--k-teal)" strokeWidth="1.3" strokeLinecap="round"/>
+            </svg>
+            <span style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--k-teal)" }}>
+              {ar ? "ملاحظات الإشراف" : "Admin Notes"}
+            </span>
+            <span style={{ fontSize: "0.72rem", color: "var(--k-fg-faint)", marginInlineStart: "auto" }}>
+              {notes.length} {ar ? "ملاحظة" : "note(s)"}
+            </span>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
+            {notes.map(note => {
+              const ctx = getContextMeta(note.context);
+              const dateStr = ar
+                ? new Date(note.createdAt).toLocaleDateString("ar-SA", { month: "short", day: "numeric" })
+                : new Date(note.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+              return (
+                <div key={note.id} style={{
+                  padding: "0.75rem 1rem",
+                  background: "var(--k-bg)",
+                  border: "1px solid var(--k-border)",
+                  borderRadius: "0.65rem",
+                  borderInlineStart: `3px solid ${ctx.color}`,
+                }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.4rem" }}>
+                    <span style={{
+                      fontSize: "0.68rem", fontWeight: 700, padding: "0.1rem 0.5rem",
+                      background: `${ctx.color}18`, color: ctx.color,
+                      border: `1px solid ${ctx.color}40`, borderRadius: "999px",
+                    }}>
+                      {ar ? ctx.ar : ctx.en}
+                    </span>
+                    <span style={{ fontSize: "0.7rem", color: "var(--k-fg-faint)", marginInlineStart: "auto" }}>{dateStr}</span>
+                  </div>
+                  <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--k-fg)", lineHeight: 1.55, whiteSpace: "pre-wrap" }}>{note.content}</p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Quick Actions */}
       <div style={card}>

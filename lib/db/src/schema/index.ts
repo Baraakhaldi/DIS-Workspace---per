@@ -194,3 +194,17 @@ export const initiativeTeamPositionsTable = pgTable("initiative_team_positions",
 export const insertInitiativeTeamPositionSchema = createInsertSchema(initiativeTeamPositionsTable).omit({ id: true, createdAt: true });
 export type InsertInitiativeTeamPosition = z.infer<typeof insertInitiativeTeamPositionSchema>;
 export type InitiativeTeamPosition = typeof initiativeTeamPositionsTable.$inferSelect;
+
+export const initiativeNotesTable = pgTable("initiative_notes", {
+  id: serial("id").primaryKey(),
+  dashboardId: integer("dashboard_id").references(() => initiativeDashboardsTable.id, { onDelete: "cascade" }).notNull(),
+  authorId: integer("author_id").references(() => usersTable.id, { onDelete: "set null" }),
+  content: text("content").notNull(),
+  context: text("context").notNull().default("general"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertInitiativeNoteSchema = createInsertSchema(initiativeNotesTable).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertInitiativeNote = z.infer<typeof insertInitiativeNoteSchema>;
+export type InitiativeNote = typeof initiativeNotesTable.$inferSelect;
