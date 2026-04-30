@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { useLanguage } from "@/lib/i18n";
 import type { ApiInitiativeDashboard, ApiChatMessage, ChatAttachment } from "@/lib/api";
-import { fetchChatMessages, fetchChatDates, sendChatMessage, fetchTeamMembers } from "@/lib/api";
+import { fetchChatMessages, fetchChatDates, sendChatMessage, fetchTeamMembers, SessionExpiredError } from "@/lib/api";
+import { useLocation } from "wouter";
 
 interface ChatSectionProps {
   dashboard: ApiInitiativeDashboard;
@@ -57,12 +58,14 @@ interface MentionSuggestion {
 export default function ChatSection({ dashboard, userRole }: ChatSectionProps) {
   const { lang } = useLanguage();
   const ar = lang === "ar";
+  const [, setLocation] = useLocation();
 
   const [messages, setMessages] = useState<ApiChatMessage[]>([]);
   const [dateHistory, setDateHistory] = useState<string[]>([]);
   const [viewingDate, setViewingDate] = useState<string>(todayStr());
   const [showHistory, setShowHistory] = useState(false);
   const [loadingMessages, setLoadingMessages] = useState(true);
+  const [sessionExpired, setSessionExpired] = useState(false);
 
   const [text, setText] = useState("");
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
@@ -87,8 +90,10 @@ export default function ChatSection({ dashboard, userRole }: ChatSectionProps) {
     try {
       const msgs = await fetchChatMessages(dashboard.id, date);
       setMessages(msgs);
-    } catch { /* ignore */ }
-    finally { setLoadingMessages(false); }
+      setSessionExpired(false);
+    } catch (e) {
+      if (e instanceof SessionExpiredError) setSessionExpired(true);
+    } finally { setLoadingMessages(false); }
   }, [dashboard.id]);
 
   const loadDates = useCallback(async () => {
@@ -207,7 +212,11 @@ export default function ChatSection({ dashboard, userRole }: ChatSectionProps) {
         setDateHistory(prev => [todayStr(), ...prev]);
       }
     } catch (e) {
-      setSendError(e instanceof Error ? e.message : ar ? "حدث خطأ" : "Error sending message");
+      if (e instanceof SessionExpiredError) {
+        setSessionExpired(true);
+      } else {
+        setSendError(e instanceof Error ? e.message : ar ? "حدث خطأ" : "Error sending message");
+      }
     } finally {
       setSending(false);
     }
@@ -249,6 +258,43 @@ export default function ChatSection({ dashboard, userRole }: ChatSectionProps) {
     fontWeight: 600,
     transition: "all 0.15s",
   };
+
+  if (sessionExpired) {
+    const signInPath = userRole === "admin" ? "/admin/login" : "/sign-in";
+    return (
+      <div style={{
+        display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+        height: "calc(100vh - 160px)", minHeight: 480, gap: "1rem",
+        background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", borderRadius: "0.85rem",
+      }}>
+        <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="var(--k-fg-faint)" strokeWidth="1.5" strokeLinecap="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <line x1="12" y1="8" x2="12" y2="12"/><circle cx="12" cy="16" r="0.5" fill="currentColor"/>
+        </svg>
+        <div style={{ textAlign: "center" }}>
+          <div style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800, fontSize: "1.1rem", color: "var(--k-fg)", marginBottom: "0.4rem" }}>
+            {ar ? "انتهت جلستك" : "Session Expired"}
+          </div>
+          <div style={{ color: "var(--k-fg-muted)", fontSize: "0.85rem" }}>
+            {ar ? "يرجى تسجيل الدخول مجدداً للمتابعة" : "Please sign in again to continue"}
+          </div>
+        </div>
+        <button
+          onClick={() => setLocation(signInPath)}
+          style={{
+            ...btnBase,
+            background: "var(--k-teal)",
+            color: "#fff",
+            padding: "0.55rem 1.5rem",
+            fontSize: "0.9rem",
+            borderRadius: "0.6rem",
+          }}
+        >
+          {ar ? "تسجيل الدخول" : "Sign In"}
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1rem", height: "calc(100vh - 160px)", minHeight: 480 }}>
