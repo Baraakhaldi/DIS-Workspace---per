@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { Navbar } from "@/components/Navbar";
 import { getUserSession, type UserSession } from "@/pages/sign-in-up";
-import { fetchUserById, fetchSlugForInitiative, type ApiUser } from "@/lib/api";
+import { fetchUserById, fetchSlugForInitiative, fetchMyDashboards, type ApiUser } from "@/lib/api";
 import { useUserInitiativeContext } from "@/contexts/UserInitiativeContext";
 import { useLanguage } from "@/lib/i18n";
 
@@ -34,12 +34,20 @@ export default function UserDashboardPage() {
   const [dashboardLoading, setDashboardLoading] = useState(false);
   const [dashboardError, setDashboardError] = useState<"session" | "other" | null>(null);
 
+  const [memberDashboards, setMemberDashboards] = useState<Array<{ slug: string; initiativeName: string; role: string }>>([]);
+  const [memberDashboardsLoading, setMemberDashboardsLoading] = useState(false);
+
   useEffect(() => {
     const s = getUserSession();
     setSession(s);
     if (s?.id) {
       fetchUserById(s.id).then(setUser).catch(() => {});
     }
+    setMemberDashboardsLoading(true);
+    fetchMyDashboards()
+      .then(setMemberDashboards)
+      .catch(() => setMemberDashboards([]))
+      .finally(() => setMemberDashboardsLoading(false));
   }, []);
 
   useEffect(() => {
@@ -61,6 +69,10 @@ export default function UserDashboardPage() {
 
   const pal = initiative ? (STATUS_PAL[initiative.status] ?? null) : null;
   const statusLabel = initiative ? t(STATUS_KEYS[initiative.status] ?? "status.proposed") : null;
+
+  const filteredMemberDashboards = memberDashboards.filter(
+    d => d.initiativeName !== initiative?.name
+  );
 
   const cardStyle: React.CSSProperties = {
     background: "var(--k-bg-card, var(--k-bg-2))",
@@ -162,6 +174,73 @@ export default function UserDashboardPage() {
             )}
           </div>
         )}
+
+        {/* Member dashboards section */}
+        {memberDashboardsLoading ? (
+          <div style={{ color: "var(--k-fg-faint)", fontSize: "0.84rem", marginBottom: "1.5rem" }}>
+            {t("user.loading")}
+          </div>
+        ) : filteredMemberDashboards.length > 0 ? (
+          <div style={{ marginBottom: "1.5rem" }}>
+            <div style={{ fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.06em", color: "var(--k-fg-muted)", textTransform: "uppercase", marginBottom: "0.75rem" }}>
+              لوحات قيادة مشتركة / Shared Dashboards
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+              {filteredMemberDashboards.map(d => {
+                const roleLabel = d.role === "leader" ? "قائد / Leader" : "عضو / Member";
+                return (
+                  <div
+                    key={d.slug}
+                    style={{
+                      ...cardStyle,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: "1rem",
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem", flex: 1, minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: "0.95rem", color: "var(--k-fg)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {d.initiativeName}
+                      </div>
+                      <span style={{
+                        display: "inline-block",
+                        padding: "0.2rem 0.7rem",
+                        background: "var(--k-teal-18)",
+                        border: "1px solid var(--k-teal-30)",
+                        borderRadius: "999px",
+                        fontSize: "0.74rem",
+                        fontWeight: 700,
+                        color: "var(--k-teal)",
+                        width: "fit-content",
+                      }}>
+                        {roleLabel}
+                      </span>
+                    </div>
+                    <button
+                      onClick={() => setLocation(`/dashboard/${d.slug}`)}
+                      style={{
+                        padding: "0.5rem 1.25rem",
+                        background: "var(--k-teal)",
+                        border: "none",
+                        borderRadius: "999px",
+                        color: "#fff",
+                        fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                        fontSize: "0.84rem",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        flexShrink: 0,
+                      }}
+                    >
+                      فتح اللوحة / Open Dashboard
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
 
         {/* Cards grid */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1rem", marginBottom: "1.5rem" }}>
