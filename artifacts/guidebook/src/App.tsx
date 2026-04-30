@@ -43,6 +43,10 @@ function Router() {
       <Route path="/news" component={NewsPage} />
       <Route path="/regulations" component={RegulationsPage} />
       <Route path="/initiative-leader" component={InitiativeLeaderPage} />
+      <Route path="/guidebook" component={NotFound} />
+      <Route path="/guidebook/:rest*" component={NotFound} />
+      <Route path="/budget-setup" component={NotFound} />
+      <Route path="/budget-setup/:rest*" component={NotFound} />
       <Route path="/user">{() => <UserRoute><UserDashboardPage /></UserRoute>}</Route>
       <Route path="/user/profile">{() => <UserRoute><UserProfilePage /></UserRoute>}</Route>
       <Route path="/user/initiative">{() => <UserRoute><UserInitiativePage /></UserRoute>}</Route>
