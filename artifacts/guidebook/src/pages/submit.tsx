@@ -251,6 +251,24 @@ function TextareaWithCounter({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+      <div style={{
+        display: "flex", alignItems: "center", justifyContent: "space-between",
+        fontSize: "0.75rem", direction: dir,
+      }}>
+        {overLimit ? (
+          <span style={{ color: "rgba(239,68,68,0.85)", fontWeight: 600 }}>
+            ⚠ {t("submit.wordLimitErrorAr")}
+          </span>
+        ) : <span />}
+        <span style={{
+          color: overLimit ? "rgba(239,68,68,0.85)" : "var(--k-fg-faint)",
+          fontWeight: overLimit ? 700 : 400,
+          marginRight: "auto",
+          marginLeft: "auto",
+        }}>
+          {words} {t("submit.wordCount")}
+        </span>
+      </div>
       <textarea
         value={value}
         onChange={e => onChange(e.target.value)}
@@ -271,24 +289,6 @@ function TextareaWithCounter({
         onFocus={e => { if (!overLimit) { e.currentTarget.style.borderColor = "var(--k-teal)"; e.currentTarget.style.background = "rgba(17,95,102,0.14)"; } }}
         onBlur={e => { if (!overLimit) { e.currentTarget.style.borderColor = "rgba(17,95,102,0.22)"; e.currentTarget.style.background = "rgba(17,95,102,0.08)"; } }}
       />
-      <div style={{
-        display: "flex", alignItems: "center", justifyContent: "space-between",
-        fontSize: "0.75rem", direction: dir,
-      }}>
-        {overLimit ? (
-          <span style={{ color: "rgba(239,68,68,0.85)", fontWeight: 600 }}>
-            ⚠ {t("submit.wordLimitErrorAr")}
-          </span>
-        ) : <span />}
-        <span style={{
-          color: overLimit ? "rgba(239,68,68,0.85)" : "var(--k-fg-faint)",
-          fontWeight: overLimit ? 700 : 400,
-          marginRight: "auto",
-          marginLeft: "auto",
-        }}>
-          {words} {t("submit.wordCount")}
-        </span>
-      </div>
     </div>
   );
 }
