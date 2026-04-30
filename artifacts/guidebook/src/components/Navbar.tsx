@@ -58,7 +58,10 @@ export function Navbar({ items }: NavbarProps) {
     setSession(local);
     if (local) {
       fetchCurrentUser().then(fresh => {
-        if (!fresh) return;
+        if (!fresh) {
+          signOut();
+          return;
+        }
         const current = getUserSession();
         if (!current) return;
         const updated: UserSession = { ...current, ...fresh };
