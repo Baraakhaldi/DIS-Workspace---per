@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useRef } from "react";
-import type { ApiInitiativeDashboard, ApiInitiativeTask, FileAttachment, LinkAttachment } from "@/lib/api";
+import type { ApiInitiativeDashboard, ApiInitiativeTask, ApiTeamMember, FileAttachment, LinkAttachment } from "@/lib/api";
 import {
   fetchDashboardPhases,
+  fetchTeamMembers,
   createDashboardPhase,
   updateDashboardPhase,
   deleteDashboardPhase,
@@ -59,7 +60,7 @@ interface TaskFormState {
 
 interface TaskEditState {
   title: string; titleEn: string; description: string; status: string;
-  assigneeName: string; trackKey: string; dueDate: string; notes: string;
+  assigneeName: string; assignedUserId: number | null; trackKey: string; dueDate: string; notes: string;
   inputFiles: FileAttachment[]; inputLinks: LinkAttachment[];
   outputDescription: string; outputFiles: FileAttachment[]; outputLinks: LinkAttachment[];
 }
@@ -67,18 +68,28 @@ interface TaskEditState {
 const emptyPhaseForm = (): PhaseFormState => ({ name: "", nameEn: "", description: "", startDate: "", endDate: "", status: "upcoming", trackKey: "" });
 const emptyTaskForm = (phaseId: number): TaskFormState => ({ phaseId, title: "", titleEn: "", description: "", status: "pending", assigneeName: "", trackKey: "", dueDate: "" });
 
-function parseFiles(raw: string): FileAttachment[] { try { return JSON.parse(raw) as FileAttachment[]; } catch { return []; } }
-function parseLinks(raw: string): LinkAttachment[] { try { return JSON.parse(raw) as LinkAttachment[]; } catch { return []; } }
+function parseFiles(raw: FileAttachment[] | string | null | undefined): FileAttachment[] {
+  if (Array.isArray(raw)) return raw;
+  if (!raw || typeof raw !== "string") return [];
+  try { return JSON.parse(raw) as FileAttachment[]; } catch { return []; }
+}
+function parseLinks(raw: FileAttachment[] | string | null | undefined): LinkAttachment[] {
+  if (Array.isArray(raw)) return raw as unknown as LinkAttachment[];
+  if (!raw || typeof raw !== "string") return [];
+  try { return JSON.parse(raw) as LinkAttachment[]; } catch { return []; }
+}
 function taskToEditState(task: ApiInitiativeTask): TaskEditState {
   return {
     title: task.title, titleEn: task.titleEn, description: task.description ?? "",
-    status: task.status, assigneeName: task.assigneeName ?? "", trackKey: task.trackKey ?? "",
+    status: task.status, assigneeName: task.assigneeName ?? "",
+    assignedUserId: task.assignedUserId ?? null,
+    trackKey: task.trackKey ?? "",
     dueDate: task.dueDate ?? "", notes: task.notes ?? "",
-    inputFiles: parseFiles(task.inputFileUrls ?? "[]"),
-    inputLinks: parseLinks(task.inputLinkUrls ?? "[]"),
+    inputFiles: parseFiles(task.inputFileUrls),
+    inputLinks: parseLinks(task.inputLinkUrls),
     outputDescription: task.outputDescription ?? "",
-    outputFiles: parseFiles(task.outputFileUrls ?? "[]"),
-    outputLinks: parseLinks(task.outputLinkUrls ?? "[]"),
+    outputFiles: parseFiles(task.outputFileUrls),
+    outputLinks: parseLinks(task.outputLinkUrls),
   };
 }
 
@@ -105,7 +116,6 @@ export default function TimelineSection({ dashboard, userRole, isAdmin = false }
 
   const [renamingPhaseId, setRenamingPhaseId] = useState<number | null>(null);
   const [renameValue, setRenameValue] = useState("");
-  const [confirmDeletePhaseId, setConfirmDeletePhaseId] = useState<number | null>(null);
 
   const [showTaskModal, setShowTaskModal] = useState(false);
   const [taskForm, setTaskForm] = useState<TaskFormState>(emptyTaskForm(0));
@@ -113,6 +123,7 @@ export default function TimelineSection({ dashboard, userRole, isAdmin = false }
   const [taskError, setTaskError] = useState("");
 
   const [updatingTaskId, setUpdatingTaskId] = useState<number | null>(null);
+  const [members, setMembers] = useState<ApiTeamMember[]>([]);
 
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -130,6 +141,9 @@ export default function TimelineSection({ dashboard, userRole, isAdmin = false }
       })
       .catch(() => setError(ar ? "تعذّر تحميل الجدول الزمني" : "Failed to load timeline"))
       .finally(() => setLoading(false));
+    fetchTeamMembers(dashboard.id)
+      .then(data => setMembers(data.filter(m => m.userId !== null)))
+      .catch(() => {});
   }, [dashboard.id]);
 
   function toggleExpanded(id: number) {
@@ -167,14 +181,15 @@ export default function TimelineSection({ dashboard, userRole, isAdmin = false }
         description: editState.description,
         status: editState.status,
         assigneeName: editState.assigneeName,
+        assignedUserId: editState.assignedUserId,
         trackKey: editState.trackKey || undefined,
         dueDate: editState.dueDate || undefined,
         notes: editState.notes,
-        inputFileUrls: JSON.stringify(editState.inputFiles),
-        inputLinkUrls: JSON.stringify(editState.inputLinks),
+        inputFileUrls: editState.inputFiles,
+        inputLinkUrls: editState.inputLinks,
         outputDescription: editState.outputDescription,
-        outputFileUrls: JSON.stringify(editState.outputFiles),
-        outputLinkUrls: JSON.stringify(editState.outputLinks),
+        outputFileUrls: editState.outputFiles,
+        outputLinkUrls: editState.outputLinks,
       });
       setPhases(prev => prev.map(p => ({ ...p, tasks: p.tasks.map(t => t.id === updated.id ? { ...t, ...updated } : t) })));
       setSelectedTask({ ...selectedTask, ...updated });
@@ -240,13 +255,12 @@ export default function TimelineSection({ dashboard, userRole, isAdmin = false }
     const msg = hasTasks
       ? (ar ? `سيتم حذف المرحلة و${phase!.tasks.length} مهمة. هل أنت متأكد؟` : `This will delete the phase and ${phase!.tasks.length} task(s). Confirm?`)
       : (ar ? "حذف هذه المرحلة؟" : "Delete this phase?");
-    if (!window.confirm(msg)) { setConfirmDeletePhaseId(null); return; }
+    if (!window.confirm(msg)) return;
     try {
       await deleteDashboardPhase(dashboard.id, phaseId);
       setPhases(prev => prev.filter(p => p.id !== phaseId));
       if (selectedTask && phase?.tasks.some(t => t.id === selectedTask.id)) setSelectedTask(null);
     } catch { alert(ar ? "تعذّر الحذف" : "Failed to delete"); }
-    setConfirmDeletePhaseId(null);
   }
 
   async function movePhase(index: number, dir: -1 | 1) {
@@ -525,11 +539,29 @@ export default function TimelineSection({ dashboard, userRole, isAdmin = false }
               {/* Assignee + due date */}
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
                 <div>
-                  <div style={label}>{ar ? "المسؤول" : "Assignee"}</div>
+                  <div style={label}>{ar ? "المسؤول (عضو الفريق)" : "Assigned Member"}</div>
                   {editMode && editState ? (
-                    <input value={editState.assigneeName} onChange={e => setField("assigneeName", e.target.value)} placeholder={ar ? "اسم المسؤول" : "Assignee name"} style={input} />
+                    <select value={editState.assignedUserId ?? ""} onChange={e => {
+                      const uid = e.target.value ? Number(e.target.value) : null;
+                      const member = members.find(m => m.userId === uid);
+                      setField("assignedUserId", uid);
+                      if (member?.name) setField("assigneeName", member.name);
+                    }} style={input}>
+                      <option value="">{ar ? "— اختر عضوًا —" : "— Select member —"}</option>
+                      {members.map(m => (
+                        <option key={m.userId} value={m.userId!}>{m.name ?? m.email ?? String(m.userId)}{m.positionTitle ? ` (${ar ? m.positionTitle : m.positionTitleEn})` : ""}</option>
+                      ))}
+                    </select>
                   ) : (
-                    <span style={{ fontSize: "0.88rem", color: "var(--k-fg)" }}>{selectedTask.assigneeName ?? (ar ? "—" : "—")}</span>
+                    <span style={{ fontSize: "0.88rem", color: "var(--k-fg)" }}>
+                      {(() => {
+                        if (selectedTask.assignedUserId) {
+                          const m = members.find(x => x.userId === selectedTask.assignedUserId);
+                          return m ? (m.name ?? m.email ?? String(m.userId)) : selectedTask.assigneeName ?? "—";
+                        }
+                        return selectedTask.assigneeName ?? "—";
+                      })()}
+                    </span>
                   )}
                 </div>
                 <div>
