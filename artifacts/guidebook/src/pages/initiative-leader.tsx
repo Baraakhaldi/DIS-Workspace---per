@@ -4,7 +4,7 @@ import { useLocation } from "wouter";
 export default function InitiativeLeaderPage() {
   const [, navigate] = useLocation();
   useEffect(() => {
-    navigate("/guidebook", { replace: true });
+    navigate("/", { replace: true });
   }, []);
   return null;
 }
