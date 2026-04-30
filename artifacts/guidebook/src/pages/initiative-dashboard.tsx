@@ -245,76 +245,103 @@ export default function InitiativeDashboardPage() {
 
   return (
     <div dir={dir} style={{ minHeight: "100vh", background: "var(--k-bg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", display: "flex", flexDirection: "column" }}>
-      <header style={{ background: "var(--k-bg-2)", borderBottom: "1px solid var(--k-divider)", padding: "0.75rem 1.5rem", display: "flex", alignItems: "center", gap: "1rem", position: "sticky", top: 0, zIndex: 50 }}>
-        <button
-          onClick={() => setSidebarOpen(o => !o)}
-          style={{ ...btnBase, background: "none", border: "none", padding: "0.4rem", color: "var(--k-fg-muted)", display: "flex", alignItems: "center" }}
-          aria-label="Toggle menu"
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
-          </svg>
-        </button>
-        <span style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800, fontSize: "1rem", color: "var(--k-fg)", flex: 1 }}>
-          {dashboard.initiativeName}
-        </span>
-        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+      <header dir="ltr" style={{
+        background: "var(--k-nav-bg)",
+        backdropFilter: "blur(24px)",
+        WebkitBackdropFilter: "blur(24px)",
+        borderBottom: "1px solid var(--k-nav-border)",
+        padding: "0.7rem 1.25rem",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        position: "sticky",
+        top: 0,
+        zIndex: 50,
+      }}>
+        {/* Left: theme + language */}
+        <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", flexShrink: 0 }}>
           <ThemeToggle />
           <LanguageToggle />
-          {!isAdmin && userSession && (() => {
+        </div>
+
+        {/* Center: initiative name — absolutely centered */}
+        <span style={{
+          position: "absolute",
+          left: "50%",
+          transform: "translateX(-50%)",
+          fontFamily: "'KFUPM Display', sans-serif",
+          fontWeight: 800,
+          fontSize: "0.95rem",
+          color: "var(--k-fg)",
+          whiteSpace: "nowrap",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          maxWidth: "40%",
+          pointerEvents: "none",
+        }}>
+          {dashboard.initiativeName}
+        </span>
+
+        {/* Right: avatar + burger */}
+        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexShrink: 0 }}>
+          {/* Avatar — users go to /user, admins go to /admin/dashboard/initiatives */}
+          {isAdmin ? (
+            <button
+              onClick={() => setLocation("/admin/dashboard/initiatives")}
+              title={lang === "ar" ? "لوحة الإدارة" : "Admin Panel"}
+              style={{ ...btnBase, background: "none", border: "none", padding: 0, display: "flex", alignItems: "center", justifyContent: "center" }}
+            >
+              <div style={{
+                width: 36, height: 36, borderRadius: "50%",
+                background: "var(--k-c-amber-bg)",
+                border: "1.5px solid var(--k-c-amber-border)",
+                display: "flex", alignItems: "center", justifyContent: "center",
+                flexShrink: 0,
+              }}>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                  <path d="M8 1.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5zM3.5 13c0-2.485 2.015-4.5 4.5-4.5s4.5 2.015 4.5 4.5" stroke="var(--k-c-amber)" strokeWidth="1.4" strokeLinecap="round"/>
+                  <circle cx="13" cy="4" r="2" fill="var(--k-c-amber)"/>
+                </svg>
+              </div>
+            </button>
+          ) : userSession ? (() => {
             const imgSrc = resolveAvatarUrl(userSession.avatarUrl);
-            const initial = getDisplayInitial(userSession);
             return (
               <button
-                onClick={() => setLocation("/user/profile")}
+                onClick={() => setLocation("/user")}
                 title={getDisplayName(userSession)}
-                style={{
-                  ...btnBase,
-                  background: "none",
-                  border: "none",
-                  padding: 0,
-                  width: 34,
-                  height: 34,
-                  borderRadius: "50%",
-                  overflow: "hidden",
-                  flexShrink: 0,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
+                style={{ ...btnBase, background: "none", border: "none", padding: 0, display: "flex", alignItems: "center", justifyContent: "center" }}
               >
                 {imgSrc ? (
-                  <img src={imgSrc} alt={getDisplayName(userSession)} style={{ width: 34, height: 34, borderRadius: "50%", objectFit: "cover", display: "block" }} />
+                  <img src={imgSrc} alt={getDisplayName(userSession)}
+                    style={{ width: 36, height: 36, borderRadius: "50%", objectFit: "cover", flexShrink: 0, border: "1.5px solid var(--k-teal-30)" }} />
                 ) : (
                   <div style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: "50%",
+                    width: 36, height: 36, borderRadius: "50%",
                     background: "var(--k-teal-18)",
-                    border: "1.5px solid var(--k-teal-45)",
-                    color: "var(--k-teal)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: "0.82rem",
-                    fontWeight: 700,
-                    fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                    border: "1.5px solid var(--k-teal-30)",
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    flexShrink: 0,
+                    fontFamily: "'KFUPM Display', sans-serif",
+                    fontWeight: 800, fontSize: "0.9rem", color: "var(--k-teal)",
                   }}>
-                    {initial}
+                    {getDisplayInitial(userSession)}
                   </div>
                 )}
               </button>
             );
-          })()}
-          {isAdmin ? (
-            <button onClick={() => setLocation("/admin/dashboard/initiatives")} style={{ ...btnBase, background: "none", border: "1px solid var(--k-border)", padding: "0.35rem 0.8rem", color: "var(--k-fg-muted)", fontSize: "0.78rem", borderRadius: "0.5rem" }}>
-              {lang === "ar" ? "← لوحة الإدارة" : "← Admin Panel"}
-            </button>
-          ) : (
-            <button onClick={() => setLocation("/user")} style={{ ...btnBase, background: "none", border: "none", padding: "0.4rem 0.8rem", color: "var(--k-fg-muted)", fontSize: "0.82rem" }}>
-              ← الرئيسية
-            </button>
-          )}
+          })() : null}
+
+          {/* Burger — toggles sidebar */}
+          <button
+            onClick={() => setSidebarOpen(o => !o)}
+            style={{ ...btnBase, background: "none", border: "none", padding: "0.4rem", color: "var(--k-fg-muted)", display: "flex", alignItems: "center" }}
+            aria-label="Toggle menu"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+            </svg>
+          </button>
         </div>
       </header>
 
