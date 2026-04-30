@@ -204,6 +204,21 @@ export async function fetchUserByEmail(email: string): Promise<ApiUser> {
   return json<ApiUser>(await fetch(`${BASE}/users/by-email?email=${encodeURIComponent(email)}`));
 }
 
+export interface ApiUserPublic {
+  id: number;
+  firstName: string;
+  lastName: string;
+  firstNameEn: string;
+  lastNameEn: string;
+  email: string;
+}
+
+export async function lookupUserByEmail(email: string): Promise<ApiUserPublic> {
+  return json<ApiUserPublic>(await fetch(`${BASE}/users/by-email/${encodeURIComponent(email)}`, {
+    headers: { "x-user-token": getUserToken() },
+  }));
+}
+
 export interface CreateUserPayload {
   firstName: string;
   lastName: string;
@@ -641,6 +656,274 @@ export async function updateFinanceEntry(dashboardId: number, entryId: number, p
       method: "PATCH",
       headers: { "Content-Type": "application/json", "x-user-token": getUserToken() },
       body: JSON.stringify(payload),
+    }),
+  );
+}
+
+// ─── Team Positions ─────────────────────────────────────────────────────────
+
+export interface ApiTeamPosition {
+  id: number;
+  dashboardId: number;
+  title: string;
+  titleEn: string;
+  layer: number;
+  parentId: number | null;
+  order: number;
+  trackKey: string | null;
+  assignedUserId: number | null;
+  assignedNameOverride: string | null;
+  assignedUserName: string | null;
+  assignedUserEmail: string | null;
+  createdAt: string;
+}
+
+export async function fetchTeamPositions(dashboardId: number): Promise<ApiTeamPosition[]> {
+  return json<ApiTeamPosition[]>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/team`, {
+      headers: { "x-user-token": getUserToken() },
+    }),
+  );
+}
+
+export async function createTeamPosition(dashboardId: number, payload: {
+  title: string; titleEn?: string; layer: number; parentId?: number; order?: number; assignedNameOverride?: string; trackKey?: string;
+}): Promise<ApiTeamPosition> {
+  return json<ApiTeamPosition>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/team/positions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-user-token": getUserToken() },
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export async function updateTeamPosition(dashboardId: number, positionId: number, payload: {
+  email?: string;
+  assignedUserId?: number | null;
+  assignedNameOverride?: string | null;
+  title?: string;
+  titleEn?: string;
+  layer?: number;
+  order?: number;
+  trackKey?: string | null;
+}): Promise<ApiTeamPosition> {
+  return json<ApiTeamPosition>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/team/positions/${positionId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-user-token": getUserToken() },
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export async function deleteTeamPosition(dashboardId: number, positionId: number): Promise<void> {
+  const res = await fetch(`${BASE}/initiative-dashboard/${dashboardId}/team/positions/${positionId}`, {
+    method: "DELETE",
+    headers: { "x-user-token": getUserToken() },
+  });
+  if (!res.ok) throw new Error(await res.text());
+}
+
+// ─── Initiative Logs ─────────────────────────────────────────────────────────
+
+export interface ApiInitiativeLog {
+  id: number;
+  dashboardId: number;
+  actorUserId: number | null;
+  action: string;
+  category: string;
+  detail: string;
+  createdAt: string;
+  actorName: string | null;
+  actorEmail: string | null;
+}
+
+export async function fetchDashboardLogs(dashboardId: number, type?: string): Promise<ApiInitiativeLog[]> {
+  const url = type
+    ? `${BASE}/initiative-dashboard/${dashboardId}/logs?type=${encodeURIComponent(type)}`
+    : `${BASE}/initiative-dashboard/${dashboardId}/logs`;
+  return json<ApiInitiativeLog[]>(
+    await fetch(url, {
+      headers: { "x-user-token": getUserToken() },
+    }),
+  );
+}
+
+// ─── Admin Initiative Dashboards ─────────────────────────────────────────────
+
+export interface ApiAdminInitiativeDashboard {
+  id: number;
+  slug: string;
+  type: string;
+  initiativeName: string;
+  initiativeStatus: string;
+  leaderName: string;
+  leaderEmail: string;
+  trackCount: number;
+  lastLogAt: string | null;
+  createdAt: string;
+}
+
+export async function fetchAdminInitiativeDashboards(): Promise<ApiAdminInitiativeDashboard[]> {
+  return json<ApiAdminInitiativeDashboard[]>(
+    await fetch(`${BASE}/admin/initiative-dashboards`, {
+      headers: { "x-admin-token": getAdminToken() },
+    }),
+  );
+}
+
+export interface ApiAdminDashboardPhase {
+  id: number;
+  name: string;
+  nameEn: string;
+  startDate: string;
+  endDate: string;
+  status: string;
+  order: number;
+}
+
+export interface ApiAdminDashboardDetail {
+  id: number;
+  slug: string;
+  type: string;
+  tracks: string[];
+  trackCount: number;
+  setupComplete: boolean;
+  adminNotes: string;
+  editingLocked: boolean;
+  reviewedAt: string | null;
+  adminRejected: boolean;
+  adminRejectionReason: string | null;
+  createdAt: string;
+  initiativeName: string;
+  initiativeStatus: string;
+  initiativeBudget: string;
+  leaderName: string;
+  leaderEmail: string;
+  phases: ApiAdminDashboardPhase[];
+}
+
+export async function fetchDashboardBySlugAdmin(slug: string): Promise<ApiAdminDashboardDetail> {
+  return json<ApiAdminDashboardDetail>(
+    await fetch(`${BASE}/admin/initiative-dashboards/by-slug/${encodeURIComponent(slug)}`, {
+      headers: { "x-admin-token": getAdminToken() },
+    }),
+  );
+}
+
+export async function adminUpdateInitiativeStatus(dashboardId: number, status: string): Promise<{ initiativeStatus: string }> {
+  return json(
+    await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/status`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+      body: JSON.stringify({ status }),
+    }),
+  );
+}
+
+export async function adminAddSupervisionNote(dashboardId: number, note: string): Promise<{ adminNotes: string }> {
+  return json(
+    await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/notes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+      body: JSON.stringify({ note }),
+    }),
+  );
+}
+
+export async function adminToggleLock(dashboardId: number, locked: boolean): Promise<{ editingLocked: boolean }> {
+  return json(
+    await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/lock`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+      body: JSON.stringify({ locked }),
+    }),
+  );
+}
+
+export async function adminMarkReviewed(dashboardId: number): Promise<{ reviewedAt: string }> {
+  return json(
+    await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/mark-reviewed`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+      body: JSON.stringify({}),
+    }),
+  );
+}
+
+export async function adminApproveFiance(dashboardId: number, entryId: number): Promise<ApiFinanceEntry> {
+  return json<ApiFinanceEntry>(
+    await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/finance/${entryId}/approve`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+      body: JSON.stringify({}),
+    }),
+  );
+}
+
+export async function adminRejectFinance(dashboardId: number, entryId: number, reason: string): Promise<ApiFinanceEntry> {
+  return json<ApiFinanceEntry>(
+    await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/finance/${entryId}/reject`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+      body: JSON.stringify({ reason }),
+    }),
+  );
+}
+
+export async function adminRejectInitiative(dashboardId: number, reason: string): Promise<{ adminRejected: boolean; adminRejectionReason: string | null; reviewedAt: string | null }> {
+  return json(
+    await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/reject`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+      body: JSON.stringify({ reason }),
+    }),
+  );
+}
+
+export interface ApiTeamMember {
+  positionId: number;
+  positionTitle: string;
+  positionTitleEn: string;
+  trackKey: string | null;
+  userId: number | null;
+  email: string | null;
+  name: string | null;
+  layer: number;
+}
+
+export async function fetchTeamMembers(dashboardId: number): Promise<ApiTeamMember[]> {
+  return json<ApiTeamMember[]>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/team/members`, {
+      headers: { "x-user-token": getUserToken() },
+    }),
+  );
+}
+
+export async function fetchDashboardFinanceAdmin(dashboardId: number): Promise<ApiFinanceEntry[]> {
+  return json<ApiFinanceEntry[]>(
+    await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/finance`, {
+      headers: { "x-admin-token": getAdminToken() },
+    }),
+  );
+}
+
+export async function fetchTeamPositionsAdmin(dashboardId: number): Promise<ApiTeamPosition[]> {
+  return json<ApiTeamPosition[]>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/team`, {
+      headers: { "x-admin-token": getAdminToken() },
+    }),
+  );
+}
+
+export async function fetchDashboardLogsAdmin(dashboardId: number, type?: string): Promise<ApiInitiativeLog[]> {
+  const url = type
+    ? `${BASE}/initiative-dashboard/${dashboardId}/logs?type=${encodeURIComponent(type)}`
+    : `${BASE}/initiative-dashboard/${dashboardId}/logs`;
+  return json<ApiInitiativeLog[]>(
+    await fetch(url, {
+      headers: { "x-admin-token": getAdminToken() },
     }),
   );
 }

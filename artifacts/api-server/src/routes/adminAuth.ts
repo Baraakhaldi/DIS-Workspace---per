@@ -67,6 +67,11 @@ export function requireRole(...roles: AdminRole[]) {
   };
 }
 
+export function lookupAdminSession(token: unknown): AdminSession | undefined {
+  if (typeof token !== "string") return undefined;
+  return sessions.get(token);
+}
+
 router.post("/admin/auth", async (req, res) => {
   const { username, password } = (req.body ?? {}) as Record<string, unknown>;
   if (typeof username !== "string" || typeof password !== "string") {
