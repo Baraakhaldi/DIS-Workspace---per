@@ -260,7 +260,7 @@ export default function ChatSection({ dashboard, userRole }: ChatSectionProps) {
   };
 
   if (sessionExpired) {
-    const signInPath = userRole === "admin" ? "/admin/login" : "/sign-in";
+    const signInPath = userRole === "admin" ? "/admin" : "/sign-in";
     return (
       <div style={{
         display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
