@@ -329,6 +329,7 @@ export default function InitiativeDashboardPage() {
             <TimelineSection
               dashboard={dashboard}
               userRole={dashboard.userRole ?? "member"}
+              isAdmin={["admin", "super_admin"].includes(getAdminRole())}
             />
           )}
 

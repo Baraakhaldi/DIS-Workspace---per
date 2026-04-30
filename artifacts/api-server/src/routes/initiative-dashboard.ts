@@ -497,24 +497,34 @@ router.get("/initiative-dashboard/:dashboardId/phases", async (req: AuthedReques
   }
 });
 
-router.post("/initiative-dashboard/:dashboardId/phases", requireUserAuth, async (req: AuthedRequest, res: Response) => {
-  const session = req.userSession!;
+router.post("/initiative-dashboard/:dashboardId/phases", async (req: AuthedRequest, res: Response) => {
+  const token = req.headers["x-user-token"];
+  const adminToken = req.headers["x-admin-token"];
+  const userSession = lookupUserSession(token);
+  const adminSession = lookupAdminSession(adminToken);
   const dashboardId = Number(req.params.dashboardId);
   if (!Number.isInteger(dashboardId) || dashboardId <= 0) { res.status(400).json({ error: "Invalid dashboardId" }); return; }
 
   try {
-    const member = await getDashboardMembership(dashboardId, session.userId);
-    if (!member) {
-      const dashRows = await db.select().from(initiativeDashboardsTable).where(eq(initiativeDashboardsTable.id, dashboardId)).limit(1);
-      const initiative = dashRows[0] ? await db.select().from(initiativesTable).where(eq(initiativesTable.id, dashRows[0].initiativeId)).limit(1) : [];
-      if (!initiative[0] || initiative[0].userId !== session.userId) { res.status(403).json({ error: "Forbidden" }); return; }
-    } else if (member.role !== "leader") {
-      res.status(403).json({ error: "Only leaders can add phases" });
-      return;
+    let actorUserId: number | null = null;
+    if (adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin")) {
+      actorUserId = adminSession.userId ?? null;
+    } else if (userSession) {
+      const member = await getDashboardMembership(dashboardId, userSession.userId);
+      if (!member) {
+        const dashRows = await db.select().from(initiativeDashboardsTable).where(eq(initiativeDashboardsTable.id, dashboardId)).limit(1);
+        const initiative = dashRows[0] ? await db.select().from(initiativesTable).where(eq(initiativesTable.id, dashRows[0].initiativeId)).limit(1) : [];
+        if (!initiative[0] || initiative[0].userId !== userSession.userId) { res.status(403).json({ error: "Forbidden" }); return; }
+      } else if (member.role !== "leader") {
+        res.status(403).json({ error: "Only leaders can add phases" }); return;
+      }
+      if (!await assertNotLocked(dashboardId, res)) return;
+      actorUserId = userSession.userId;
+    } else {
+      res.status(401).json({ error: "Unauthorized" }); return;
     }
-    if (!await assertNotLocked(dashboardId, res)) return;
 
-    const { name, nameEn, startDate, endDate, status, trackKey, order } = (req.body ?? {}) as Record<string, unknown>;
+    const { name, nameEn, description, startDate, endDate, status, trackKey, order } = (req.body ?? {}) as Record<string, unknown>;
     if (!name || typeof name !== "string") { res.status(400).json({ error: "name required" }); return; }
 
     const existingPhases = await db.select({ id: initiativePhasesTable.id }).from(initiativePhasesTable).where(eq(initiativePhasesTable.dashboardId, dashboardId));
@@ -522,6 +532,7 @@ router.post("/initiative-dashboard/:dashboardId/phases", requireUserAuth, async 
       dashboardId,
       name: String(name),
       nameEn: typeof nameEn === "string" ? nameEn : "",
+      description: typeof description === "string" ? description : "",
       startDate: typeof startDate === "string" ? startDate : "",
       endDate: typeof endDate === "string" ? endDate : "",
       status: typeof status === "string" ? status : "upcoming",
@@ -531,9 +542,10 @@ router.post("/initiative-dashboard/:dashboardId/phases", requireUserAuth, async 
 
     await db.insert(initiativeLogsTable).values({
       dashboardId,
-      actorUserId: session.userId,
+      actorUserId,
       action: "phase_created",
       detail: JSON.stringify({ phaseId: inserted.id, name }),
+      category: "global",
     });
 
     res.json({ ...inserted, createdAt: inserted.createdAt.toISOString(), tasks: [] });
@@ -543,20 +555,32 @@ router.post("/initiative-dashboard/:dashboardId/phases", requireUserAuth, async 
   }
 });
 
-router.patch("/initiative-dashboard/:dashboardId/phases/:phaseId", requireUserAuth, async (req: AuthedRequest, res: Response) => {
-  const session = req.userSession!;
+router.patch("/initiative-dashboard/:dashboardId/phases/:phaseId", async (req: AuthedRequest, res: Response) => {
+  const token = req.headers["x-user-token"];
+  const adminToken = req.headers["x-admin-token"];
+  const userSession = lookupUserSession(token);
+  const adminSession = lookupAdminSession(adminToken);
   const dashboardId = Number(req.params.dashboardId);
   const phaseId = Number(req.params.phaseId);
 
   try {
-    const member = await getDashboardMembership(dashboardId, session.userId);
-    if (!member || member.role !== "leader") { res.status(403).json({ error: "Only leaders can update phases" }); return; }
-    if (!await assertNotLocked(dashboardId, res)) return;
+    let actorUserId: number | null = null;
+    if (adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin")) {
+      actorUserId = adminSession.userId ?? null;
+    } else if (userSession) {
+      const member = await getDashboardMembership(dashboardId, userSession.userId);
+      if (!member || member.role !== "leader") { res.status(403).json({ error: "Only leaders can update phases" }); return; }
+      if (!await assertNotLocked(dashboardId, res)) return;
+      actorUserId = userSession.userId;
+    } else {
+      res.status(401).json({ error: "Unauthorized" }); return;
+    }
 
-    const { name, nameEn, startDate, endDate, status, trackKey, order } = (req.body ?? {}) as Record<string, unknown>;
+    const { name, nameEn, description, startDate, endDate, status, trackKey, order } = (req.body ?? {}) as Record<string, unknown>;
     const updateData: Partial<typeof initiativePhasesTable.$inferInsert> = {};
     if (typeof name === "string") updateData.name = name;
     if (typeof nameEn === "string") updateData.nameEn = nameEn;
+    if (typeof description === "string") updateData.description = description;
     if (typeof startDate === "string") updateData.startDate = startDate;
     if (typeof endDate === "string") updateData.endDate = endDate;
     if (typeof status === "string") updateData.status = status;
@@ -572,9 +596,10 @@ router.patch("/initiative-dashboard/:dashboardId/phases/:phaseId", requireUserAu
 
     await db.insert(initiativeLogsTable).values({
       dashboardId,
-      actorUserId: session.userId,
+      actorUserId,
       action: "phase_updated",
       detail: JSON.stringify({ phaseId, ...updateData }),
+      category: "global",
     });
 
     res.json({ ...updated, createdAt: updated.createdAt.toISOString() });
@@ -667,8 +692,8 @@ router.patch("/initiative-dashboard/:dashboardId/tasks/:taskId", async (req: Aut
     } else if (userSession) {
       const member = await getDashboardMembership(dashboardId, userSession.userId);
       if (!member) { res.status(403).json({ error: "Forbidden" }); return; }
-      if (member.role !== "leader" && member.role !== "track_lead") {
-        res.status(403).json({ error: "Only leaders and track leads can update tasks" }); return;
+      if (member.role !== "leader") {
+        res.status(403).json({ error: "Only initiative leaders can update task details" }); return;
       }
       if (!await assertNotLocked(dashboardId, res)) return;
       actorUserId = userSession.userId;
@@ -742,8 +767,8 @@ router.delete("/initiative-dashboard/:dashboardId/tasks/:taskId", async (req: Au
       actorUserId = adminSession.userId ?? null;
     } else if (userSession) {
       const member = await getDashboardMembership(dashboardId, userSession.userId);
-      if (!member || (member.role !== "leader" && member.role !== "track_lead")) {
-        res.status(403).json({ error: "Only leaders or track leads can delete tasks" }); return;
+      if (!member || member.role !== "leader") {
+        res.status(403).json({ error: "Only initiative leaders can delete tasks" }); return;
       }
       if (!await assertNotLocked(dashboardId, res)) return;
       actorUserId = userSession.userId;
