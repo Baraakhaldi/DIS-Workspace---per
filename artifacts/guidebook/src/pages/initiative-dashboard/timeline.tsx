@@ -45,10 +45,11 @@ const TASK_STATUS_CONFIG = {
 interface TimelineProps {
   dashboard: ApiInitiativeDashboard;
   userRole: string;
+  isAdmin?: boolean;
 }
 
 interface PhaseFormState {
-  name: string; nameEn: string; startDate: string; endDate: string; status: string; trackKey: string;
+  name: string; nameEn: string; description: string; startDate: string; endDate: string; status: string; trackKey: string;
 }
 
 interface TaskFormState {
@@ -63,7 +64,7 @@ interface TaskEditState {
   outputDescription: string; outputFiles: FileAttachment[]; outputLinks: LinkAttachment[];
 }
 
-const emptyPhaseForm = (): PhaseFormState => ({ name: "", nameEn: "", startDate: "", endDate: "", status: "upcoming", trackKey: "" });
+const emptyPhaseForm = (): PhaseFormState => ({ name: "", nameEn: "", description: "", startDate: "", endDate: "", status: "upcoming", trackKey: "" });
 const emptyTaskForm = (phaseId: number): TaskFormState => ({ phaseId, title: "", titleEn: "", description: "", status: "pending", assigneeName: "", trackKey: "", dueDate: "" });
 
 function parseFiles(raw: string): FileAttachment[] { try { return JSON.parse(raw) as FileAttachment[]; } catch { return []; } }
@@ -81,7 +82,7 @@ function taskToEditState(task: ApiInitiativeTask): TaskEditState {
   };
 }
 
-export default function TimelineSection({ dashboard, userRole }: TimelineProps) {
+export default function TimelineSection({ dashboard, userRole, isAdmin = false }: TimelineProps) {
   const { lang } = useLanguage();
   const ar = lang === "ar";
 
@@ -115,8 +116,9 @@ export default function TimelineSection({ dashboard, userRole }: TimelineProps) 
 
   const panelRef = useRef<HTMLDivElement>(null);
 
-  const canAdd = canAddPhase(userRole);
-  const canEdit = canManageTimeline(userRole);
+  const canAddOrAdmin = canAddPhase(userRole) || isAdmin;
+  const canEditFull = canAddPhase(userRole) || isAdmin;
+  const canManage = canManageTimeline(userRole) || isAdmin;
 
   useEffect(() => {
     fetchDashboardPhases(dashboard.id)
@@ -212,6 +214,7 @@ export default function TimelineSection({ dashboard, userRole }: TimelineProps) 
     try {
       const created = await createDashboardPhase(dashboard.id, {
         name: phaseForm.name, nameEn: phaseForm.nameEn,
+        description: phaseForm.description || undefined,
         startDate: phaseForm.startDate, endDate: phaseForm.endDate,
         status: phaseForm.status, trackKey: phaseForm.trackKey || undefined,
         order: phases.length + 1,
@@ -306,7 +309,7 @@ export default function TimelineSection({ dashboard, userRole }: TimelineProps) 
             {ar ? "مراحل وجدول الفعالية" : "Event Phases & Schedule"}
           </h2>
         </div>
-        {canAdd && (
+        {canAddOrAdmin && (
           <button onClick={() => { setShowPhaseModal(true); setPhaseForm(emptyPhaseForm()); setPhaseError(""); }}
             style={{ ...btnBase, padding: "0.6rem 1.2rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", color: "var(--k-teal)", fontSize: "0.88rem" }}>
             + {ar ? "إضافة مرحلة" : "Add Phase"}
@@ -319,7 +322,7 @@ export default function TimelineSection({ dashboard, userRole }: TimelineProps) 
         <div style={{ textAlign: "center", padding: "3rem", color: "var(--k-fg-muted)", background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", borderRadius: "1rem" }}>
           <div style={{ fontSize: "2rem", marginBottom: "0.75rem" }}>📅</div>
           <div style={{ fontWeight: 600 }}>{ar ? "لا توجد مراحل بعد" : "No phases yet"}</div>
-          {canAdd && <div style={{ fontSize: "0.84rem", marginTop: "0.5rem" }}>{ar ? "أضف أول مرحلة للجدول الزمني" : "Add the first phase to the timeline"}</div>}
+          {canAddOrAdmin && <div style={{ fontSize: "0.84rem", marginTop: "0.5rem" }}>{ar ? "أضف أول مرحلة للجدول الزمني" : "Add the first phase to the timeline"}</div>}
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
@@ -379,7 +382,7 @@ export default function TimelineSection({ dashboard, userRole }: TimelineProps) 
                         <span style={{ fontSize: "0.72rem", fontWeight: 600, padding: "0.2rem 0.65rem", borderRadius: "999px", background: sc.bg, color: sc.color, border: `1px solid ${sc.border}` }}>{ar ? sc.ar : sc.en}</span>
 
                         {/* Phase controls */}
-                        {canAdd && !isRenaming && (
+                        {canAddOrAdmin && !isRenaming && (
                           <div style={{ display: "flex", gap: "0.2rem" }} onClick={e => e.stopPropagation()}>
                             <button title={ar ? "تعديل الاسم" : "Rename"} onClick={() => { setRenamingPhaseId(phase.id); setRenameValue(phase.name); }}
                               style={{ ...btnBase, padding: "0.2rem 0.4rem", background: "transparent", border: "1px solid var(--k-border)", color: "var(--k-fg-faint)", fontSize: "0.72rem" }}>✎</button>
@@ -425,7 +428,7 @@ export default function TimelineSection({ dashboard, userRole }: TimelineProps) 
                                   </div>
                                   <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                                     <span style={{ fontSize: "0.72rem", fontWeight: 600, color: tsc.color }}>● {ar ? tsc.ar : tsc.en}</span>
-                                    {canEdit && (
+                                    {canManage && (
                                       <select value={task.status}
                                         onChange={e => { e.stopPropagation(); handleQuickStatus(task, e.target.value); }}
                                         disabled={updatingTaskId === task.id}
@@ -442,7 +445,7 @@ export default function TimelineSection({ dashboard, userRole }: TimelineProps) 
                             })}
                           </div>
                         )}
-                        {canEdit && (
+                        {canManage && (
                           <button onClick={() => { setTaskForm(emptyTaskForm(phase.id)); setTaskError(""); setShowTaskModal(true); }}
                             style={{ ...btnBase, marginTop: "0.75rem", padding: "0.45rem 0.9rem", background: "transparent", border: "1px dashed var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.82rem", borderRadius: "0.5rem" }}>
                             + {ar ? "إضافة مهمة" : "Add Task"}
@@ -645,7 +648,7 @@ export default function TimelineSection({ dashboard, userRole }: TimelineProps) 
                     {ar ? "إلغاء" : "Cancel"}
                   </button>
                 </>
-              ) : canEdit ? (
+              ) : canEditFull ? (
                 <>
                   <button onClick={startEdit} style={{ ...btnBase, padding: "0.6rem 1.25rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", color: "var(--k-teal)", fontSize: "0.88rem" }}>
                     ✎ {ar ? "تعديل" : "Edit"}
@@ -679,6 +682,10 @@ export default function TimelineSection({ dashboard, userRole }: TimelineProps) 
               <div style={{ gridColumn: "1/-1" }}>
                 <label style={{ ...label }}>{ar ? "الاسم (إنجليزي)" : "Name (English)"}</label>
                 <input style={input} value={phaseForm.nameEn} onChange={e => setPhaseForm(f => ({ ...f, nameEn: e.target.value }))} placeholder="Planning Phase" />
+              </div>
+              <div style={{ gridColumn: "1/-1" }}>
+                <label style={{ ...label }}>{ar ? "الوصف" : "Description"}</label>
+                <textarea style={{ ...input, resize: "vertical" }} rows={2} value={phaseForm.description} onChange={e => setPhaseForm(f => ({ ...f, description: e.target.value }))} placeholder={ar ? "وصف مختصر للمرحلة…" : "Brief description of this phase…"} />
               </div>
               <div>
                 <label style={{ ...label }}>{ar ? "تاريخ البداية" : "Start Date"}</label>

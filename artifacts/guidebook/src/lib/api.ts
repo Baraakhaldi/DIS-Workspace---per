@@ -600,25 +600,25 @@ export async function fetchDashboardPhases(dashboardId: number): Promise<ApiInit
 }
 
 export async function createDashboardPhase(dashboardId: number, payload: {
-  name: string; nameEn?: string; startDate?: string; endDate?: string;
+  name: string; nameEn?: string; description?: string; startDate?: string; endDate?: string;
   status?: string; trackKey?: string; order?: number;
 }): Promise<ApiInitiativePhase> {
   return json<ApiInitiativePhase>(
     await fetch(`${BASE}/initiative-dashboard/${dashboardId}/phases`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-user-token": getUserToken() },
+      headers: { "Content-Type": "application/json", "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
       body: JSON.stringify(payload),
     }),
   );
 }
 
 export async function updateDashboardPhase(dashboardId: number, phaseId: number, payload: Partial<{
-  name: string; nameEn: string; startDate: string; endDate: string; status: string; trackKey: string; order: number;
+  name: string; nameEn: string; description: string; startDate: string; endDate: string; status: string; trackKey: string; order: number;
 }>): Promise<ApiInitiativePhase> {
   return json<ApiInitiativePhase>(
     await fetch(`${BASE}/initiative-dashboard/${dashboardId}/phases/${phaseId}`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json", "x-user-token": getUserToken() },
+      headers: { "Content-Type": "application/json", "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
       body: JSON.stringify(payload),
     }),
   );
