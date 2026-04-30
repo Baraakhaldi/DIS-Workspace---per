@@ -186,10 +186,10 @@ export default function TimelineSection({ dashboard, userRole, isAdmin = false }
         dueDate: editState.dueDate || undefined,
         notes: editState.notes,
         inputFileUrls: editState.inputFiles,
-        inputLinkUrls: editState.inputLinks,
+        inputLinkUrls: editState.inputLinks as unknown as import("@/lib/api").FileAttachment[],
         outputDescription: editState.outputDescription,
         outputFileUrls: editState.outputFiles,
-        outputLinkUrls: editState.outputLinks,
+        outputLinkUrls: editState.outputLinks as unknown as import("@/lib/api").FileAttachment[],
       });
       setPhases(prev => prev.map(p => ({ ...p, tasks: p.tasks.map(t => t.id === updated.id ? { ...t, ...updated } : t) })));
       setSelectedTask({ ...selectedTask, ...updated });

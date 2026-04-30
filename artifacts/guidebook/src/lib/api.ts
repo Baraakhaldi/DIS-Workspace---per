@@ -1014,3 +1014,51 @@ export async function deleteInitiativeNote(dashboardId: number, noteId: number):
     }),
   );
 }
+
+// ─── Initiative Chat ──────────────────────────────────────────────────────────
+
+export interface ChatAttachment {
+  label: string;
+  url: string;
+}
+
+export interface ApiChatMessage {
+  id: number;
+  dashboardId: number;
+  senderId: number | null;
+  senderRole: string;
+  senderName: string | null;
+  text: string;
+  attachments: ChatAttachment[];
+  chatDate: string;
+  createdAt: string;
+}
+
+export async function fetchChatMessages(dashboardId: number, date?: string): Promise<ApiChatMessage[]> {
+  const url = date
+    ? `${BASE}/initiative-dashboard/${dashboardId}/chat?date=${encodeURIComponent(date)}`
+    : `${BASE}/initiative-dashboard/${dashboardId}/chat`;
+  return json<ApiChatMessage[]>(
+    await fetch(url, {
+      headers: { "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
+    }),
+  );
+}
+
+export async function fetchChatDates(dashboardId: number): Promise<string[]> {
+  return json<string[]>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/chat/dates`, {
+      headers: { "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
+    }),
+  );
+}
+
+export async function sendChatMessage(dashboardId: number, payload: { text: string; attachments?: ChatAttachment[] }): Promise<ApiChatMessage> {
+  return json<ApiChatMessage>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
+      body: JSON.stringify(payload),
+    }),
+  );
+}
