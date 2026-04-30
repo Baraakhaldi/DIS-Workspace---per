@@ -45,7 +45,12 @@ export function clearAdminToken(): void {
   localStorage.removeItem(ADMIN_USER_ID_KEY);
 }
 
+export class SessionExpiredError extends Error {
+  constructor() { super("session_expired"); this.name = "SessionExpiredError"; }
+}
+
 async function json<T>(res: Response): Promise<T> {
+  if (res.status === 401) throw new SessionExpiredError();
   if (!res.ok) {
     const body = await res.json().catch(() => ({ error: res.statusText }));
     throw new Error(body?.error ?? `HTTP ${res.status}`);
@@ -456,10 +461,6 @@ export async function getMyInitiative(userId: number): Promise<ApiInitiative | n
   if (!res.ok) return null;
   const data = await res.json();
   return data as ApiInitiative | null;
-}
-
-export class SessionExpiredError extends Error {
-  constructor() { super("session_expired"); this.name = "SessionExpiredError"; }
 }
 
 export async function userUpdateInitiative(id: number, payload: { answers?: string; name?: string; description?: string; category?: string; teamSize?: string; budget?: string; fileUrl?: string | null }): Promise<ApiInitiative> {
