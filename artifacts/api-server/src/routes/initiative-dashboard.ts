@@ -11,6 +11,7 @@ import {
   initiativeTeamPositionsTable,
   initiativeNotesTable,
   initiativeChatMessagesTable,
+  initiativeResourcesTable,
   usersTable,
 } from "@workspace/db";
 import { eq, and, inArray, asc, desc, sql } from "drizzle-orm";
@@ -1943,6 +1944,83 @@ router.post("/initiative-dashboard/:dashboardId/chat", async (req: AuthedRequest
     });
   } catch (e) {
     req.log.error({ err: e }, "[POST initiative-dashboard chat]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/initiative-dashboard/:dashboardId/resources", async (req: AuthedRequest, res: Response) => {
+  const dashboardId = Number(req.params.dashboardId);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0) { res.status(400).json({ error: "Invalid dashboardId" }); return; }
+
+  const token = req.headers["x-user-token"];
+  const adminToken = req.headers["x-admin-token"];
+  const session = lookupUserSession(token);
+  const adminSession = lookupAdminSession(adminToken);
+  const isAdminAccess = !!(adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin"));
+
+  if (!session && !isAdminAccess) { res.status(401).json({ error: "Unauthorized" }); return; }
+
+  if (!isAdminAccess && session) {
+    const dashRows = await db.select({ initiativeId: initiativeDashboardsTable.initiativeId })
+      .from(initiativeDashboardsTable).where(eq(initiativeDashboardsTable.id, dashboardId)).limit(1);
+    if (!dashRows[0]) { res.status(404).json({ error: "Dashboard not found" }); return; }
+    const initiative = await db.select({ userId: initiativesTable.userId })
+      .from(initiativesTable).where(eq(initiativesTable.id, dashRows[0].initiativeId)).limit(1);
+    const isSubmitter = initiative[0]?.userId === session.userId;
+    if (!isSubmitter) {
+      const member = await getDashboardMembership(dashboardId, session.userId);
+      if (!member) { res.status(403).json({ error: "Forbidden" }); return; }
+    }
+  }
+
+  try {
+    const rows = await db.select().from(initiativeResourcesTable)
+      .where(eq(initiativeResourcesTable.dashboardId, dashboardId))
+      .orderBy(asc(initiativeResourcesTable.createdAt));
+    res.json(rows.map(r => ({ ...r, createdAt: r.createdAt.toISOString() })));
+  } catch (e) {
+    req.log.error({ err: e }, "[GET initiative-dashboard resources]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/initiative-dashboard/:dashboardId/resources", async (req: AuthedRequest, res: Response) => {
+  const dashboardId = Number(req.params.dashboardId);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0) { res.status(400).json({ error: "Invalid dashboardId" }); return; }
+
+  const adminToken = req.headers["x-admin-token"];
+  const adminSession = lookupAdminSession(adminToken);
+  if (!adminSession || (adminSession.role !== "admin" && adminSession.role !== "super_admin")) {
+    res.status(403).json({ error: "Admin access required" });
+    return;
+  }
+
+  const { title, titleEn, description, category, relatedType, relatedTrack, url, fileRef } =
+    (req.body ?? {}) as Record<string, unknown>;
+
+  if (typeof title !== "string" || !title.trim()) { res.status(400).json({ error: "title required" }); return; }
+  if (typeof category !== "string" || !category.trim()) { res.status(400).json({ error: "category required" }); return; }
+
+  try {
+    const dashRows = await db.select({ id: initiativeDashboardsTable.id })
+      .from(initiativeDashboardsTable).where(eq(initiativeDashboardsTable.id, dashboardId)).limit(1);
+    if (!dashRows[0]) { res.status(404).json({ error: "Dashboard not found" }); return; }
+
+    const [inserted] = await db.insert(initiativeResourcesTable).values({
+      dashboardId,
+      title: title.trim(),
+      titleEn: typeof titleEn === "string" ? titleEn.trim() : "",
+      description: typeof description === "string" ? description.trim() : "",
+      category: category.trim(),
+      relatedType: typeof relatedType === "string" ? relatedType.trim() || null : null,
+      relatedTrack: typeof relatedTrack === "string" ? relatedTrack.trim() || null : null,
+      url: typeof url === "string" ? url.trim() || null : null,
+      fileRef: typeof fileRef === "string" ? fileRef.trim() || null : null,
+    }).returning();
+
+    res.status(201).json({ ...inserted, createdAt: inserted.createdAt.toISOString() });
+  } catch (e) {
+    req.log.error({ err: e }, "[POST initiative-dashboard resources]");
     res.status(500).json({ error: "Internal server error" });
   }
 });
