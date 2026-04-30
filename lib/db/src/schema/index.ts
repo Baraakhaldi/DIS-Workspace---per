@@ -232,3 +232,21 @@ export const initiativeChatMessagesTable = pgTable("initiative_chat_messages", {
 export const insertInitiativeChatMessageSchema = createInsertSchema(initiativeChatMessagesTable).omit({ id: true, createdAt: true });
 export type InsertInitiativeChatMessage = z.infer<typeof insertInitiativeChatMessageSchema>;
 export type InitiativeChatMessage = typeof initiativeChatMessagesTable.$inferSelect;
+
+export const initiativeResourcesTable = pgTable("initiative_resources", {
+  id: serial("id").primaryKey(),
+  dashboardId: integer("dashboard_id").references(() => initiativeDashboardsTable.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  titleEn: text("title_en").notNull().default(""),
+  description: text("description").notNull().default(""),
+  category: text("category").notNull().default("general"),
+  relatedType: text("related_type"),
+  relatedTrack: text("related_track"),
+  url: text("url"),
+  fileRef: text("file_ref"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertInitiativeResourceSchema = createInsertSchema(initiativeResourcesTable).omit({ id: true, createdAt: true });
+export type InsertInitiativeResource = z.infer<typeof insertInitiativeResourceSchema>;
+export type InitiativeResource = typeof initiativeResourcesTable.$inferSelect;

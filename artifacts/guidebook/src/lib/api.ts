@@ -1062,3 +1062,44 @@ export async function sendChatMessage(dashboardId: number, payload: { text: stri
     }),
   );
 }
+
+export interface ApiInitiativeResource {
+  id: number;
+  dashboardId: number | null;
+  title: string;
+  titleEn: string;
+  description: string;
+  category: string;
+  relatedType: string | null;
+  relatedTrack: string | null;
+  url: string | null;
+  fileRef: string | null;
+  createdAt: string;
+}
+
+export async function fetchInitiativeResources(dashboardId: number): Promise<ApiInitiativeResource[]> {
+  return json<ApiInitiativeResource[]>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/resources`, {
+      headers: { "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
+    }),
+  );
+}
+
+export async function createInitiativeResource(dashboardId: number, payload: {
+  title: string;
+  titleEn?: string;
+  description?: string;
+  category: string;
+  relatedType?: string | null;
+  relatedTrack?: string | null;
+  url?: string | null;
+  fileRef?: string | null;
+}): Promise<ApiInitiativeResource> {
+  return json<ApiInitiativeResource>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/resources`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+      body: JSON.stringify(payload),
+    }),
+  );
+}

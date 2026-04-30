@@ -11,6 +11,7 @@ import FinanceSection from "./initiative-dashboard/finance";
 import TeamSection from "./initiative-dashboard/team";
 import LogsSection from "./initiative-dashboard/logs";
 import ChatSection from "./initiative-dashboard/chat";
+import ResourcesSection from "./initiative-dashboard/resources";
 
 const INITIATIVE_TYPES = [
   { key: "conference",  ar: "مؤتمر",      en: "Conference" },
@@ -46,6 +47,7 @@ const NAV_LINKS = [
   { key: "team",      ar: "الفريق",       en: "Team",      path: "/team" },
   { key: "logs",      ar: "السجلات",      en: "Logs",      path: "/logs" },
   { key: "chat",      ar: "المحادثة",     en: "Chat",      path: "/chat" },
+  { key: "resources", ar: "المكتبة",      en: "Resources", path: "/resources" },
 ];
 
 export default function InitiativeDashboardPage() {
@@ -360,6 +362,13 @@ export default function InitiativeDashboardPage() {
             <ChatSection
               dashboard={dashboard}
               userRole={dashboard.userRole ?? "member"}
+            />
+          )}
+
+          {activeSection === "resources" && (
+            <ResourcesSection
+              dashboard={dashboard}
+              isAdmin={["admin", "super_admin"].includes(getAdminRole())}
             />
           )}
         </div>
