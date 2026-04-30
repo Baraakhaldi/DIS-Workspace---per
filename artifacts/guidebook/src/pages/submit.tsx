@@ -234,29 +234,62 @@ function TextInput({ value, onChange, placeholder }: { value: string; onChange: 
   );
 }
 
-function TextareaInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+// ─── Word count utility ───────────────────────────────────────────────────────
+
+function countWords(text: string): number {
+  return text.trim() === "" ? 0 : text.trim().split(/\s+/).length;
+}
+
+const WORD_LIMIT = 250;
+
+function TextareaWithCounter({
+  value, onChange, placeholder,
+}: { value: string; onChange: (v: string) => void; placeholder?: string }) {
   const { t, dir } = useLanguage();
+  const words = countWords(value);
+  const overLimit = words > WORD_LIMIT;
+
   return (
-    <textarea
-      value={value}
-      onChange={e => onChange(e.target.value)}
-      placeholder={placeholder ?? t("submit.writeHere")}
-      rows={5}
-      style={{
-        width: "100%", boxSizing: "border-box",
-        padding: "0.8rem 1rem",
-        fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-        fontSize: "0.95rem", color: "var(--k-fg)", lineHeight: 1.75,
-        background: "rgba(17,95,102,0.08)",
-        border: "1.5px solid rgba(17,95,102,0.22)",
-        borderRadius: "0.65rem",
-        outline: "none", resize: "vertical",
-        transition: "border-color 0.18s ease, background 0.18s ease",
-        direction: dir,
-      }}
-      onFocus={e => { e.currentTarget.style.borderColor = "var(--k-teal)"; e.currentTarget.style.background = "rgba(17,95,102,0.14)"; }}
-      onBlur={e => { e.currentTarget.style.borderColor = "var(--k-teal-20)"; e.currentTarget.style.background = "rgba(17,95,102,0.08)"; }}
-    />
+    <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+      <textarea
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        placeholder={placeholder ?? t("submit.writeHere")}
+        rows={5}
+        style={{
+          width: "100%", boxSizing: "border-box",
+          padding: "0.8rem 1rem",
+          fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+          fontSize: "0.95rem", color: "var(--k-fg)", lineHeight: 1.75,
+          background: "rgba(17,95,102,0.08)",
+          border: `1.5px solid ${overLimit ? "rgba(239,68,68,0.55)" : "rgba(17,95,102,0.22)"}`,
+          borderRadius: "0.65rem",
+          outline: "none", resize: "vertical",
+          transition: "border-color 0.18s ease, background 0.18s ease",
+          direction: dir,
+        }}
+        onFocus={e => { if (!overLimit) { e.currentTarget.style.borderColor = "var(--k-teal)"; e.currentTarget.style.background = "rgba(17,95,102,0.14)"; } }}
+        onBlur={e => { if (!overLimit) { e.currentTarget.style.borderColor = "rgba(17,95,102,0.22)"; e.currentTarget.style.background = "rgba(17,95,102,0.08)"; } }}
+      />
+      <div style={{
+        display: "flex", alignItems: "center", justifyContent: "space-between",
+        fontSize: "0.75rem", direction: dir,
+      }}>
+        {overLimit ? (
+          <span style={{ color: "rgba(239,68,68,0.85)", fontWeight: 600 }}>
+            ⚠ {t("submit.wordLimitErrorAr")}
+          </span>
+        ) : <span />}
+        <span style={{
+          color: overLimit ? "rgba(239,68,68,0.85)" : "var(--k-fg-faint)",
+          fontWeight: overLimit ? 700 : 400,
+          marginRight: "auto",
+          marginLeft: "auto",
+        }}>
+          {words} {t("submit.wordCount")}
+        </span>
+      </div>
+    </div>
   );
 }
 
@@ -389,52 +422,129 @@ function NumberInput({ value, onChange, placeholder, min = 1 }: { value: string;
   );
 }
 
-// ─── Date input ───────────────────────────────────────────────────────────────
+// ─── Calendar date picker ─────────────────────────────────────────────────────
 
-function DateInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const [day, setDay] = useState(value.split("-")[2] ?? "");
-  const [month, setMonth] = useState(value.split("-")[1] ?? "");
-  const [year, setYear] = useState(value.split("-")[0] ?? "");
+const MONTHS_AR = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+const MONTHS_EN = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const DAYS_AR = ["أح","إث","ثل","أر","خم","جم","سب"];
+const DAYS_EN = ["Su","Mo","Tu","We","Th","Fr","Sa"];
 
-  const emit = (d: string, m: string, y: string) => {
-    if (d && m && y) onChange(`${y}-${m.padStart(2,"0")}-${d.padStart(2,"0")}`);
+function CalendarDatePicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { lang } = useLanguage();
+  const today = new Date();
+
+  const parsedDate = value ? new Date(value + "T00:00:00") : null;
+  const [viewYear, setViewYear] = useState(parsedDate?.getFullYear() ?? today.getFullYear());
+  const [viewMonth, setViewMonth] = useState(parsedDate?.getMonth() ?? today.getMonth());
+
+  const MONTHS = lang === "ar" ? MONTHS_AR : MONTHS_EN;
+  const DAYS = lang === "ar" ? DAYS_AR : DAYS_EN;
+
+  const firstDay = new Date(viewYear, viewMonth, 1).getDay();
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+
+  const prevMonth = () => {
+    if (viewMonth === 0) { setViewMonth(11); setViewYear(y => y - 1); }
+    else setViewMonth(m => m - 1);
+  };
+  const nextMonth = () => {
+    if (viewMonth === 11) { setViewMonth(0); setViewYear(y => y + 1); }
+    else setViewMonth(m => m + 1);
   };
 
-  const numStyle: React.CSSProperties = {
-    width: 80, padding: "0.75rem 0.6rem",
-    fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-    fontSize: "1.05rem", color: "var(--k-fg)",
-    background: "rgba(17,95,102,0.08)",
-    border: "1.5px solid rgba(17,95,102,0.22)",
-    borderRadius: "0.65rem",
-    outline: "none", textAlign: "center", direction: "ltr",
-    boxSizing: "border-box",
+  const selectDay = (day: number) => {
+    const iso = `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    onChange(iso);
   };
-  const yearStyle: React.CSSProperties = { ...numStyle, width: 110 };
-  const sep = { fontSize: "1.2rem", color: "var(--k-fg-25)", fontWeight: 300, alignSelf: "center" };
+
+  const isSelected = (day: number) => {
+    if (!parsedDate) return false;
+    return parsedDate.getFullYear() === viewYear && parsedDate.getMonth() === viewMonth && parsedDate.getDate() === day;
+  };
+  const isToday = (day: number) => today.getFullYear() === viewYear && today.getMonth() === viewMonth && today.getDate() === day;
+
+  const cells: (number | null)[] = Array(firstDay).fill(null).concat(Array.from({ length: daysInMonth }, (_, i) => i + 1));
+  while (cells.length % 7 !== 0) cells.push(null);
+
+  const displayDate = parsedDate
+    ? `${parsedDate.getDate()} ${MONTHS[parsedDate.getMonth()]} ${parsedDate.getFullYear()}`
+    : "";
 
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", direction: "ltr" }}>
-      <input
-        type="number" min={1} max={31} placeholder="Day" value={day} style={numStyle}
-        onChange={e => { setDay(e.target.value); emit(e.target.value, month, year); }}
-        onFocus={e => { e.currentTarget.style.borderColor = "var(--k-teal)"; }}
-        onBlur={e => { e.currentTarget.style.borderColor = "rgba(17,95,102,0.22)"; }}
-      />
-      <span style={sep}>/</span>
-      <input
-        type="number" min={1} max={12} placeholder="Month" value={month} style={numStyle}
-        onChange={e => { setMonth(e.target.value); emit(day, e.target.value, year); }}
-        onFocus={e => { e.currentTarget.style.borderColor = "var(--k-teal)"; }}
-        onBlur={e => { e.currentTarget.style.borderColor = "rgba(17,95,102,0.22)"; }}
-      />
-      <span style={sep}>/</span>
-      <input
-        type="number" min={2024} max={2030} placeholder="Year" value={year} style={yearStyle}
-        onChange={e => { setYear(e.target.value); emit(day, month, e.target.value); }}
-        onFocus={e => { e.currentTarget.style.borderColor = "var(--k-teal)"; }}
-        onBlur={e => { e.currentTarget.style.borderColor = "rgba(17,95,102,0.22)"; }}
-      />
+    <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
+      {value && (
+        <div style={{
+          padding: "0.5rem 0.9rem",
+          background: "rgba(26,171,181,0.1)",
+          border: "1px solid rgba(26,171,181,0.3)",
+          borderRadius: "0.55rem",
+          fontSize: "0.9rem", fontWeight: 700, color: "var(--k-teal)",
+          direction: "ltr", width: "fit-content",
+        }}>
+          {displayDate}
+        </div>
+      )}
+      <div style={{
+        background: "rgba(17,95,102,0.06)",
+        border: "1.5px solid rgba(17,95,102,0.2)",
+        borderRadius: "0.85rem",
+        overflow: "hidden",
+        maxWidth: 320,
+      }}>
+        {/* Month / Year navigation */}
+        <div style={{
+          display: "flex", alignItems: "center", justifyContent: "space-between",
+          padding: "0.65rem 0.85rem",
+          background: "rgba(26,171,181,0.1)",
+          borderBottom: "1px solid rgba(26,171,181,0.15)",
+        }}>
+          <button onClick={prevMonth} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--k-teal)", padding: "0.2rem 0.4rem", borderRadius: "0.4rem", fontSize: "1rem" }}>‹</button>
+          <span style={{ fontWeight: 700, fontSize: "0.9rem", color: "var(--k-fg)" }}>
+            {MONTHS[viewMonth]} {viewYear}
+          </span>
+          <button onClick={nextMonth} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--k-teal)", padding: "0.2rem 0.4rem", borderRadius: "0.4rem", fontSize: "1rem" }}>›</button>
+        </div>
+        {/* Day names row */}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", padding: "0.4rem 0.5rem 0.2rem" }}>
+          {DAYS.map(d => (
+            <div key={d} style={{ textAlign: "center", fontSize: "0.68rem", fontWeight: 700, color: "var(--k-fg-faint)", padding: "0.25rem 0" }}>{d}</div>
+          ))}
+        </div>
+        {/* Day cells */}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", padding: "0 0.5rem 0.5rem", gap: "2px" }}>
+          {cells.map((day, i) => (
+            <button
+              key={i}
+              disabled={!day}
+              onClick={() => day && selectDay(day)}
+              style={{
+                textAlign: "center",
+                fontSize: "0.82rem",
+                padding: "0.38rem 0.2rem",
+                borderRadius: "0.45rem",
+                border: "none",
+                cursor: day ? "pointer" : "default",
+                fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                fontWeight: isSelected(day ?? 0) ? 700 : isToday(day ?? 0) ? 600 : 400,
+                color: !day ? "transparent"
+                  : isSelected(day) ? "var(--k-bg)"
+                  : isToday(day) ? "var(--k-teal)"
+                  : "var(--k-fg)",
+                background: !day ? "transparent"
+                  : isSelected(day) ? "var(--k-teal)"
+                  : isToday(day) ? "rgba(26,171,181,0.1)"
+                  : "transparent",
+                outline: isToday(day ?? 0) && !isSelected(day ?? 0) ? "1.5px solid rgba(26,171,181,0.4)" : "none",
+                transition: "all 0.12s ease",
+              }}
+              onMouseEnter={e => { if (day && !isSelected(day)) (e.currentTarget as HTMLButtonElement).style.background = "rgba(26,171,181,0.12)"; }}
+              onMouseLeave={e => { if (day && !isSelected(day)) (e.currentTarget as HTMLButtonElement).style.background = isToday(day) ? "rgba(26,171,181,0.1)" : "transparent"; }}
+            >
+              {day ?? ""}
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -1222,18 +1332,18 @@ export default function SubmitPage() {
   const cardRef = useRef<HTMLDivElement>(null);
 
   const REQUIRED_QUESTIONS: { id: string; label: string }[] = [
-    { id: "q0",  label: t("submit.q0.q") },
-    { id: "q1",  label: t("submit.q1.q") },
-    { id: "q2",  label: t("submit.q2.q") },
-    { id: "q4",  label: t("submit.q4.q") },
-    { id: "q8",  label: t("submit.q8.q") },
-    { id: "q9",  label: t("submit.q9.q") },
-    { id: "q10", label: t("submit.q10.q") },
-    { id: "q11", label: t("submit.q11.q") },
-    { id: "q12", label: t("submit.q12.q") },
-    { id: "q13", label: t("submit.q13.q") },
-    { id: "q14", label: t("submit.q14.q") },
-    { id: "q15", label: t("submit.q15.q") },
+    { id: "q0",    label: t("submit.q0.q") },
+    { id: "q1",    label: t("submit.q1.q") },
+    { id: "q2",    label: t("submit.q2.q") },
+    { id: "q4_en", label: t("submit.q4.q") },
+    { id: "q8",    label: t("submit.q8.q") },
+    { id: "q9",    label: t("submit.q9.q") },
+    { id: "q10",   label: t("submit.q10.q") },
+    { id: "q11",   label: t("submit.q11.q") },
+    { id: "q12",   label: t("submit.q12.q") },
+    { id: "q13",   label: t("submit.q13.q") },
+    { id: "q14",   label: t("submit.q14.q") },
+    { id: "q15",   label: t("submit.q15.q") },
   ];
 
   const handleSubmit = () => {
@@ -1243,6 +1353,16 @@ export default function SubmitPage() {
       const isEmpty = !val || (Array.isArray(val) ? val.length === 0 : (val as string).trim() === "");
       if (isEmpty) missing.push({ id, label });
     }
+    for (const qid of ["q0", "q1", "q2"] as const) {
+      if (answers[qid] === "other") {
+        const companionKey = `__${qid}_other`;
+        const companionVal = (answers[companionKey] as string | undefined) ?? "";
+        if (!companionVal.trim()) {
+          const baseQ = REQUIRED_QUESTIONS.find(r => r.id === qid);
+          missing.push({ id: qid, label: baseQ?.label ?? qid });
+        }
+      }
+    }
     if (missing.length > 0) {
       setValidationModal(missing);
       return;
@@ -1251,6 +1371,15 @@ export default function SubmitPage() {
     const teamSizeVal = parseInt((answers["q8"] as string) ?? "0", 10);
     if (isNaN(teamSizeVal) || teamSizeVal < 10) {
       setValidationModal([{ id: "q8", label: t("submit.minTeam") }]);
+      return;
+    }
+
+    const textareaQIds = QUESTIONS.filter(q => q.answerType === "textarea").map(q => q.id);
+    const overLimitIds = textareaQIds.filter(id => countWords((answers[id] as string) ?? "") > WORD_LIMIT);
+    if (overLimitIds.length > 0) {
+      const firstId = overLimitIds[0];
+      const label = REQUIRED_QUESTIONS.find(r => r.id === firstId)?.label ?? firstId;
+      setValidationModal([{ id: firstId, label: `${t("submit.wordLimitErrorAr")} — ${label}` }]);
       return;
     }
 
@@ -1264,13 +1393,20 @@ export default function SubmitPage() {
 
   const missingRequired = REQUIRED_QUESTIONS.filter(({ id }) => {
     const val = answers[id];
-    return !val || (Array.isArray(val) ? val.length === 0 : (val as string).trim() === "");
+    const isEmpty = !val || (Array.isArray(val) ? val.length === 0 : (val as string).trim() === "");
+    if (isEmpty) return true;
+    if (["q0", "q1", "q2"].includes(id) && val === "other") {
+      const companionVal = (answers[`__${id}_other`] as string | undefined) ?? "";
+      return !companionVal.trim();
+    }
+    return false;
   });
 
   const currentQ = QUESTIONS[qIdx];
   const isLast = qIdx === QUESTIONS.length - 1;
 
-  const qIdxById = Object.fromEntries(QUESTIONS.map((q, i) => [q.id, i]));
+  const qIdxById: Record<string, number> = Object.fromEntries(QUESTIONS.map((q, i) => [q.id, i]));
+  qIdxById["q4_en"] = qIdxById["q4"] ?? 0;
   const lastIdx = QUESTIONS.length - 1;
 
   const goTo = (idx: number, dir: "next" | "prev") => {
@@ -1291,6 +1427,18 @@ export default function SubmitPage() {
         setStepError(t("submit.minTeam"));
         return;
       }
+    }
+    if (["q0", "q1", "q2"].includes(currentQ.id) && answers[currentQ.id] === "other") {
+      const companionKey = `__${currentQ.id}_other`;
+      const companionVal = (answers[companionKey] as string | undefined) ?? "";
+      if (!companionVal.trim()) {
+        setStepError(t("submit.otherRequired"));
+        return;
+      }
+    }
+    if (currentQ.answerType === "textarea" && countWords((answers[currentQ.id] as string) ?? "") > WORD_LIMIT) {
+      setStepError(t("submit.wordLimitErrorAr"));
+      return;
     }
     if (!isLast) goTo(qIdx + 1, "next");
   };
@@ -1427,6 +1575,10 @@ export default function SubmitPage() {
           questions={QUESTIONS}
           currentIdx={qIdx}
           isAnswered={(id) => {
+            if (id === "q4") {
+              const en = (answers["q4_en"] as string) ?? "";
+              return en.trim().length > 0;
+            }
             const v = answers[id];
             return Array.isArray(v) ? v.length > 0 : (v ?? "").trim().length > 0;
           }}
@@ -1517,26 +1669,59 @@ export default function SubmitPage() {
 
             {/* Answer input */}
             <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
-              {currentQ.answerType === "text" && (
+              {currentQ.answerType === "text" && currentQ.id === "q4" ? (
+                /* Split name: Arabic (optional) + English (required) */
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
+                    <label style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--k-fg-muted)" }}>
+                      {t("submit.q4.labelAr")}
+                    </label>
+                    <TextInput
+                      value={getStringAnswer("q4_ar")}
+                      onChange={v => setAnswer("q4_ar", v)}
+                      placeholder={t("submit.q4.placeholderAr")}
+                    />
+                  </div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
+                    <label style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--k-fg-muted)" }}>
+                      {t("submit.q4.labelEn")}
+                    </label>
+                    <TextInput
+                      value={getStringAnswer("q4_en")}
+                      onChange={v => setAnswer("q4_en", v)}
+                      placeholder={t("submit.q4.placeholderEn")}
+                    />
+                  </div>
+                </div>
+              ) : currentQ.answerType === "text" ? (
                 <TextInput
                   value={getStringAnswer(currentQ.id)}
                   onChange={v => setAnswer(currentQ.id, v)}
                   placeholder={currentQ.placeholder}
                 />
-              )}
+              ) : null}
               {currentQ.answerType === "textarea" && (
-                <TextareaInput
+                <TextareaWithCounter
                   value={getStringAnswer(currentQ.id)}
                   onChange={v => setAnswer(currentQ.id, v)}
                   placeholder={currentQ.placeholder}
                 />
               )}
               {currentQ.answerType === "mcq" && currentQ.options && (
-                <MCQInput
-                  value={getStringAnswer(currentQ.id)}
-                  onChange={v => setAnswer(currentQ.id, v)}
-                  options={currentQ.options}
-                />
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
+                  <MCQInput
+                    value={getStringAnswer(currentQ.id)}
+                    onChange={v => setAnswer(currentQ.id, v)}
+                    options={currentQ.options}
+                  />
+                  {getStringAnswer(currentQ.id) === "other" && (
+                    <TextInput
+                      value={getStringAnswer(`__${currentQ.id}_other`)}
+                      onChange={v => setAnswer(`__${currentQ.id}_other`, v)}
+                      placeholder={t("submit.otherPlaceholder")}
+                    />
+                  )}
+                </div>
               )}
               {currentQ.answerType === "checkboxes" && currentQ.options && (
                 <CheckboxesInput
@@ -1553,20 +1738,10 @@ export default function SubmitPage() {
                     placeholder={currentQ.placeholder}
                     min={currentQ.min}
                   />
-                  {stepError && currentQ.id === "q8" && (
-                    <p style={{
-                      margin: "0.55rem 0 0", fontSize: "0.84rem",
-                      color: "var(--k-c-orange)", fontWeight: 600,
-                      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-                      direction: dir,
-                    }}>
-                      ⚠ {stepError}
-                    </p>
-                  )}
                 </>
               )}
               {currentQ.answerType === "date" && (
-                <DateInput
+                <CalendarDatePicker
                   value={getStringAnswer(currentQ.id)}
                   onChange={v => setAnswer(currentQ.id, v)}
                 />
@@ -1589,6 +1764,22 @@ export default function SubmitPage() {
 
           </div>
         </div>
+
+        {stepError && (
+          <p style={{
+            width: "100%", maxWidth: 720, alignSelf: "center",
+            margin: "0", padding: "0.6rem 1rem",
+            background: "rgba(239,68,68,0.07)",
+            border: "1px solid rgba(239,68,68,0.3)",
+            borderRadius: "0.6rem",
+            fontSize: "0.84rem", color: "#ef4444", fontWeight: 600,
+            fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+            direction: dir, flexShrink: 0,
+          }}
+          role="alert">
+            ⚠ {stepError}
+          </p>
+        )}
 
         {/* Hint strip — outside card, below it */}
         {(() => {
