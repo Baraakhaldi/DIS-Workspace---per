@@ -519,18 +519,36 @@ export async function fetchSlugForInitiative(initiativeId: number): Promise<{ sl
   );
 }
 
+export interface FileAttachment {
+  name: string;
+  url: string;
+}
+
+export interface LinkAttachment {
+  label: string;
+  url: string;
+}
+
 export interface ApiInitiativeTask {
   id: number;
   phaseId: number;
   dashboardId: number;
   title: string;
   titleEn: string;
+  description: string;
   status: string;
   assigneeName: string | null;
+  assignedUserId: number | null;
   trackKey: string | null;
   dueDate: string | null;
   financeEntryId: number | null;
   financeItemName: string | null;
+  inputFileUrls: string;
+  inputLinkUrls: string;
+  outputDescription: string;
+  outputFileUrls: string;
+  outputLinkUrls: string;
+  notes: string;
   isPlaceholder: boolean;
   createdAt: string;
 }
@@ -620,14 +638,34 @@ export async function createDashboardTask(dashboardId: number, payload: {
 }
 
 export async function updateDashboardTask(dashboardId: number, taskId: number, payload: Partial<{
-  title: string; titleEn: string; status: string; assigneeName: string;
-  trackKey: string; dueDate: string; financeEntryId: number;
+  title: string; titleEn: string; description: string; status: string; assigneeName: string;
+  assignedUserId: number | null; trackKey: string; dueDate: string; financeEntryId: number;
+  inputFileUrls: string; inputLinkUrls: string;
+  outputDescription: string; outputFileUrls: string; outputLinkUrls: string; notes: string;
 }>): Promise<ApiInitiativeTask> {
   return json<ApiInitiativeTask>(
     await fetch(`${BASE}/initiative-dashboard/${dashboardId}/tasks/${taskId}`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json", "x-user-token": getUserToken() },
+      headers: { "Content-Type": "application/json", "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
       body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export async function deleteDashboardTask(dashboardId: number, taskId: number): Promise<void> {
+  await json<{ ok: boolean }>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/tasks/${taskId}`, {
+      method: "DELETE",
+      headers: { "x-user-token": getUserToken() },
+    }),
+  );
+}
+
+export async function deleteDashboardPhase(dashboardId: number, phaseId: number): Promise<void> {
+  await json<{ ok: boolean }>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/phases/${phaseId}`, {
+      method: "DELETE",
+      headers: { "x-user-token": getUserToken() },
     }),
   );
 }
