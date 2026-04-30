@@ -10,6 +10,7 @@ import {
   initiativeFinanceEntriesTable,
   initiativeTeamPositionsTable,
   initiativeNotesTable,
+  initiativeChatMessagesTable,
   usersTable,
 } from "@workspace/db";
 import { eq, and, inArray, asc, desc, sql } from "drizzle-orm";
@@ -1820,6 +1821,128 @@ router.delete("/initiative-dashboard/:dashboardId/notes/:noteId", requireRole("s
     res.json({ ok: true });
   } catch (e) {
     req.log.error({ err: e }, "[DELETE initiative note]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// ─── Chat ────────────────────────────────────────────────────────────────────
+
+async function assertChatAccess(dashboardId: number, req: Request, res: Response): Promise<{ senderId: number | null; senderRole: string } | null> {
+  const token = req.headers["x-user-token"];
+  const adminToken = req.headers["x-admin-token"];
+  const adminSession = lookupAdminSession(adminToken);
+  if (adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin")) {
+    return { senderId: adminSession.userId ?? null, senderRole: "admin" };
+  }
+  const userSession = lookupUserSession(token);
+  if (!userSession) { res.status(401).json({ error: "Unauthorized" }); return null; }
+  const member = await getDashboardMembership(dashboardId, userSession.userId);
+  if (!member) { res.status(403).json({ error: "Forbidden" }); return null; }
+  return { senderId: userSession.userId, senderRole: member.role };
+}
+
+router.get("/initiative-dashboard/:dashboardId/chat/dates", async (req: AuthedRequest, res: Response) => {
+  const dashboardId = Number(req.params.dashboardId);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0) { res.status(400).json({ error: "Invalid dashboardId" }); return; }
+  const access = await assertChatAccess(dashboardId, req, res);
+  if (!access) return;
+  try {
+    const rows = await db.selectDistinct({ chatDate: initiativeChatMessagesTable.chatDate })
+      .from(initiativeChatMessagesTable)
+      .where(eq(initiativeChatMessagesTable.dashboardId, dashboardId))
+      .orderBy(desc(initiativeChatMessagesTable.chatDate));
+    res.json(rows.map(r => r.chatDate));
+  } catch (e) {
+    req.log.error({ err: e }, "[GET initiative-dashboard chat/dates]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/initiative-dashboard/:dashboardId/chat", async (req: AuthedRequest, res: Response) => {
+  const dashboardId = Number(req.params.dashboardId);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0) { res.status(400).json({ error: "Invalid dashboardId" }); return; }
+  const access = await assertChatAccess(dashboardId, req, res);
+  if (!access) return;
+
+  const today = new Date().toISOString().slice(0, 10);
+  const dateParam = typeof req.query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : today;
+
+  try {
+    const messages = await db.select({
+      id: initiativeChatMessagesTable.id,
+      dashboardId: initiativeChatMessagesTable.dashboardId,
+      senderId: initiativeChatMessagesTable.senderId,
+      senderRole: initiativeChatMessagesTable.senderRole,
+      text: initiativeChatMessagesTable.text,
+      attachments: initiativeChatMessagesTable.attachments,
+      chatDate: initiativeChatMessagesTable.chatDate,
+      createdAt: initiativeChatMessagesTable.createdAt,
+      senderFirstName: usersTable.firstName,
+      senderLastName: usersTable.lastName,
+    })
+      .from(initiativeChatMessagesTable)
+      .leftJoin(usersTable, eq(initiativeChatMessagesTable.senderId, usersTable.id))
+      .where(and(
+        eq(initiativeChatMessagesTable.dashboardId, dashboardId),
+        eq(initiativeChatMessagesTable.chatDate, dateParam),
+      ))
+      .orderBy(asc(initiativeChatMessagesTable.createdAt));
+
+    res.json(messages.map(m => ({
+      ...m,
+      createdAt: m.createdAt.toISOString(),
+      attachments: (() => { try { return JSON.parse(m.attachments); } catch { return []; } })(),
+      senderName: m.senderFirstName ? `${m.senderFirstName} ${m.senderLastName ?? ""}`.trim() : null,
+    })));
+  } catch (e) {
+    req.log.error({ err: e }, "[GET initiative-dashboard chat]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/initiative-dashboard/:dashboardId/chat", async (req: AuthedRequest, res: Response) => {
+  const dashboardId = Number(req.params.dashboardId);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0) { res.status(400).json({ error: "Invalid dashboardId" }); return; }
+  const access = await assertChatAccess(dashboardId, req, res);
+  if (!access) return;
+
+  const { text, attachments } = (req.body ?? {}) as { text?: unknown; attachments?: unknown };
+  if (typeof text !== "string" || !text.trim()) { res.status(400).json({ error: "text required" }); return; }
+
+  const safeAttachments: Array<{ label: string; url: string }> = [];
+  if (Array.isArray(attachments)) {
+    for (const a of attachments) {
+      if (a && typeof (a as Record<string, unknown>).label === "string" && typeof (a as Record<string, unknown>).url === "string") {
+        safeAttachments.push({ label: (a as Record<string, unknown>).label as string, url: (a as Record<string, unknown>).url as string });
+      }
+    }
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+
+  try {
+    const [inserted] = await db.insert(initiativeChatMessagesTable).values({
+      dashboardId,
+      senderId: access.senderId,
+      senderRole: access.senderRole,
+      text: text.trim(),
+      attachments: JSON.stringify(safeAttachments),
+      chatDate: today,
+    }).returning();
+
+    const userRow = access.senderId
+      ? await db.select({ firstName: usersTable.firstName, lastName: usersTable.lastName })
+          .from(usersTable).where(eq(usersTable.id, access.senderId)).limit(1)
+      : [];
+
+    res.status(201).json({
+      ...inserted,
+      createdAt: inserted.createdAt.toISOString(),
+      attachments: safeAttachments,
+      senderName: userRow[0] ? `${userRow[0].firstName} ${userRow[0].lastName}`.trim() : null,
+    });
+  } catch (e) {
+    req.log.error({ err: e }, "[POST initiative-dashboard chat]");
     res.status(500).json({ error: "Internal server error" });
   }
 });

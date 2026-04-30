@@ -1,4 +1,4 @@
-import { pgTable, text, serial, timestamp, integer, unique, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, integer, unique, boolean, date } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -217,3 +217,18 @@ export const initiativeNotesTable = pgTable("initiative_notes", {
 export const insertInitiativeNoteSchema = createInsertSchema(initiativeNotesTable).omit({ id: true, createdAt: true, updatedAt: true });
 export type InsertInitiativeNote = z.infer<typeof insertInitiativeNoteSchema>;
 export type InitiativeNote = typeof initiativeNotesTable.$inferSelect;
+
+export const initiativeChatMessagesTable = pgTable("initiative_chat_messages", {
+  id: serial("id").primaryKey(),
+  dashboardId: integer("dashboard_id").references(() => initiativeDashboardsTable.id, { onDelete: "cascade" }).notNull(),
+  senderId: integer("sender_id").references(() => usersTable.id, { onDelete: "set null" }),
+  senderRole: text("sender_role").notNull().default("member"),
+  text: text("text").notNull(),
+  attachments: text("attachments").notNull().default("[]"),
+  chatDate: date("chat_date").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertInitiativeChatMessageSchema = createInsertSchema(initiativeChatMessagesTable).omit({ id: true, createdAt: true });
+export type InsertInitiativeChatMessage = z.infer<typeof insertInitiativeChatMessageSchema>;
+export type InitiativeChatMessage = typeof initiativeChatMessagesTable.$inferSelect;
