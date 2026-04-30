@@ -49,6 +49,15 @@ export const insertInitiativeSchema = createInsertSchema(initiativesTable).omit(
 export type InsertInitiative = z.infer<typeof insertInitiativeSchema>;
 export type Initiative = typeof initiativesTable.$inferSelect;
 
+export const initiativeDraftsTable = pgTable("initiative_drafts", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => usersTable.id, { onDelete: "cascade" }).notNull().unique(),
+  answers: text("answers").notNull().default("{}"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export type InitiativeDraft = typeof initiativeDraftsTable.$inferSelect;
+
 export const evaluationsTable = pgTable("evaluations", {
   id: serial("id").primaryKey(),
   initiativeId: integer("initiative_id").references(() => initiativesTable.id, { onDelete: "cascade" }).notNull(),

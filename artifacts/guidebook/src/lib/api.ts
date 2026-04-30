@@ -473,6 +473,47 @@ export async function userUpdateInitiative(id: number, payload: { answers?: stri
   return json<ApiInitiative>(res);
 }
 
+export interface ApiDraft {
+  answers: string;
+  updatedAt: string;
+}
+
+export async function loadDraft(): Promise<ApiDraft | null> {
+  const token = getUserToken();
+  if (!token) return null;
+  try {
+    const res = await fetch(`${BASE}/drafts`, {
+      headers: { "x-user-token": token },
+    });
+    if (!res.ok) return null;
+    const data = await res.json() as { draft: ApiDraft | null };
+    return data.draft;
+  } catch { return null; }
+}
+
+export async function saveDraft(answers: Record<string, unknown>): Promise<void> {
+  const token = getUserToken();
+  if (!token) return;
+  try {
+    await fetch(`${BASE}/drafts`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", "x-user-token": token },
+      body: JSON.stringify({ answers: JSON.stringify(answers) }),
+    });
+  } catch { /* ignore errors — best effort */ }
+}
+
+export async function deleteDraft(): Promise<void> {
+  const token = getUserToken();
+  if (!token) return;
+  try {
+    await fetch(`${BASE}/drafts`, {
+      method: "DELETE",
+      headers: { "x-user-token": token },
+    });
+  } catch { /* ignore errors */ }
+}
+
 export interface ApiInitiativeDashboard {
   id: number;
   initiativeId: number;

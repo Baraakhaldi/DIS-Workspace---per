@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { Navbar } from "@/components/Navbar";
-import { submitInitiative, userUpdateInitiative } from "@/lib/api";
+import { submitInitiative, userUpdateInitiative, deleteDraft } from "@/lib/api";
 import { getUserSession } from "@/pages/sign-in-up";
 import { useUserInitiativeContext } from "@/contexts/UserInitiativeContext";
 import { useLanguage } from "@/lib/i18n";
@@ -125,6 +125,7 @@ export default function SubmitEditPage() {
       }
 
       sessionStorage.removeItem(DRAFT_KEY);
+      deleteDraft().catch(() => {});
       reloadInitiative();
       setDone(true);
     } catch (err) {
