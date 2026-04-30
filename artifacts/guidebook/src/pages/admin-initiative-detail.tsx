@@ -4,10 +4,11 @@ import { useLanguage } from "@/lib/i18n";
 import { isAdminAuthenticated, getStoredAdminRole } from "./admin-login";
 import {
   fetchDashboardBySlugAdmin, adminUpdateInitiativeStatus,
-  adminAddSupervisionNote, adminToggleLock, adminMarkReviewed,
+  adminToggleLock, adminMarkReviewed,
   adminApproveFiance, adminRejectFinance, adminRejectInitiative,
   fetchDashboardFinanceAdmin, fetchTeamPositionsAdmin, fetchDashboardLogsAdmin,
-  type ApiFinanceEntry, type ApiAdminDashboardDetail, type ApiTeamPosition, type ApiInitiativeLog,
+  fetchInitiativeNotes, createInitiativeNote, deleteInitiativeNote,
+  type ApiFinanceEntry, type ApiAdminDashboardDetail, type ApiTeamPosition, type ApiInitiativeLog, type ApiInitiativeNote,
 } from "@/lib/api";
 import { LanguageToggle } from "@/components/language-toggle";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -64,13 +65,16 @@ export default function AdminInitiativeDetailPage() {
 
   const [statusDraft, setStatusDraft] = useState("");
   const [statusSaving, setStatusSaving] = useState(false);
-  const [note, setNote] = useState("");
-  const [noteSaving, setNoteSaving] = useState(false);
   const [lockSaving, setLockSaving] = useState(false);
   const [reviewSaving, setReviewSaving] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
   const [rejectSaving, setRejectSaving] = useState(false);
   const [actionMsg, setActionMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  const [notes, setNotes] = useState<ApiInitiativeNote[]>([]);
+  const [noteDraft, setNoteDraft] = useState("");
+  const [noteContext, setNoteContext] = useState("general");
+  const [noteSaving, setNoteSaving] = useState(false);
 
   const showMsg = (type: "ok" | "err", text: string) => {
     setActionMsg({ type, text });
@@ -83,15 +87,16 @@ export default function AdminInitiativeDetailPage() {
       const d = await fetchDashboardBySlugAdmin(slug);
       setDetail(d);
       setStatusDraft(d.initiativeStatus ?? "");
-      setNote(d.adminNotes ?? "");
-      const [finance, team, logs] = await Promise.all([
+      const [finance, team, logs, notesList] = await Promise.all([
         fetchDashboardFinanceAdmin(d.id),
         fetchTeamPositionsAdmin(d.id).catch(() => [] as ApiTeamPosition[]),
         fetchDashboardLogsAdmin(d.id).catch(() => [] as ApiInitiativeLog[]),
+        fetchInitiativeNotes(d.id).catch(() => [] as ApiInitiativeNote[]),
       ]);
       setFinanceEntries(finance);
       setTeamPositions(team);
       setDashboardLogs(logs);
+      setNotes(notesList);
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "";
       if (msg.includes("403") || msg.includes("Forbidden")) setError("forbidden");
@@ -120,18 +125,6 @@ export default function AdminInitiativeDetailPage() {
     } finally { setStatusSaving(false); }
   }
 
-  async function handleAddNote() {
-    if (!detail) return;
-    setNoteSaving(true);
-    try {
-      const updated = await adminAddSupervisionNote(detail.id, note);
-      setDetail(d => d ? { ...d, adminNotes: updated.adminNotes } : d);
-      showMsg("ok", ar ? "تم حفظ الملاحظة" : "Note saved successfully");
-    } catch {
-      showMsg("err", ar ? "حدث خطأ" : "Failed to save note");
-    } finally { setNoteSaving(false); }
-  }
-
   async function handleToggleLock() {
     if (!detail) return;
     setLockSaving(true);
@@ -156,6 +149,29 @@ export default function AdminInitiativeDetailPage() {
     } catch {
       showMsg("err", ar ? "حدث خطأ" : "Failed");
     } finally { setReviewSaving(false); }
+  }
+
+  async function handleAddNote() {
+    if (!detail || !noteDraft.trim()) return;
+    setNoteSaving(true);
+    try {
+      const created = await createInitiativeNote(detail.id, { content: noteDraft.trim(), context: noteContext });
+      setNotes(prev => [created, ...prev]);
+      setNoteDraft("");
+      showMsg("ok", ar ? "تم حفظ الملاحظة" : "Note saved");
+    } catch {
+      showMsg("err", ar ? "حدث خطأ أثناء الحفظ" : "Failed to save note");
+    } finally { setNoteSaving(false); }
+  }
+
+  async function handleDeleteNote(noteId: number) {
+    if (!detail) return;
+    try {
+      await deleteInitiativeNote(detail.id, noteId);
+      setNotes(prev => prev.filter(n => n.id !== noteId));
+    } catch {
+      showMsg("err", ar ? "حدث خطأ أثناء الحذف" : "Failed to delete note");
+    }
   }
 
   async function handleRejectInitiative() {
@@ -524,25 +540,89 @@ export default function AdminInitiativeDetailPage() {
               </div>
             </div>
 
-            {/* Supervision Note */}
+            {/* Admin Notes */}
             <div style={{ marginBottom: "1rem" }}>
-              <div style={{ fontSize: "0.8rem", fontWeight: 700, color: "var(--k-fg-muted)", marginBottom: "0.4rem" }}>
-                {ar ? "ملاحظة إشرافية" : "Supervision Note"}
+              <div style={{ fontSize: "0.8rem", fontWeight: 700, color: "var(--k-fg-muted)", marginBottom: "0.5rem" }}>
+                {ar ? "الملاحظات الإشرافية" : "Admin Notes"}
+                {notes.length > 0 && (
+                  <span style={{ marginInlineStart: "0.4rem", fontSize: "0.72rem", color: "var(--k-fg-faint)", fontWeight: 500 }}>
+                    ({notes.length})
+                  </span>
+                )}
+              </div>
+              <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap", marginBottom: "0.4rem" }}>
+                {[
+                  { key: "general", ar: "عام", en: "General" },
+                  { key: "timeline", ar: "الجدول", en: "Timeline" },
+                  { key: "finance", ar: "المالية", en: "Finance" },
+                  { key: "team", ar: "الفريق", en: "Team" },
+                  { key: "marketing", ar: "التسويق", en: "Marketing" },
+                  { key: "operations", ar: "العمليات", en: "Operations" },
+                ].map(ctx => (
+                  <button
+                    key={ctx.key}
+                    onClick={() => setNoteContext(ctx.key)}
+                    style={{
+                      ...btnBase, padding: "0.18rem 0.55rem", fontSize: "0.7rem",
+                      background: noteContext === ctx.key ? "var(--k-teal-18)" : "var(--k-bg)",
+                      border: `1px solid ${noteContext === ctx.key ? "var(--k-teal-45)" : "var(--k-border)"}`,
+                      color: noteContext === ctx.key ? "var(--k-teal)" : "var(--k-fg-muted)",
+                    }}
+                  >
+                    {ar ? ctx.ar : ctx.en}
+                  </button>
+                ))}
               </div>
               <textarea
-                value={note}
-                onChange={e => setNote(e.target.value)}
-                placeholder={ar ? "اكتب ملاحظتك هنا…" : "Write your note here…"}
+                value={noteDraft}
+                onChange={e => setNoteDraft(e.target.value)}
+                placeholder={ar ? "اكتب ملاحظتك هنا…" : "Write a note…"}
                 rows={3}
                 style={{ width: "100%", padding: "0.5rem 0.75rem", background: "var(--k-bg)", border: "1px solid var(--k-border)", borderRadius: "0.5rem", color: "var(--k-fg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.84rem", resize: "vertical", boxSizing: "border-box" }}
               />
               <button
                 onClick={handleAddNote}
-                disabled={noteSaving || !note.trim()}
-                style={{ ...btnBase, marginTop: "0.4rem", width: "100%", padding: "0.5rem", background: note.trim() ? "var(--k-c-blue)" : "var(--k-bg-3)", border: "none", color: "#fff", fontSize: "0.82rem", opacity: noteSaving ? 0.7 : 1 }}
+                disabled={noteSaving || !noteDraft.trim()}
+                style={{ ...btnBase, marginTop: "0.4rem", width: "100%", padding: "0.5rem", background: noteDraft.trim() ? "var(--k-teal)" : "var(--k-bg-3)", border: "none", color: "#fff", fontSize: "0.82rem", opacity: noteSaving ? 0.7 : 1 }}
               >
-                {noteSaving ? (ar ? "جاري الحفظ…" : "Saving…") : (ar ? "حفظ الملاحظة" : "Save Note")}
+                {noteSaving ? (ar ? "جاري الحفظ…" : "Saving…") : (ar ? "إضافة ملاحظة" : "Add Note")}
               </button>
+              {notes.length > 0 && (
+                <div style={{ marginTop: "0.75rem", display: "flex", flexDirection: "column", gap: "0.5rem", maxHeight: 260, overflowY: "auto" }}>
+                  {notes.map(n => {
+                    const ctxColors: Record<string, string> = { general: "var(--k-fg-muted)", timeline: "#3498db", finance: "#27ae60", team: "#9b59b6", marketing: "#e67e22", operations: "#1abc9c" };
+                    const ctxColor = ctxColors[n.context] ?? "var(--k-fg-muted)";
+                    const ctxLabel: Record<string, { ar: string; en: string }> = { general: { ar: "عام", en: "General" }, timeline: { ar: "الجدول", en: "Timeline" }, finance: { ar: "المالية", en: "Finance" }, team: { ar: "الفريق", en: "Team" }, marketing: { ar: "التسويق", en: "Marketing" }, operations: { ar: "العمليات", en: "Operations" } };
+                    const label = ctxLabel[n.context] ?? { ar: n.context, en: n.context };
+                    const dateStr = new Date(n.createdAt).toLocaleDateString(ar ? "ar-SA" : "en-US", { month: "short", day: "numeric" });
+                    return (
+                      <div key={n.id} style={{
+                        padding: "0.6rem 0.75rem",
+                        background: "var(--k-bg)",
+                        border: "1px solid var(--k-border)",
+                        borderRadius: "0.5rem",
+                        borderInlineStart: `3px solid ${ctxColor}`,
+                        position: "relative",
+                      }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", marginBottom: "0.3rem" }}>
+                          <span style={{ fontSize: "0.66rem", fontWeight: 700, padding: "0.08rem 0.4rem", background: `${ctxColor}18`, color: ctxColor, border: `1px solid ${ctxColor}40`, borderRadius: "999px" }}>
+                            {ar ? label.ar : label.en}
+                          </span>
+                          <span style={{ fontSize: "0.68rem", color: "var(--k-fg-faint)", marginInlineStart: "auto" }}>{dateStr}</span>
+                          <button
+                            onClick={() => handleDeleteNote(n.id)}
+                            title={ar ? "حذف" : "Delete"}
+                            style={{ ...btnBase, padding: "0.1rem 0.3rem", background: "transparent", border: "1px solid var(--k-border)", color: "var(--k-fg-faint)", fontSize: "0.68rem", lineHeight: 1 }}
+                          >
+                            ✕
+                          </button>
+                        </div>
+                        <p style={{ margin: 0, fontSize: "0.8rem", color: "var(--k-fg)", lineHeight: 1.5, whiteSpace: "pre-wrap" }}>{n.content}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* Lock/Unlock */}

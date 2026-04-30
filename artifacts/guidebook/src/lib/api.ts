@@ -927,3 +927,52 @@ export async function fetchDashboardLogsAdmin(dashboardId: number, type?: string
     }),
   );
 }
+
+// ─── Initiative Notes ─────────────────────────────────────────────────────────
+
+export interface ApiInitiativeNote {
+  id: number;
+  dashboardId: number;
+  content: string;
+  context: string;
+  authorId: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function fetchInitiativeNotes(dashboardId: number): Promise<ApiInitiativeNote[]> {
+  return json<ApiInitiativeNote[]>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/notes`, {
+      headers: { "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
+    }),
+  );
+}
+
+export async function createInitiativeNote(dashboardId: number, payload: { content: string; context: string }): Promise<ApiInitiativeNote> {
+  return json<ApiInitiativeNote>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/notes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export async function updateInitiativeNote(dashboardId: number, noteId: number, payload: { content: string; context: string }): Promise<ApiInitiativeNote> {
+  return json<ApiInitiativeNote>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/notes/${noteId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export async function deleteInitiativeNote(dashboardId: number, noteId: number): Promise<void> {
+  await json<{ ok: boolean }>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/notes/${noteId}`, {
+      method: "DELETE",
+      headers: { "x-admin-token": getAdminToken() },
+    }),
+  );
+}

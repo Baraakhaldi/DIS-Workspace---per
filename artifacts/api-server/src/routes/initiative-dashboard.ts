@@ -9,6 +9,7 @@ import {
   initiativeTasksTable,
   initiativeFinanceEntriesTable,
   initiativeTeamPositionsTable,
+  initiativeNotesTable,
   usersTable,
 } from "@workspace/db";
 import { eq, and, inArray, asc, desc, sql } from "drizzle-orm";
@@ -1473,6 +1474,117 @@ router.get("/admin/initiative-dashboards/:dashboardId/phases", requireRole("supe
     })));
   } catch (e) {
     req.log.error({ err: e }, "[admin GET initiative phases]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/initiative-dashboard/:dashboardId/notes", async (req: AuthedRequest, res: Response) => {
+  const token = req.headers["x-user-token"];
+  const adminToken = req.headers["x-admin-token"];
+  const dashboardId = Number(req.params.dashboardId);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0) { res.status(400).json({ error: "Invalid dashboardId" }); return; }
+
+  let authorized = false;
+  if (adminToken) {
+    const session = lookupAdminSession(adminToken);
+    if (session && (session.role === "super_admin" || session.role === "admin")) authorized = true;
+  }
+  if (!authorized && token) {
+    const userSession = lookupUserSession(token);
+    if (userSession) {
+      const member = await getDashboardMembership(dashboardId, userSession.userId);
+      if (member) authorized = true;
+    }
+  }
+  if (!authorized) { res.status(401).json({ error: "Unauthorized" }); return; }
+
+  try {
+    const notes = await db.select({
+      id: initiativeNotesTable.id,
+      dashboardId: initiativeNotesTable.dashboardId,
+      content: initiativeNotesTable.content,
+      context: initiativeNotesTable.context,
+      authorId: initiativeNotesTable.authorId,
+      createdAt: initiativeNotesTable.createdAt,
+      updatedAt: initiativeNotesTable.updatedAt,
+    }).from(initiativeNotesTable)
+      .where(eq(initiativeNotesTable.dashboardId, dashboardId))
+      .orderBy(desc(initiativeNotesTable.createdAt));
+    res.json(notes.map(n => ({ ...n, createdAt: n.createdAt.toISOString(), updatedAt: n.updatedAt.toISOString() })));
+  } catch (e) {
+    req.log.error({ err: e }, "[GET initiative notes]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/initiative-dashboard/:dashboardId/notes", requireRole("super_admin", "admin"), async (req, res) => {
+  const dashboardId = Number(req.params.dashboardId);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0) { res.status(400).json({ error: "Invalid dashboardId" }); return; }
+  const { content, context } = (req.body ?? {}) as { content?: unknown; context?: unknown };
+  if (typeof content !== "string" || !content.trim()) { res.status(400).json({ error: "content required" }); return; }
+
+  const adminSession = lookupAdminSession(req.headers["x-admin-token"]);
+  const authorId = adminSession?.userId ?? null;
+
+  try {
+    const [note] = await db.insert(initiativeNotesTable).values({
+      dashboardId,
+      content: content.trim(),
+      context: typeof context === "string" && context.trim() ? context.trim() : "general",
+      authorId,
+    }).returning();
+    await db.insert(initiativeLogsTable).values({
+      dashboardId,
+      actorUserId: authorId,
+      action: "admin_note_added",
+      category: "admin",
+      detail: JSON.stringify({ context: note.context }),
+    });
+    res.json({ ...note, createdAt: note.createdAt.toISOString(), updatedAt: note.updatedAt.toISOString() });
+  } catch (e) {
+    req.log.error({ err: e }, "[POST initiative note]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.patch("/initiative-dashboard/:dashboardId/notes/:noteId", requireRole("super_admin", "admin"), async (req, res) => {
+  const dashboardId = Number(req.params.dashboardId);
+  const noteId = Number(req.params.noteId);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0 || !Number.isInteger(noteId) || noteId <= 0) {
+    res.status(400).json({ error: "Invalid id" }); return;
+  }
+  const { content, context } = (req.body ?? {}) as { content?: unknown; context?: unknown };
+  if (typeof content !== "string" || !content.trim()) { res.status(400).json({ error: "content required" }); return; }
+
+  try {
+    const [updated] = await db.update(initiativeNotesTable)
+      .set({
+        content: content.trim(),
+        context: typeof context === "string" && context.trim() ? context.trim() : "general",
+        updatedAt: new Date(),
+      })
+      .where(and(eq(initiativeNotesTable.id, noteId), eq(initiativeNotesTable.dashboardId, dashboardId)))
+      .returning();
+    if (!updated) { res.status(404).json({ error: "Note not found" }); return; }
+    res.json({ ...updated, createdAt: updated.createdAt.toISOString(), updatedAt: updated.updatedAt.toISOString() });
+  } catch (e) {
+    req.log.error({ err: e }, "[PATCH initiative note]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.delete("/initiative-dashboard/:dashboardId/notes/:noteId", requireRole("super_admin", "admin"), async (req, res) => {
+  const dashboardId = Number(req.params.dashboardId);
+  const noteId = Number(req.params.noteId);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0 || !Number.isInteger(noteId) || noteId <= 0) {
+    res.status(400).json({ error: "Invalid id" }); return;
+  }
+  try {
+    await db.delete(initiativeNotesTable)
+      .where(and(eq(initiativeNotesTable.id, noteId), eq(initiativeNotesTable.dashboardId, dashboardId)));
+    res.json({ ok: true });
+  } catch (e) {
+    req.log.error({ err: e }, "[DELETE initiative note]");
     res.status(500).json({ error: "Internal server error" });
   }
 });
