@@ -15,6 +15,8 @@ import SignInUpPage from "@/pages/sign-in-up";
 import SignUpPage from "@/pages/sign-up";
 import AdminLoginPage from "@/pages/admin-login";
 import AdminDashboardPage from "@/pages/admin-dashboard";
+import AdminInitiativeListingPage from "@/pages/admin-initiative-listing";
+import AdminInitiativeDetailPage from "@/pages/admin-initiative-detail";
 import InitiativeLeaderPage from "@/pages/initiative-leader";
 import BudgetSetupPage from "@/pages/budget-setup";
 import Chapter22 from "@/pages/chapter-2-2";
@@ -111,6 +113,8 @@ function Router() {
       <Route path="/admin/dashboard/submit" component={AdminDashboardPage} />
       <Route path="/admin/dashboard/submit-form" component={AdminDashboardPage} />
       <Route path="/admin/dashboard/users" component={AdminDashboardPage} />
+      <Route path="/admin/dashboard/initiatives" component={AdminInitiativeListingPage} />
+      <Route path="/admin/dashboard/acceptance/:slug" component={AdminInitiativeDetailPage} />
       <Route path="/:slug/:subpage" component={Home} />
       <Route path="/:slug" component={Home} />
       <Route component={NotFound} />

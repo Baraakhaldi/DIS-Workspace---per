@@ -22,7 +22,7 @@ pnpm workspace monorepo using TypeScript. Student Initiative Department interact
 ### `artifacts/guidebook` — Interactive Guidebook (`@workspace/guidebook`)
 - **Preview**: `/` (port 23908 in dev)
 - **Stack**: React 19 + Vite 7 + Tailwind CSS v4 + Wouter routing + Three.js + GSAP
-- **Pages**: Home, Guidebook, Story, News, Apply, Submit, Regulations, Sign In/Up, Admin Dashboard, Initiative Leader, Budget Setup
+- **Pages**: Home, Guidebook, Story, News, Apply, Submit, Regulations, Sign In/Up, Admin Dashboard, Initiative Leader, Budget Setup, Initiative Dashboard (Overview, Tracks, Timeline, Finance, Team, Logs), Admin Initiative Listing, Admin Initiative Detail
 - **Features**: Bilingual Arabic/English (RTL/LTR), dark/light theme, custom cursor, WebGL hero, animated intro, scroll story
 
 ### `artifacts/api-server` — API Server (`@workspace/api-server`)
@@ -43,6 +43,21 @@ pnpm workspace monorepo using TypeScript. Student Initiative Department interact
   - `POST /api/evaluations` — submit/update an evaluation score (evaluator/admin)
   - `GET /api/evaluations/:initiativeId` — get evaluations (role-filtered)
   - `GET /api/admin/stats` — dashboard stats (counts by status, evaluators, coverage)
+  - `GET /api/initiative-dashboard/:dashboardId` — get dashboard details (user auth)
+  - `POST /api/initiative-dashboard` — create initiative dashboard (user auth)
+  - `GET /api/initiative-dashboard/:dashboardId/team` — get team positions with assigned members (user auth)
+  - `POST /api/initiative-dashboard/:dashboardId/team/positions` — create team position (user auth)
+  - `PATCH /api/initiative-dashboard/:dashboardId/team/positions/:positionId` — update/assign position (user auth)
+  - `DELETE /api/initiative-dashboard/:dashboardId/team/positions/:positionId` — delete position (user auth)
+  - `GET /api/initiative-dashboard/:dashboardId/logs` — get activity logs, filterable by category (user auth)
+  - `GET /api/admin/initiative-dashboards` — list all initiative dashboards (admin/super_admin)
+  - `GET /api/admin/initiative-dashboards/by-slug/:slug` — get dashboard by slug with admin detail (admin/super_admin)
+  - `PATCH /api/admin/initiative-dashboards/:id/status` — update dashboard status (admin/super_admin, writes audit log)
+  - `PATCH /api/admin/initiative-dashboards/:id/notes` — save admin notes (admin/super_admin, writes audit log)
+  - `PATCH /api/admin/initiative-dashboards/:id/lock` — toggle dashboard lock (admin/super_admin, writes audit log)
+  - `PATCH /api/admin/initiative-dashboards/:id/reviewed` — mark as reviewed (admin/super_admin, writes audit log)
+  - `PATCH /api/admin/initiative-dashboards/:id/finance-approve` — approve finance (admin/super_admin, writes audit log)
+  - `PATCH /api/admin/initiative-dashboards/:id/finance-reject` — reject finance (admin/super_admin, writes audit log)
 
 ## Admin Roles
 - `super_admin` — full access
@@ -60,6 +75,15 @@ Fields: id, user_id, name, description, category, status, audience, budget, team
 
 ### `evaluations` table
 Fields: id, initiative_id, evaluator_id, question_key, score (1-10), comment, created_at. Unique on (initiative_id, evaluator_id, question_key).
+
+### `initiative_dashboards` table
+Fields: id, initiative_id, slug, status, admin_notes, is_locked, finance_approved, finance_rejected, finance_review_notes, reviewed_at, reviewed_by_admin_id, created_at, updated_at
+
+### `initiative_team_positions` table
+Fields: id, dashboard_id, title, title_en, layer (1=Leadership/2=Leads/3=Members), parent_id, assigned_user_id, assigned_name, assigned_email, created_at, updated_at
+
+### `initiative_audit_logs` table
+Fields: id, dashboard_id, actor_admin_id, actor_user_id, action, details (JSONB), created_at
 
 ## Admin Test Accounts
 - Super Admin: `removed@example.test` / `[removed]`

@@ -72,6 +72,12 @@ export const initiativeDashboardsTable = pgTable("initiative_dashboards", {
   type: text("type").notNull().default(""),
   tracks: text("tracks").notNull().default("[]"),
   setupComplete: boolean("setup_complete").notNull().default(false),
+  adminNotes: text("admin_notes").notNull().default(""),
+  editingLocked: boolean("editing_locked").notNull().default(false),
+  reviewedAt: text("reviewed_at"),
+  reviewedByAdminId: integer("reviewed_by_admin_id").references(() => usersTable.id, { onDelete: "set null" }),
+  adminRejected: boolean("admin_rejected").notNull().default(false),
+  adminRejectionReason: text("admin_rejection_reason"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -84,6 +90,7 @@ export const initiativeLogsTable = pgTable("initiative_logs", {
   dashboardId: integer("dashboard_id").references(() => initiativeDashboardsTable.id, { onDelete: "cascade" }).notNull(),
   actorUserId: integer("actor_user_id").references(() => usersTable.id, { onDelete: "set null" }),
   action: text("action").notNull(),
+  category: text("category").notNull().default("global"),
   detail: text("detail").notNull().default(""),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
@@ -169,3 +176,21 @@ export const initiativeTasksTable = pgTable("initiative_tasks", {
 export const insertInitiativeTaskSchema = createInsertSchema(initiativeTasksTable).omit({ id: true, createdAt: true });
 export type InsertInitiativeTask = z.infer<typeof insertInitiativeTaskSchema>;
 export type InitiativeTask = typeof initiativeTasksTable.$inferSelect;
+
+export const initiativeTeamPositionsTable = pgTable("initiative_team_positions", {
+  id: serial("id").primaryKey(),
+  dashboardId: integer("dashboard_id").references(() => initiativeDashboardsTable.id, { onDelete: "cascade" }).notNull(),
+  parentId: integer("parent_id"),
+  title: text("title").notNull(),
+  titleEn: text("title_en").notNull().default(""),
+  trackKey: text("track_key"),
+  assignedUserId: integer("assigned_user_id").references(() => usersTable.id, { onDelete: "set null" }),
+  assignedNameOverride: text("assigned_name_override"),
+  layer: integer("layer").notNull().default(1),
+  order: integer("order").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertInitiativeTeamPositionSchema = createInsertSchema(initiativeTeamPositionsTable).omit({ id: true, createdAt: true });
+export type InsertInitiativeTeamPosition = z.infer<typeof insertInitiativeTeamPositionSchema>;
+export type InitiativeTeamPosition = typeof initiativeTeamPositionsTable.$inferSelect;

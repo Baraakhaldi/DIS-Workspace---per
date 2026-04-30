@@ -6,6 +6,8 @@ import OverviewSection from "./initiative-dashboard/overview";
 import TracksSection from "./initiative-dashboard/tracks";
 import TimelineSection from "./initiative-dashboard/timeline";
 import FinanceSection from "./initiative-dashboard/finance";
+import TeamSection from "./initiative-dashboard/team";
+import LogsSection from "./initiative-dashboard/logs";
 
 const INITIATIVE_TYPES = [
   { key: "conference",  ar: "مؤتمر",      en: "Conference" },
@@ -330,18 +332,18 @@ export default function InitiativeDashboardPage() {
             />
           )}
 
-          {activeSection !== "overview" && activeSection !== "tracks" && activeSection !== "timeline" && activeSection !== "finance" && (
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: 300, gap: "1rem" }}>
-              <div style={{ fontSize: "2.5rem", opacity: 0.4 }}>🚧</div>
-              <div style={{ color: "var(--k-fg-muted)", fontSize: "1rem", fontWeight: 600 }}>
-                {lang === "ar"
-                  ? NAV_LINKS.find(l => l.key === activeSection)?.ar
-                  : NAV_LINKS.find(l => l.key === activeSection)?.en} — {lang === "ar" ? "قريبًا" : "Coming Soon"}
-              </div>
-              <div style={{ color: "var(--k-fg-faint)", fontSize: "0.82rem" }}>
-                {lang === "ar" ? "هذا القسم سيكون متاحًا قريبًا" : "This section will be available soon"}
-              </div>
-            </div>
+          {activeSection === "team" && (
+            <TeamSection
+              dashboard={dashboard}
+              userRole={dashboard.userRole ?? "member"}
+            />
+          )}
+
+          {activeSection === "logs" && (
+            <LogsSection
+              dashboard={dashboard}
+              userRole={dashboard.userRole ?? "member"}
+            />
           )}
         </div>
       </div>

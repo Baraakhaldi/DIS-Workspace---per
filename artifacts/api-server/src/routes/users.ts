@@ -285,7 +285,30 @@ router.post("/users", async (req, res) => {
   }
 });
 
-router.get("/users/by-email", async (req, res) => {
+router.get("/users/by-email/:email", async (req: Request, res: Response) => {
+  const token = req.headers["x-user-token"];
+  const session = lookupUserSession(token);
+  if (!session) { res.status(401).json({ error: "Unauthorized" }); return; }
+
+  const email = String(req.params["email"] || "").trim();
+  if (!email.includes("@")) {
+    res.status(400).json({ error: "Valid email required" });
+    return;
+  }
+  try {
+    const rows = await db.select().from(usersTable).where(eq(usersTable.email, email)).limit(1);
+    if (rows.length === 0) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+    const u = rows[0];
+    res.json({ id: u.id, firstName: u.firstName, lastName: u.lastName, firstNameEn: u.firstNameEn, lastNameEn: u.lastNameEn, email: u.email });
+  } catch {
+    res.status(500).json({ error: "Failed to lookup user" });
+  }
+});
+
+router.get("/users/by-email", requireAdminAuth, async (req, res) => {
   const email = req.query.email;
   if (typeof email !== "string" || !email.includes("@")) {
     res.status(400).json({ error: "Valid email query param required" });
@@ -300,6 +323,35 @@ router.get("/users/by-email", async (req, res) => {
     res.json(userRow(rows[0]));
   } catch {
     res.status(500).json({ error: "Failed to fetch user" });
+  }
+});
+
+router.get("/users/lookup", async (req: Request & { userSession?: UserSession }, res) => {
+  const token = req.headers["x-user-token"];
+  const session = lookupUserSession(token);
+  if (!session) { res.status(401).json({ error: "Unauthorized" }); return; }
+
+  const email = req.query.email;
+  if (typeof email !== "string" || !email.includes("@")) {
+    res.status(400).json({ error: "Valid email query param required" });
+    return;
+  }
+  try {
+    const rows = await db.select({
+      id: usersTable.id,
+      firstName: usersTable.firstName,
+      lastName: usersTable.lastName,
+      firstNameEn: usersTable.firstNameEn,
+      lastNameEn: usersTable.lastNameEn,
+      email: usersTable.email,
+    }).from(usersTable).where(eq(usersTable.email, email)).limit(1);
+    if (rows.length === 0) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+    res.json(rows[0]);
+  } catch {
+    res.status(500).json({ error: "Failed to lookup user" });
   }
 });
 
