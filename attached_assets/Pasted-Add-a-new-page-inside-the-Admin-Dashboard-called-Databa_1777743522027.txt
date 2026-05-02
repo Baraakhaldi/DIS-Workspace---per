@@ -1,0 +1,165 @@
+Add a new page inside the Admin Dashboard called:
+
+"Databases"
+
+Suggested route:
+/admin/dashboard/databases
+
+====================================
+MAIN OBJECTIVE
+====================================
+
+Create a dedicated Databases page inside the Admin Dashboard where the admin can view and manage all database collections/tables used across the website.
+
+This page should act as a centralized raw database management area.
+
+It should NOT replace:
+- /admin/dashboard/users
+- /admin/dashboard/submit
+- /admin/dashboard/initiatives
+
+Those pages are structured UI pages.
+
+The new Databases page should show the raw data itself, closer to how data appears in an Excel sheet or database table.
+
+====================================
+PAGE STRUCTURE
+====================================
+
+When the admin opens /admin/dashboard/databases, show database categories as cards.
+
+Example cards:
+- Users
+- Submissions
+- Initiatives
+- Initiative Dashboards
+- Tracks
+- Timeline Tasks
+- Finance Tracker
+- Logs
+- Files / Attachments
+- Chats
+- Alerts
+- Settings
+- Any other database/table/collection currently used in the system
+
+Each card represents one database/table/collection.
+
+When the admin clicks a card:
+- Show the raw database table for that category
+- Display all records in table format
+- Display all fields/columns as they exist in the database
+- Do not overly format or hide fields like the normal dashboard pages
+
+====================================
+RAW DATABASE VIEW
+====================================
+
+The database detail view should behave like a raw table.
+
+Requirements:
+- Show rows and columns
+- Show all relevant fields
+- Allow search
+- Allow filtering
+- Allow sorting
+- Allow viewing full row details
+- Allow editing values if safe and permitted
+- Allow deleting records if permitted
+- Allow adding records only if appropriate
+
+Important:
+This should feel closer to an Excel/database sheet than a normal UI dashboard card layout.
+
+====================================
+DATA SYNCHRONIZATION
+====================================
+
+Any change made from /admin/dashboard/databases must update the actual database source.
+
+This means:
+- If admin edits a user record here, it must reflect in /admin/dashboard/users
+- If admin edits a submission record here, it must reflect in /admin/dashboard/submit
+- If admin edits an initiative record here, it must reflect in /admin/dashboard/initiatives and /dashboard/[initiative-name]
+- If admin edits timeline/task/finance/log records here, they must update everywhere else that uses the same data
+
+Single source of truth:
+The Databases page must read and write from the same database used by the rest of the website.
+
+Do not create duplicate local data.
+
+====================================
+IMPORTANT DIFFERENCE FROM EXISTING PAGES
+====================================
+
+/admin/dashboard/users:
+- shows user data in a designed, readable admin interface
+
+/admin/dashboard/submit:
+- shows initiative applications in a structured evaluation/submission interface
+
+/admin/dashboard/databases:
+- shows raw database data directly
+- focuses on database-level visibility and management
+- not meant to be a polished workflow page
+- meant to help admin inspect, verify, and correct data
+
+====================================
+PERMISSIONS
+====================================
+
+Only Admin / Super Admin should access this page.
+
+Restrictions:
+- Normal users must not access it
+- Initiative leaders must not access it
+- Track leaders must not access it
+- Unauthorized users must be redirected or blocked
+
+For dangerous actions:
+- deleting records
+- editing critical IDs
+- changing ownership fields
+- changing user roles
+- changing accepted initiative records
+
+Require confirmation before saving.
+
+====================================
+SAFETY RULES
+====================================
+
+Because this page exposes raw data, add protections:
+
+- Confirm before deleting
+- Confirm before editing critical fields
+- Show warning when editing system-sensitive fields
+- Keep audit logs for database edits
+- Show who edited what and when
+- Avoid breaking relationships between records
+
+Examples of sensitive fields:
+- user ID
+- auth ID
+- submission ID
+- initiative ID
+- role
+- status
+- owner/leader ID
+- created_at
+- foreign keys / relationship IDs
+
+====================================
+EXPECTED RESULT
+====================================
+
+After implementation:
+- Admin Dashboard has a new "Databases" page
+- Admin can see cards for every database/table/collection
+- Clicking a card opens raw table-style data
+- Data appears like an Excel/database sheet
+- Admin can inspect and manage records centrally
+- Changes sync everywhere in the website
+- Existing pages still work normally
+- No duplicate database source is created
+
