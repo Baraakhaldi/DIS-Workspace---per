@@ -460,7 +460,7 @@ export default function InitiativeDashboardPage() {
           {activeSection === "finance" && (
             <FinanceSection
               dashboard={dashboard}
-              userRole={isAdmin ? "leader" : (dashboard.userRole ?? "member")}
+              userRole={isAdmin ? "admin" : (dashboard.userRole ?? "member")}
             />
           )}
 
