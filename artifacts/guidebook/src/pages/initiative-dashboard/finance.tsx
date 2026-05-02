@@ -6,6 +6,8 @@ import {
   updateFinanceEntry,
   fetchBudgetSources,
   adminSetFinanceSheetUrl,
+  adminSyncFinanceSheet,
+  type FinanceSheetSyncResult,
 } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { useUpload } from "@workspace/object-storage-web";
@@ -135,6 +137,10 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
   const [sheetUrlDraft, setSheetUrlDraft] = useState(financeSheetUrl ?? "");
   const [sheetUrlSubmitting, setSheetUrlSubmitting] = useState(false);
   const [sheetUrlError, setSheetUrlError] = useState("");
+
+  const [syncing, setSyncing] = useState(false);
+  const [syncResult, setSyncResult] = useState<FinanceSheetSyncResult | null>(null);
+  const [syncError, setSyncError] = useState("");
 
   const canManage = canManageFinance(userRole);
   const canApprove = canApproveFinance(userRole);
@@ -289,6 +295,18 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
     setShowAddModal(true);
   }
 
+  async function handleSyncSheet() {
+    setSyncing(true); setSyncError(""); setSyncResult(null);
+    try {
+      const result = await adminSyncFinanceSheet(dashboard.id);
+      setSyncResult(result);
+    } catch (e) {
+      setSyncError(e instanceof Error ? e.message : (ar ? "تعذّر المزامنة" : "Sync failed"));
+    } finally {
+      setSyncing(false);
+    }
+  }
+
   async function handleSaveSheetUrl() {
     setSheetUrlError("");
     const trimmed = sheetUrlDraft.trim();
@@ -376,6 +394,12 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
               {ar ? "لا يوجد ملف مالية مرتبط" : "No finance sheet linked"}
             </span>
           )}
+          {canEditSheet && financeSheetUrl && (
+            <button onClick={handleSyncSheet} disabled={syncing}
+              style={{ ...btnBase, padding: "0.55rem 0.95rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", color: "var(--k-teal)", fontSize: "0.8rem", opacity: syncing ? 0.6 : 1 }}>
+              {syncing ? (ar ? "جاري المزامنة…" : "Syncing…") : (ar ? "🔄 مزامنة من الجدول" : "🔄 Sync from Sheet")}
+            </button>
+          )}
           {canEditSheet && (
             <button onClick={() => { setSheetUrlDraft(financeSheetUrl ?? ""); setSheetUrlError(""); setShowSheetUrlModal(true); }}
               style={{ ...btnBase, padding: "0.55rem 0.95rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.8rem" }}>
@@ -390,6 +414,27 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
           )}
         </div>
       </div>
+
+      {(syncResult || syncError) && (
+        <div style={{ background: syncError ? "var(--k-c-orange-bg)" : "rgba(39,174,96,0.08)", border: `1px solid ${syncError ? "var(--k-c-orange-border)" : "rgba(39,174,96,0.4)"}`, borderRadius: "0.7rem", padding: "0.85rem 1.1rem", display: "flex", flexDirection: "column", gap: "0.5rem", position: "relative" }}>
+          <button onClick={() => { setSyncResult(null); setSyncError(""); }} style={{ position: "absolute", top: "0.4rem", insetInlineEnd: "0.6rem", background: "transparent", border: "none", cursor: "pointer", color: "var(--k-fg-muted)", fontSize: "1rem" }}>✕</button>
+          {syncError ? (
+            <div style={{ fontSize: "0.85rem", color: "var(--k-c-orange)" }}>{syncError}</div>
+          ) : syncResult && (
+            <>
+              <div style={{ fontSize: "0.85rem", fontWeight: 700, color: "#27ae60" }}>
+                ✅ {ar ? "تمت المزامنة من Google Sheets" : "Synced from Google Sheets"} — <span style={{ fontFamily: "monospace", fontWeight: 600 }}>{syncResult.title ?? syncResult.spreadsheetId}</span>
+              </div>
+              <div style={{ fontSize: "0.8rem", color: "var(--k-fg-muted)", lineHeight: 1.5 }}>
+                {ar
+                  ? `قراءة ${syncResult.rowCount.toLocaleString()} صف من تبويب «${syncResult.firstTab}» — أعمدة: ${syncResult.headers.slice(0, 8).join("، ") || "—"}.`
+                  : `Read ${syncResult.rowCount.toLocaleString()} rows from tab “${syncResult.firstTab}” — headers: ${syncResult.headers.slice(0, 8).join(", ") || "—"}.`}
+              </div>
+              <div style={{ fontSize: "0.74rem", color: "var(--k-fg-faint)", lineHeight: 1.5 }}>{syncResult.note}</div>
+            </>
+          )}
+        </div>
+      )}
 
       {/* Warning banner about digital + physical invoice copies */}
       <div style={{ background: "rgba(243,156,18,0.08)", border: "1px solid rgba(243,156,18,0.35)", borderRadius: "0.7rem", padding: "0.85rem 1.1rem", display: "flex", gap: "0.7rem", alignItems: "flex-start" }}>

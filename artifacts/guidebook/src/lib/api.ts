@@ -879,6 +879,27 @@ export async function adminSetFinanceSheetUrl(dashboardId: number, url: string |
   );
 }
 
+export interface FinanceSheetSyncResult {
+  ok: true;
+  spreadsheetId: string;
+  title: string | null;
+  tabs: Array<{ title: string; rows: number; cols: number }>;
+  firstTab: string;
+  headers: string[];
+  rowCount: number;
+  sampleRows: string[][];
+  note: string;
+}
+
+export async function adminSyncFinanceSheet(dashboardId: number): Promise<FinanceSheetSyncResult> {
+  return json<FinanceSheetSyncResult>(
+    await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/finance-sheet/sync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+    }),
+  );
+}
+
 // ─── Team Positions ─────────────────────────────────────────────────────────
 
 export interface ApiTeamPosition {
