@@ -160,6 +160,10 @@ export type ListAdminDbRowsParams = {
 name (snake_case or camelCase). Without an op prefix, the value is
 matched as `column ILIKE %value%` (contains).
 
+The bracket syntax `filter[<col>]` is accepted as an equivalent
+alias for `filter_<col>` (and `filter[eq_<col>]`, `filter[gte_<col>]`,
+`filter[lte_<col>]` mirror the underscore operator forms).
+
  */
   "filter_<col>"?: string;
   /**

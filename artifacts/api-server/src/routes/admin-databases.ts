@@ -362,11 +362,18 @@ router.get("/admin/databases/:table", requireRole("super_admin", "admin"), async
     }
 
     for (const [key, val] of Object.entries(req.query)) {
-      if (!key.startsWith("filter_")) continue;
+      let raw: string | null = null;
+      if (key.startsWith("filter_")) {
+        raw = key.slice("filter_".length);
+      } else {
+        const bracket = key.match(/^filter\[(.+)\]$/);
+        if (bracket) raw = bracket[1]!;
+      }
+      if (raw === null) continue;
       const v = String(val);
       if (v === "") continue;
 
-      let colName = key.slice("filter_".length);
+      let colName = raw;
       const m = colName.match(/^(eq|gte|lte)_(.+)$/);
       const op: "contains" | "eq" | "gte" | "lte" = m
         ? (m[1] as "eq" | "gte" | "lte")

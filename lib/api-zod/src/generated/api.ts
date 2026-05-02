@@ -125,7 +125,7 @@ export const ListAdminDbRowsQueryParams = zod.object({
     .string()
     .optional()
     .describe(
-      "Per-column filter. The literal `<col>` is replaced with a column\nname (snake_case or camelCase). Without an op prefix, the value is\nmatched as `column ILIKE %value%` (contains).\n",
+      "Per-column filter. The literal `<col>` is replaced with a column\nname (snake_case or camelCase). Without an op prefix, the value is\nmatched as `column ILIKE %value%` (contains).\n\nThe bracket syntax `filter[<col>]` is accepted as an equivalent\nalias for `filter_<col>` (and `filter[eq_<col>]`, `filter[gte_<col>]`,\n`filter[lte_<col>]` mirror the underscore operator forms).\n",
     ),
   "filter_eq_<col>": zod.coerce
     .string()
