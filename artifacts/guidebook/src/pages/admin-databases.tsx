@@ -247,6 +247,7 @@ export default function AdminDatabasesPage() {
                     onKeyDown={(e) => { if (e.key === "Enter") setActiveTable(t.name); }}
                     role="button"
                     tabIndex={0}
+                    data-admin-db-card={t.name}
                   >
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "0.5rem" }}>
                       <div style={{ minWidth: 0, flex: 1 }}>
