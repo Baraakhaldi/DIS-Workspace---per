@@ -645,7 +645,7 @@ export default function ApplyPage() {
       dir={dir}
       style={{
         ...(view === "slides"
-          ? { height: "100vh", display: "flex", flexDirection: "column" }
+          ? { height: "100vh", overflow: "hidden", display: "flex", flexDirection: "column" }
           : { minHeight: "100vh" }
         ),
         background: "var(--k-bg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", color: "var(--k-fg)",
@@ -796,7 +796,7 @@ export default function ApplyPage() {
       {/* ════════════════ SLIDES VIEW ════════════════ */}
       {view === "slides" && (
         <div style={{
-          flex: 1, overflow: "auto",
+          flex: 1, overflow: "hidden",
           display: "flex", flexDirection: "column", alignItems: "center",
           padding: "0.65rem 1.25rem 2rem",
         }}>
@@ -822,12 +822,19 @@ export default function ApplyPage() {
               borderRadius: "1.25rem",
               border: "1px solid var(--k-border)",
               boxShadow: "0 8px 48px rgba(0,0,0,0.22), 0 2px 12px rgba(26,171,181,0.05)",
-              padding: "clamp(1.75rem, 4vw, 2.75rem)",
+              height: "clamp(320px, 54vh, 520px)",
+              flexShrink: 0,
+              overflow: "hidden",
+              display: "flex", flexDirection: "column",
               opacity: animating ? 0 : 1,
               transform: animating ? `translateX(${direction === "next" ? "20px" : "-20px"})` : "translateX(0)",
               transition: "opacity 0.2s ease, transform 0.2s ease",
             }}
           >
+            <div style={{
+              flex: 1, overflowY: "auto", minHeight: 0,
+              padding: "clamp(1.75rem, 4vw, 2.75rem)",
+            }}>
             {/* Slide number badge */}
             <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "1.5rem" }}>
               <span style={{
@@ -956,10 +963,11 @@ export default function ApplyPage() {
                 </a>
               </div>
             )}
+            </div>
           </div>
 
           {/* Navigation */}
-          <div style={{ display: "flex", alignItems: "center", gap: "1rem", marginTop: "1.5rem", width: "100%", maxWidth: 720, justifyContent: "space-between" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "1rem", marginTop: "1.5rem", width: "100%", maxWidth: 720, justifyContent: "space-between", flexShrink: 0 }}>
             <button
               onClick={() => slideIdx > 0 && goTo(slideIdx - 1, "prev")}
               disabled={slideIdx === 0}
