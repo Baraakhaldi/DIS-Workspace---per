@@ -587,6 +587,30 @@ export default function AdminDashboardPage() {
                   </svg>
                   {lang === "ar" ? "لوحات المبادرات" : "Initiative Dashboards"}
                 </button>
+                <button
+                  onClick={() => { setLocation("/admin/dashboard/databases"); setSidebarOpen(false); }}
+                  style={{
+                    display: "flex", alignItems: "center", gap: "0.6rem",
+                    padding: "0.6rem 0.75rem",
+                    background: location.includes("/admin/dashboard/databases") ? "var(--k-teal-07)" : "transparent",
+                    border: location.includes("/admin/dashboard/databases") ? "1px solid var(--k-teal-30)" : "1px solid transparent",
+                    borderRadius: "0.55rem",
+                    color: location.includes("/admin/dashboard/databases") ? "var(--k-teal)" : "var(--k-fg-60)",
+                    fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                    fontSize: "0.875rem",
+                    fontWeight: location.includes("/admin/dashboard/databases") ? 700 : 500,
+                    cursor: "pointer",
+                    textAlign: dir === "rtl" ? "right" : "left", width: "100%",
+                    transition: "all 0.15s ease",
+                  }}
+                >
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                    <ellipse cx="8" cy="3.5" rx="5.5" ry="2" stroke="currentColor" strokeWidth="1.4"/>
+                    <path d="M2.5 3.5v9c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2v-9" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
+                    <path d="M2.5 8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2" stroke="currentColor" strokeWidth="1.4"/>
+                  </svg>
+                  {lang === "ar" ? "قواعد البيانات" : "Databases"}
+                </button>
               </>
             );
           })()}
