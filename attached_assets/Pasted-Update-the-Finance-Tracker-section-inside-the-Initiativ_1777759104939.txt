@@ -1,0 +1,306 @@
+Update the Finance Tracker section inside the Initiative Dashboard.
+
+Focus only on:
+- Finance Tracker
+- Add Financial Item
+- Budget/payment records
+- Finance database synchronization
+- External Excel / Google Sheet synchronization
+
+Do not modify unrelated dashboard sections.
+
+===========================================================
+1) ADD FINANCIAL ITEM FORM
+===========================================================
+
+Update the “Add Financial Item / إضافة بند مالي” form.
+
+Current fields that are correct:
+- Item name / اسم البند
+- Category / الفئة
+- Quantity / الكمية
+
+Required changes:
+
+1. Keep only ONE cost field.
+- Remove the split between:
+  - Estimated Cost
+  - Actual Cost
+- Replace them with one field:
+  - Cost / المبلغ / التكلفة
+
+2. Add automatic total calculation.
+
+Formula:
+Total = Quantity × Cost
+
+Example:
+- Quantity = 2
+- Cost = 10
+- Total = 20
+
+Requirements:
+- Total should update automatically whenever quantity or cost changes.
+- Total should be visible inside the card form before saving.
+- Show it clearly near the quantity and cost fields.
+- Add total as a stored field in the finance record.
+- Also show total in the Finance Tracker table/list.
+
+3. All fields must be required.
+- Item name is required.
+- Category is required.
+- Quantity is required.
+- Cost is required.
+- Payment type is required.
+- Any conditional fields must be required when their related option is selected.
+
+===========================================================
+2) FINANCE TRACKER TABLE / SHEET COLUMNS
+===========================================================
+
+Update the finance tracker table so each row includes:
+
+- Item Name
+- Category
+- Quantity
+- Cost
+- Total
+- Payment Type
+- Payment Status
+- Paid By / Paid From
+- Payment Details
+- Required Attachment
+- Created By
+- Updated At
+
+Important:
+- Add a “Total” column.
+- Total must be calculated from quantity × cost.
+- Do not keep both estimated cost and actual cost.
+- Keep one cost field only.
+
+===========================================================
+3) PAYMENT TYPE EXPLANATION
+===========================================================
+
+For each payment type, show a short explanation when selected.
+
+Payment types:
+- University / الجامعة
+- Custody / عهدة
+- Direct / مباشر
+
+When the user selects a payment type, display a small description explaining what it means.
+
+University / الجامعة:
+- Means the payment will be processed through IBAN / bank transfer by the university or responsible entity.
+- Required fields:
+  - IBAN
+  - Recipient / entity name
+  - Authorization file upload / ملف التعميد
+
+Custody / عهدة:
+- Means the payment was handled through a custody/advance process.
+- Required fields:
+  - Paid by / المسؤول عن العهدة
+  - Custody file upload / ملف العهدة
+
+Direct / مباشر:
+- Means the payment was paid directly by a person or responsible party.
+- Required fields:
+  - Responsible person name
+  - Supporting file upload / invoice or proof
+
+===========================================================
+4) PAYMENT STATUS / PAID LOGIC
+===========================================================
+
+Update the “Paid?” field.
+
+Instead of a simple label, make it a controlled selection.
+
+Payment status:
+- Not Paid / لم يتم الدفع
+- Paid / تم الدفع
+
+If the user selects “Paid / تم الدفع”, show another required field:
+
+Paid From / مدفوع من
+
+Options:
+- University / الجامعة
+- Custody / عهدة
+- Direct / مباشر
+
+Conditional behavior:
+
+If Paid From = University:
+- Require IBAN
+- Require recipient/entity name
+- Require authorization file upload / ملف التعميد
+
+If Paid From = Custody:
+- Require custody responsible person
+- Require custody proof/file upload / ملف العهدة
+
+If Paid From = Direct:
+- Require responsible person name
+- Require invoice/proof file upload
+
+All paid details must be saved to the database.
+
+===========================================================
+5) REQUIRED FILES AND WARNING MESSAGE
+===========================================================
+
+Add a clear warning inside the Add Financial Item card.
+
+Suggested Arabic warning:
+
+"يجب توفير نسخة رقمية ونسخة ورقية من الفواتير أو مستندات الدفع، والاحتفاظ بها للرجوع إليها عند الحاجة."
+
+English version:
+
+"Digital and physical copies of invoices or payment documents must be provided and kept for future reference."
+
+Requirements:
+- Show this warning clearly inside the finance item form.
+- Make it visible before submission.
+- Required file uploads must be enforced based on selected payment type/status.
+
+===========================================================
+6) PERMISSIONS
+===========================================================
+
+Finance records should be editable by:
+
+- Finance team
+- Initiative leader
+- Admin
+
+Admin must be able to add and edit finance records from the Finance Tracker.
+
+Requirements:
+- Admin can add finance items.
+- Finance team can add/edit finance items.
+- Initiative leader can add/edit finance items.
+- Unauthorized users must not edit finance records.
+- All edits must be saved to the database.
+
+===========================================================
+7) DATABASE REQUIREMENTS
+===========================================================
+
+Every finance item must be saved to the database with all related fields.
+
+Make sure the database stores:
+
+- item name
+- category
+- quantity
+- cost
+- total
+- payment type
+- payment status
+- paid from
+- IBAN if applicable
+- recipient/entity name if applicable
+- responsible person if applicable
+- uploaded file references
+- created by
+- updated by
+- created date
+- updated date
+
+Important:
+- Do not store this only in frontend state.
+- Data must persist after refresh.
+- Finance Tracker must read from the database.
+- Admin and authorized users must see the same finance records.
+
+===========================================================
+8) EXTERNAL EXCEL / GOOGLE SHEET SYNC
+===========================================================
+
+For every Initiative Dashboard, create or connect an external Excel / Google Sheet for that initiative’s Finance Tracker.
+
+Goal:
+Each initiative should have a live finance sheet that mirrors the Finance Tracker data.
+
+Expected behavior:
+- When a new Initiative Dashboard is created, create or associate a finance Excel/Google Sheet for that initiative.
+- The sheet should contain the same finance tracker columns.
+- If finance data is edited from the website, update the sheet.
+- If finance data is edited from the sheet, update the website.
+- The sheet and website should stay synchronized.
+
+Add a button inside Finance Tracker:
+
+"Open Finance Sheet"
+or Arabic:
+"فتح ملف المالية"
+
+Button behavior:
+- Opens the linked Google Sheet / Excel Sheet for that initiative.
+
+Important:
+If this requires an API key, Google Sheets API setup, OAuth, or any integration credentials, clearly identify what is needed before implementation.
+
+If full two-way live sync is not immediately possible:
+- Build the structure for it.
+- Add the sheet link field.
+- Add export/sync-ready logic.
+- Clearly mark what still requires external API credentials.
+
+===========================================================
+9) GOOGLE SHEET / EXCEL STRUCTURE
+===========================================================
+
+The external sheet should include the same columns as the Finance Tracker:
+
+- Item Name
+- Category
+- Quantity
+- Cost
+- Total
+- Payment Type
+- Payment Status
+- Paid From
+- IBAN
+- Recipient / Entity Name
+- Responsible Person
+- Attachment Link
+- Created By
+- Updated By
+- Created At
+- Updated At
+
+Requirements:
+- Sheet rows should match website finance records.
+- Total should be visible in the sheet.
+- Attachment links should be accessible from the sheet if possible.
+- Any updates must stay aligned with the database.
+
+===========================================================
+10) EXPECTED RESULT
+===========================================================
+
+After the update:
+
+- Add Financial Item has one cost field only.
+- Quantity × Cost automatically calculates Total.
+- Total appears in the form and in the finance table.
+- All form fields are required.
+- Payment type explains what each option means.
+- University payment requires IBAN, entity name, and authorization file.
+- Custody payment requires responsible person and custody file.
+- Direct payment requires responsible person and proof/invoice file.
+- Paid status opens “Paid From” options.
+- Required attachments are enforced based on payment type.
+- Warning about digital and physical invoices is visible.
+- Finance, Initiative leader and Admin can edit finance records based on permissions.
+- All finance data is saved to the database.
+- Each Initiative Dashboard has a linked Finance Excel/Google Sheet.
+- Website and sheet are prepared for synchronization.
+- “Open Finance Sheet / فتح ملف المالية” button opens the linked sheet.
+
