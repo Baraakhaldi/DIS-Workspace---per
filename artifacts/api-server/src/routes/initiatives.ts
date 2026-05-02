@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request } from "express";
-import { db, initiativesTable, usersTable } from "@workspace/db";
+import { db, initiativesTable, initiativeDraftsTable, usersTable } from "@workspace/db";
 import { desc, eq } from "drizzle-orm";
 import { requireAdminAuth, requireRole } from "./adminAuth";
 import { requireUserAuth, lookupUserSession } from "./users";
@@ -230,6 +230,33 @@ router.patch("/admin/initiatives/:id", requireRole("super_admin", "admin"), asyn
     return;
   }
   try {
+    const existing = await db.select().from(initiativesTable).where(eq(initiativesTable.id, id)).limit(1);
+    if (existing.length === 0) { res.status(404).json({ error: "Initiative not found" }); return; }
+    const current = existing[0];
+
+    // Rejection is always allowed — even from "Accepted" — because it is a
+    // destructive action that removes the initiative entirely (cascade deletes
+    // any dashboard and its children) and clears the user's draft so they can
+    // re-submit. Handled before the immutability check below for that reason.
+    if (updates.status === "مرفوضة") {
+      const ownerId = current.userId;
+      await db.transaction(async (tx) => {
+        await tx.delete(initiativesTable).where(eq(initiativesTable.id, id));
+        if (ownerId != null) {
+          await tx.delete(initiativeDraftsTable).where(eq(initiativeDraftsTable.userId, ownerId));
+        }
+      });
+      res.json({ ok: true, deleted: true, id });
+      return;
+    }
+
+    // Once an initiative is accepted, its status is fixed against any other
+    // change. Prevents the Initiative Dashboard from "un-accepting" it.
+    if (current.status === "مقبولة" && typeof updates.status === "string" && updates.status !== "مقبولة") {
+      res.status(409).json({ error: "Cannot change status: initiative is already accepted." });
+      return;
+    }
+
     const [updated] = await db
       .update(initiativesTable)
       .set(updates)
@@ -256,11 +283,26 @@ router.delete("/admin/initiatives/:id", requireRole("super_admin", "admin"), asy
     return;
   }
   try {
-    const deleted = await db
-      .delete(initiativesTable)
+    // Capture owner before delete so we can also clear their draft. The
+    // initiatives → initiative_dashboards → all children chain is wired with
+    // ON DELETE CASCADE, so this single delete cleans up every linked record.
+    const existing = await db
+      .select({ userId: initiativesTable.userId })
+      .from(initiativesTable)
       .where(eq(initiativesTable.id, id))
-      .returning({ id: initiativesTable.id });
-    if (deleted.length === 0) { res.status(404).json({ error: "Initiative not found" }); return; }
+      .limit(1);
+    if (existing.length === 0) { res.status(404).json({ error: "Initiative not found" }); return; }
+    const ownerId = existing[0].userId;
+
+    // Atomic: delete the initiative (cascading to dashboards + children) and
+    // any leftover draft for the same user so /submit lets them start fresh
+    // and the navbar status flips back to "Not Applied".
+    await db.transaction(async (tx) => {
+      await tx.delete(initiativesTable).where(eq(initiativesTable.id, id));
+      if (ownerId != null) {
+        await tx.delete(initiativeDraftsTable).where(eq(initiativeDraftsTable.userId, ownerId));
+      }
+    });
     res.json({ ok: true, id });
   } catch (e) {
     console.error("[initiatives DELETE]", e);

@@ -249,12 +249,22 @@ export default function AdminInitiativeListingPage() {
                     )}
                   </div>
 
-                  <button
-                    onClick={() => setLocation(`/dashboard/${d.slug}`)}
-                    style={{ ...btnBase, padding: "0.55rem 1rem", background: "var(--k-teal)", border: "none", color: "#fff", fontSize: "0.84rem", textAlign: "center" }}
-                  >
-                    {ar ? "فتح اللوحة" : "Open Dashboard"}
-                  </button>
+                  {d.slug ? (
+                    <button
+                      onClick={() => setLocation(`/dashboard/${d.slug}`)}
+                      style={{ ...btnBase, padding: "0.55rem 1rem", background: "var(--k-teal)", border: "none", color: "#fff", fontSize: "0.84rem", textAlign: "center" }}
+                    >
+                      {ar ? "فتح اللوحة" : "Open Dashboard"}
+                    </button>
+                  ) : (
+                    <button
+                      disabled
+                      title={ar ? "لم يقم القائد بإعداد لوحة المبادرة بعد" : "Leader has not set up the initiative dashboard yet"}
+                      style={{ ...btnBase, padding: "0.55rem 1rem", background: "var(--k-bg)", border: "1px solid var(--k-border)", color: "var(--k-fg-faint)", fontSize: "0.84rem", textAlign: "center", cursor: "not-allowed" }}
+                    >
+                      {ar ? "في انتظار الإعداد" : "Awaiting Setup"}
+                    </button>
+                  )}
                 </div>
               );
             })}

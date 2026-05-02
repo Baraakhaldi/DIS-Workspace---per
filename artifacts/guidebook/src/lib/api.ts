@@ -834,7 +834,8 @@ export async function fetchDashboardLogs(dashboardId: number, type?: string): Pr
 
 export interface ApiAdminInitiativeDashboard {
   id: number;
-  slug: string;
+  initiativeId: number;
+  slug: string | null;
   type: string;
   initiativeName: string;
   initiativeStatus: string;
@@ -843,6 +844,7 @@ export interface ApiAdminInitiativeDashboard {
   trackCount: number;
   lastLogAt: string | null;
   createdAt: string;
+  hasDashboard: boolean;
 }
 
 export async function fetchAdminInitiativeDashboards(): Promise<ApiAdminInitiativeDashboard[]> {
