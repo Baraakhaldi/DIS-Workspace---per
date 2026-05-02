@@ -94,50 +94,65 @@ test.describe("Admin Databases page", () => {
     }
   });
 
-  test("editing a user via the page updates /api/admin/users and writes a normalized audit row", async ({ request }) => {
+  test("editing a user firstName via the Databases page UI is reflected on /api/admin/users and writes a normalized audit row", async ({ page, request }) => {
     const token = await loginAdminViaApi(request);
+    await seedAdminSession(page, token);
 
     const initial = await request.get("/api/admin/databases/users?filter_eq_role=admin&pageSize=1", {
       headers: { "x-admin-token": token },
     });
     expect(initial.ok()).toBeTruthy();
-    const { rows } = (await initial.json()) as {
-      rows: Array<{ id: number; firstName: string }>;
-    };
+    const { rows } = (await initial.json()) as { rows: Array<{ id: number; firstName: string | null }> };
     expect(rows.length).toBeGreaterThan(0);
     const target = rows[0]!;
     const before = target.firstName ?? "";
-    const after = `${before}_e2e`;
+    const after = `${before || "Admin"}_e2e`;
 
     try {
-      const patch = await request.patch(`/api/admin/databases/users/${target.id}`, {
-        headers: { "x-admin-token": token, "Content-Type": "application/json" },
-        data: { firstName: after },
-      });
-      expect(patch.status()).toBe(200);
+      await page.goto("/admin/dashboard/databases");
+      await page.getByText("users", { exact: true }).first().click();
+      await expect(page.locator("table")).toBeVisible();
+
+      const targetRow = page.locator(`tr[data-row-id="${target.id}"]`);
+      await expect(targetRow).toBeVisible({ timeout: 10_000 });
+      await targetRow.locator("button[data-test-edit]").click();
+
+      const firstNameInput = page.locator('input[data-test-field="firstName"]');
+      await expect(firstNameInput).toBeVisible();
+      await firstNameInput.fill(after);
+      await page.locator("button[data-test-save]").click();
+
+      await expect(page.locator("button[data-test-save]")).toHaveCount(0, { timeout: 10_000 });
 
       const usersList = await request.get("/api/admin/users", {
         headers: { "x-admin-token": token },
       });
       expect(usersList.ok()).toBeTruthy();
-      const usersBody = (await usersList.json()) as { users?: Array<{ id: number; firstName?: string; first_name?: string }> };
-      const list = usersBody.users ?? (usersBody as unknown as Array<{ id: number; firstName?: string; first_name?: string }>);
+      const usersBody = (await usersList.json()) as {
+        users?: Array<{ id: number; firstName?: string; first_name?: string }>;
+      };
+      const list =
+        usersBody.users ?? (usersBody as unknown as Array<{ id: number; firstName?: string; first_name?: string }>);
       const updated = list.find((u) => u.id === target.id);
       expect(updated).toBeDefined();
       const updatedName = updated?.firstName ?? updated?.first_name;
       expect(updatedName).toBe(after);
 
-      const audit = await request.get("/api/admin/databases/admin_audit_logs?pageSize=5", {
+      const audit = await request.get("/api/admin/databases/admin_audit_logs?pageSize=10", {
         headers: { "x-admin-token": token },
       });
       const { rows: auditRows } = (await audit.json()) as {
-        rows: Array<{ action: string; tableName: string; rowId: string; changes: Record<string, { from: unknown; to: unknown }> }>;
+        rows: Array<{
+          action: string;
+          tableName: string;
+          rowId: string;
+          changes: Record<string, { from: unknown; to: unknown }>;
+        }>;
       };
       const entry = auditRows.find(
         (r) => r.action === "update" && r.tableName === "users" && r.rowId === String(target.id),
       );
-      expect(entry, "expected an audit row for the user update").toBeDefined();
-      expect(entry!.changes).toBeTruthy();
+      expect(entry, "expected an audit row for the UI-driven user update").toBeDefined();
       expect(typeof entry!.changes).toBe("object");
       expect(entry!.changes.firstName).toBeDefined();
       expect(entry!.changes.firstName.from).toBe(before);
