@@ -632,9 +632,13 @@ export interface ApiInitiativeDashboard {
   type: string;
   tracks: string[];
   setupComplete: boolean;
+  editingLocked?: boolean;
+  adminNotes?: string;
+  reviewedAt?: string | null;
   createdAt: string;
   initiativeName?: string;
   initiativeBudget?: string;
+  initiativeStatus?: string;
   userRole?: string;
 }
 
@@ -1098,6 +1102,16 @@ export async function fetchDashboardFinanceAdmin(dashboardId: number): Promise<A
   return json<ApiFinanceEntry[]>(
     await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/finance`, {
       headers: { "x-admin-token": getAdminToken() },
+    }),
+  );
+}
+
+export async function adminCreateFinanceEntry(dashboardId: number, payload: Partial<ApiFinanceEntry>): Promise<ApiFinanceEntry> {
+  return json<ApiFinanceEntry>(
+    await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/finance`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+      body: JSON.stringify(payload),
     }),
   );
 }

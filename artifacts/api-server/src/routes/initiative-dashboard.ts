@@ -63,6 +63,9 @@ function dashboardRow(d: typeof initiativeDashboardsTable.$inferSelect) {
       try { return JSON.parse(d.tracks) as string[]; } catch { return []; }
     })(),
     setupComplete: d.setupComplete,
+    editingLocked: d.editingLocked ?? false,
+    adminNotes: d.adminNotes ?? "",
+    reviewedAt: d.reviewedAt ?? null,
     createdAt: d.createdAt.toISOString(),
   };
 }
@@ -84,7 +87,7 @@ async function assertNotLocked(dashboardId: number, res: Response): Promise<bool
   return true;
 }
 
-async function seedPlaceholderData(dashboardId: number) {
+async function _unusedSeedPlaceholderData_REMOVED(dashboardId: number) {
   const existingPhases = await db.select({ id: initiativePhasesTable.id })
     .from(initiativePhasesTable)
     .where(and(eq(initiativePhasesTable.dashboardId, dashboardId), eq(initiativePhasesTable.isPlaceholder, true)))
@@ -262,7 +265,7 @@ router.get("/initiative-dashboard/by-slug/:slug", async (req: AuthedRequest, res
     const initiative = await db.select().from(initiativesTable).where(eq(initiativesTable.id, dashboard.initiativeId)).limit(1);
 
     if (adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin")) {
-      res.json({ ...dashboardRow(dashboard), initiativeName: initiative[0]?.name ?? "", initiativeBudget: initiative[0]?.budget ?? "", userRole: "admin" });
+      res.json({ ...dashboardRow(dashboard), initiativeName: initiative[0]?.name ?? "", initiativeBudget: initiative[0]?.budget ?? "", initiativeStatus: initiative[0]?.status ?? "", userRole: "admin" });
       return;
     }
 
@@ -282,7 +285,7 @@ router.get("/initiative-dashboard/by-slug/:slug", async (req: AuthedRequest, res
       res.status(403).json({ error: "Forbidden" }); return;
     }
 
-    res.json({ ...dashboardRow(dashboard), initiativeName: initiative[0]?.name ?? "", initiativeBudget: initiative[0]?.budget ?? "", userRole });
+    res.json({ ...dashboardRow(dashboard), initiativeName: initiative[0]?.name ?? "", initiativeBudget: initiative[0]?.budget ?? "", initiativeStatus: initiative[0]?.status ?? "", userRole });
   } catch (e) {
     req.log.error({ err: e }, "[initiative-dashboard GET by-slug]");
     res.status(500).json({ error: "Internal server error" });
@@ -350,8 +353,6 @@ router.post("/initiative-dashboard/setup", requireUserAuth, async (req: AuthedRe
       action: "setup_complete",
       detail: JSON.stringify({ type: type.trim(), tracks }),
     });
-
-    await seedPlaceholderData(dashboard.id);
 
     res.json(dashboardRow(dashboard));
   } catch (e) {
@@ -1048,16 +1049,9 @@ router.get("/initiative-dashboard/:dashboardId/team", async (req: AuthedRequest,
       }
     }
 
-    let positions = await db.select().from(initiativeTeamPositionsTable)
+    const positions = await db.select().from(initiativeTeamPositionsTable)
       .where(eq(initiativeTeamPositionsTable.dashboardId, dashboardId))
       .orderBy(asc(initiativeTeamPositionsTable.layer), asc(initiativeTeamPositionsTable.order));
-
-    if (positions.length === 0) {
-      await seedPlaceholderData(dashboardId);
-      positions = await db.select().from(initiativeTeamPositionsTable)
-        .where(eq(initiativeTeamPositionsTable.dashboardId, dashboardId))
-        .orderBy(asc(initiativeTeamPositionsTable.layer), asc(initiativeTeamPositionsTable.order));
-    }
 
     const userIds = positions.map(p => p.assignedUserId).filter((id): id is number => id !== null);
     const users = userIds.length > 0
@@ -1682,6 +1676,52 @@ router.get("/admin/initiative-dashboards/:dashboardId/finance", requireRole("sup
     })));
   } catch (e) {
     req.log.error({ err: e }, "[admin GET initiative finance]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/admin/initiative-dashboards/:dashboardId/finance", requireRole("super_admin", "admin"), async (req, res) => {
+  const dashboardId = Number(req.params.dashboardId);
+
+  try {
+    const dashRows = await db.select({ id: initiativeDashboardsTable.id })
+      .from(initiativeDashboardsTable)
+      .where(eq(initiativeDashboardsTable.id, dashboardId))
+      .limit(1);
+    if (!dashRows[0]) { res.status(404).json({ error: "Dashboard not found" }); return; }
+
+    const { itemName, category, quantity, estimatedCost, actualCost, paymentType, paid, paidBy, approvalStatus, phaseId } = (req.body ?? {}) as Record<string, unknown>;
+    if (!itemName || typeof itemName !== "string" || !itemName.trim()) {
+      res.status(400).json({ error: "itemName required" });
+      return;
+    }
+
+    const [inserted] = await db.insert(initiativeFinanceEntriesTable).values({
+      dashboardId,
+      itemName: itemName.trim(),
+      category: typeof category === "string" ? category : "",
+      quantity: typeof quantity === "string" ? quantity : "1",
+      estimatedCost: typeof estimatedCost === "string" ? estimatedCost : "0",
+      actualCost: typeof actualCost === "string" ? actualCost : undefined,
+      paymentType: typeof paymentType === "string" ? paymentType : "transfer",
+      paid: typeof paid === "boolean" ? paid : false,
+      paidBy: typeof paidBy === "string" ? paidBy : undefined,
+      approvalStatus: approvalStatus === "approved" || approvalStatus === "rejected" || approvalStatus === "pending" ? approvalStatus : "approved",
+      phaseId: typeof phaseId === "number" ? phaseId : undefined,
+      createdByUserId: req.adminUser?.userId ?? null,
+    }).returning();
+
+    await db.insert(initiativeLogsTable).values({
+      dashboardId,
+      actorUserId: req.adminUser?.userId ?? null,
+      action: "admin_finance_entry_created",
+      category: "admin",
+      detail: JSON.stringify({ entryId: inserted.id, itemName: inserted.itemName }),
+    });
+
+    res.json({ ...inserted, createdAt: inserted.createdAt.toISOString(), updatedAt: inserted.updatedAt.toISOString() });
+  } catch (e) {
+    req.log.error({ err: e }, "[admin POST initiative finance]");
     res.status(500).json({ error: "Internal server error" });
   }
 });

@@ -2,17 +2,33 @@ import React, { useState, useEffect } from "react";
 import { useLanguage } from "@/lib/i18n";
 import type {
   ApiInitiativeDashboard, ApiInitiativeNote, ApiInitiativeAlert,
-  ApiActivityEntry, ApiTimelineSnapshot,
+  ApiActivityEntry, ApiTimelineSnapshot, ApiFinanceEntry,
 } from "@/lib/api";
 import {
   fetchInitiativeNotes, createInitiativeNote, updateInitiativeNote, deleteInitiativeNote,
   fetchInitiativeAlerts, createInitiativeAlert, resolveInitiativeAlert,
-  fetchInitiativeActivity, fetchTimelineSnapshot,
+  fetchInitiativeActivity, fetchTimelineSnapshot, fetchDashboardFinance,
 } from "@/lib/api";
-import {
-  FINANCE_PLACEHOLDER,
-  TRACK_PLACEHOLDER_DATA,
-} from "./placeholder-data";
+import { TRACK_PLACEHOLDER_DATA } from "./placeholder-data";
+
+const STATUS_META: Record<string, { ar: string; en: string; color: string; bg: string; border: string }> = {
+  "مقبولة":  { ar: "مقبولة ✓", en: "Accepted ✓",  color: "#2ecc71", bg: "rgba(46,204,113,0.12)",  border: "rgba(46,204,113,0.4)" },
+  "قيد المراجعة": { ar: "قيد المراجعة", en: "Under Review", color: "#f39c12", bg: "rgba(243,156,18,0.12)", border: "rgba(243,156,18,0.4)" },
+  "مرفوضة":  { ar: "مرفوضة",  en: "Rejected",  color: "#e74c3c", bg: "rgba(231,76,60,0.12)",   border: "rgba(231,76,60,0.4)" },
+};
+
+function formatSAR(amount: number, ar: boolean): string {
+  const fmt = ar
+    ? new Intl.NumberFormat("ar-SA", { maximumFractionDigits: 0 }).format(amount)
+    : new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(amount);
+  return ar ? `${fmt} ريال` : `SAR ${fmt}`;
+}
+
+function num(s: string | null | undefined): number {
+  if (!s) return 0;
+  const n = Number(String(s).replace(/[^\d.\-]/g, ""));
+  return Number.isFinite(n) ? n : 0;
+}
 
 const INITIATIVE_TYPES = [
   { key: "conference",  ar: "مؤتمر",      en: "Conference" },
@@ -71,6 +87,9 @@ export default function OverviewSection({ dashboard, onGoToTracks, onGoToTimelin
   const [snapshot, setSnapshot] = useState<ApiTimelineSnapshot | null>(null);
   const [snapshotLoading, setSnapshotLoading] = useState(true);
 
+  const [financeEntries, setFinanceEntries] = useState<ApiFinanceEntry[]>([]);
+  const [financeLoading, setFinanceLoading] = useState(true);
+
   const [alertDraftAr, setAlertDraftAr] = useState("");
   const [alertDraftEn, setAlertDraftEn] = useState("");
   const [alertSeverity, setAlertSeverity] = useState<"info" | "warning" | "critical">("info");
@@ -121,6 +140,26 @@ export default function OverviewSection({ dashboard, onGoToTracks, onGoToTimelin
     });
     return () => { cancelled = true; };
   }, [dashboard.id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchDashboardFinance(dashboard.id).then(data => {
+      if (!cancelled) setFinanceEntries(data);
+    }).catch(() => {}).finally(() => {
+      if (!cancelled) setFinanceLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [dashboard.id]);
+
+  const initiativeBudget = num(dashboard.initiativeBudget);
+  const approvedEntries = financeEntries.filter(e => e.approvalStatus !== "rejected");
+  const estimated = approvedEntries.reduce((s, e) => s + num(e.estimatedCost) * num(e.quantity || "1"), 0);
+  const spent = approvedEntries
+    .filter(e => e.paid)
+    .reduce((s, e) => s + (num(e.actualCost) || num(e.estimatedCost) * num(e.quantity || "1")), 0);
+  const budget = initiativeBudget > 0 ? initiativeBudget : estimated;
+  const remaining = Math.max(0, budget - spent);
+  const spentPercent = budget > 0 ? Math.min(100, Math.round((spent / budget) * 100)) : 0;
 
   async function handleAddNote() {
     if (!noteDraft.trim()) return;
@@ -273,9 +312,20 @@ export default function OverviewSection({ dashboard, onGoToTracks, onGoToTimelin
               {ar ? typeLabel.ar : typeLabel.en}
             </span>
           )}
-          <span style={{ padding: "0.3rem 0.9rem", background: "rgba(46,204,113,0.12)", border: "1px solid rgba(46,204,113,0.4)", borderRadius: "999px", color: "#2ecc71", fontSize: "0.78rem", fontWeight: 700 }}>
-            {ar ? "مقبولة ✓" : "Accepted ✓"}
-          </span>
+          {(() => {
+            const statusKey = dashboard.initiativeStatus ?? "";
+            const meta = STATUS_META[statusKey] ?? { ar: statusKey || (ar ? "غير محدد" : "Unknown"), en: statusKey || "Unknown", color: "var(--k-fg-muted)", bg: "var(--k-bg-3)", border: "var(--k-border)" };
+            return (
+              <span style={{ padding: "0.3rem 0.9rem", background: meta.bg, border: `1px solid ${meta.border}`, borderRadius: "999px", color: meta.color, fontSize: "0.78rem", fontWeight: 700 }}>
+                {ar ? meta.ar : meta.en}
+              </span>
+            );
+          })()}
+          {dashboard.editingLocked && (
+            <span style={{ padding: "0.3rem 0.7rem", background: "rgba(231,76,60,0.12)", border: "1px solid rgba(231,76,60,0.4)", borderRadius: "999px", color: "#e74c3c", fontSize: "0.72rem", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: "0.3rem" }}>
+              🔒 {ar ? "مقفلة" : "Locked"}
+            </span>
+          )}
           <span style={{ fontSize: "0.75rem", color: "var(--k-fg-faint)", marginInlineStart: "auto" }}>
             {ar ? `تاريخ الإنشاء: ${createdStr}` : `Created: ${createdStr}`}
           </span>
@@ -319,31 +369,43 @@ export default function OverviewSection({ dashboard, onGoToTracks, onGoToTimelin
       {/* Finance Summary */}
       <div style={card}>
         <div style={sectionTitle}>{ar ? "ملخص الميزانية" : "Finance Summary"}</div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "1rem" }}>
-          {[
-            { labelAr: "الميزانية التقديرية", labelEn: "Estimated Budget", valueAr: FINANCE_PLACEHOLDER.estimatedAr, valueEn: FINANCE_PLACEHOLDER.estimatedEn, color: "var(--k-teal)" },
-            { labelAr: "المصروف", labelEn: "Spent", valueAr: FINANCE_PLACEHOLDER.spentAr, valueEn: FINANCE_PLACEHOLDER.spentEn, color: "#e74c3c" },
-            { labelAr: "المتبقي", labelEn: "Remaining", valueAr: FINANCE_PLACEHOLDER.remainingAr, valueEn: FINANCE_PLACEHOLDER.remainingEn, color: "#2ecc71" },
-          ].map(stat => (
-            <div key={stat.labelEn} style={{ background: "var(--k-bg)", border: "1px solid var(--k-border)", borderRadius: "0.75rem", padding: "1rem", textAlign: "center" as const }}>
-              <div style={{ fontSize: "0.72rem", color: "var(--k-fg-faint)", marginBottom: "0.4rem" }}>
-                {ar ? stat.labelAr : stat.labelEn}
-              </div>
-              <div style={{ fontSize: "1.1rem", fontWeight: 800, color: stat.color, fontFamily: "'KFUPM Display', sans-serif" }}>
-                {ar ? stat.valueAr : stat.valueEn}
-              </div>
+        {financeLoading ? (
+          <div style={{ color: "var(--k-fg-faint)", fontSize: "0.82rem" }}>{ar ? "جاري التحميل…" : "Loading…"}</div>
+        ) : financeEntries.length === 0 && initiativeBudget === 0 ? (
+          <div style={{ color: "var(--k-fg-faint)", fontSize: "0.84rem", textAlign: "center" as const, padding: "1rem 0" }}>
+            {ar ? "لا توجد بيانات مالية بعد" : "No finance data yet"}
+          </div>
+        ) : (
+          <>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "1rem" }}>
+              {[
+                { labelAr: initiativeBudget > 0 ? "الميزانية المخصصة" : "الميزانية التقديرية", labelEn: initiativeBudget > 0 ? "Allocated Budget" : "Estimated Budget", value: budget, color: "var(--k-teal)" },
+                { labelAr: "المصروف", labelEn: "Spent", value: spent, color: "#e74c3c" },
+                { labelAr: "المتبقي", labelEn: "Remaining", value: remaining, color: "#2ecc71" },
+              ].map(stat => (
+                <div key={stat.labelEn} style={{ background: "var(--k-bg)", border: "1px solid var(--k-border)", borderRadius: "0.75rem", padding: "1rem", textAlign: "center" as const }}>
+                  <div style={{ fontSize: "0.72rem", color: "var(--k-fg-faint)", marginBottom: "0.4rem" }}>
+                    {ar ? stat.labelAr : stat.labelEn}
+                  </div>
+                  <div style={{ fontSize: "1.1rem", fontWeight: 800, color: stat.color, fontFamily: "'KFUPM Display', sans-serif" }}>
+                    {formatSAR(stat.value, ar)}
+                  </div>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        <div style={{ marginTop: "1rem" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.72rem", color: "var(--k-fg-faint)", marginBottom: "0.3rem" }}>
-            <span>{ar ? "نسبة الإنفاق" : "Spending Rate"}</span>
-            <span>{FINANCE_PLACEHOLDER.spentPercent}%</span>
-          </div>
-          <div style={{ height: 6, background: "var(--k-border)", borderRadius: "999px", overflow: "hidden" }}>
-            <div style={{ height: "100%", width: `${FINANCE_PLACEHOLDER.spentPercent}%`, background: "linear-gradient(90deg, var(--k-teal), #2ecc71)", borderRadius: "999px", transition: "width 0.6s ease" }} />
-          </div>
-        </div>
+            {budget > 0 && (
+              <div style={{ marginTop: "1rem" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.72rem", color: "var(--k-fg-faint)", marginBottom: "0.3rem" }}>
+                  <span>{ar ? "نسبة الإنفاق" : "Spending Rate"}</span>
+                  <span>{spentPercent}%</span>
+                </div>
+                <div style={{ height: 6, background: "var(--k-border)", borderRadius: "999px", overflow: "hidden" }}>
+                  <div style={{ height: "100%", width: `${spentPercent}%`, background: "linear-gradient(90deg, var(--k-teal), #2ecc71)", borderRadius: "999px", transition: "width 0.6s ease" }} />
+                </div>
+              </div>
+            )}
+          </>
+        )}
       </div>
 
       {/* Timeline Snapshot */}
