@@ -37,7 +37,7 @@ import {
   insertInitiativeDraftSchema,
 } from "@workspace/db";
 import {
-  asc, desc, eq, sql, and, or, ilike, count,
+  asc, desc, eq, sql, and, or, ilike, count, gte, lte,
 } from "drizzle-orm";
 import { getTableConfig, type PgTable, type PgColumn } from "drizzle-orm/pg-core";
 import { requireRole, type AdminSession } from "./adminAuth";
@@ -363,14 +363,51 @@ router.get("/admin/databases/:table", requireRole("super_admin", "admin"), async
 
     for (const [key, val] of Object.entries(req.query)) {
       if (!key.startsWith("filter_")) continue;
-      const colName = key.slice("filter_".length);
+      const v = String(val);
+      if (v === "") continue;
+
+      let colName = key.slice("filter_".length);
+      const m = colName.match(/^(eq|gte|lte)_(.+)$/);
+      const op: "contains" | "eq" | "gte" | "lte" = m
+        ? (m[1] as "eq" | "gte" | "lte")
+        : "contains";
+      if (m) colName = m[2]!;
+
       const meta = cols.find((c) => c.name === colName || c.jsName === colName);
       if (!meta || meta.isPassword) continue;
       const col = tableCols[meta.jsName];
       if (!col) continue;
-      const v = String(val);
-      if (v === "") continue;
-      const cond = ilike(sql`${col}::text`, `%${v}%`);
+
+      let cond;
+      if (op === "eq") {
+        if (meta.dataType === "boolean") {
+          cond = eq(col, v === "true" || v === "1");
+        } else if (meta.dataType === "number") {
+          const n = Number(v);
+          if (!Number.isFinite(n)) continue;
+          cond = eq(col, n);
+        } else {
+          cond = eq(sql`${col}::text`, v);
+        }
+      } else if (op === "gte") {
+        if (meta.dataType === "number") {
+          const n = Number(v);
+          if (!Number.isFinite(n)) continue;
+          cond = gte(col, n);
+        } else {
+          cond = gte(sql`${col}::text`, v);
+        }
+      } else if (op === "lte") {
+        if (meta.dataType === "number") {
+          const n = Number(v);
+          if (!Number.isFinite(n)) continue;
+          cond = lte(col, n);
+        } else {
+          cond = lte(sql`${col}::text`, v);
+        }
+      } else {
+        cond = ilike(sql`${col}::text`, `%${v}%`);
+      }
       whereClause = whereClause ? and(whereClause, cond) : cond;
     }
 
@@ -379,14 +416,23 @@ router.get("/admin/databases/:table", requireRole("super_admin", "admin"), async
       const meta = cols.find((c) => c.name === sortCol || c.jsName === sortCol);
       if (meta) sortColumn = tableCols[meta.jsName];
     }
+    let effectiveOrder = order;
     if (!sortColumn) {
-      const idMeta = cols.find((c) => c.isPrimary);
-      if (idMeta) sortColumn = tableCols[idMeta.jsName];
+      if (tableName === "admin_audit_logs") {
+        const createdAtCol = tableCols["createdAt"];
+        if (createdAtCol) {
+          sortColumn = createdAtCol;
+          effectiveOrder = req.query.sort ? order : "desc";
+        }
+      } else {
+        const idMeta = cols.find((c) => c.isPrimary);
+        if (idMeta) sortColumn = tableCols[idMeta.jsName];
+      }
     }
 
     const baseQuery = db.select().from(entry.table);
     const filtered = whereClause ? baseQuery.where(whereClause) : baseQuery;
-    const ordered = sortColumn ? filtered.orderBy(order === "desc" ? desc(sortColumn) : asc(sortColumn)) : filtered;
+    const ordered = sortColumn ? filtered.orderBy(effectiveOrder === "desc" ? desc(sortColumn) : asc(sortColumn)) : filtered;
     const rows = await ordered.limit(pageSize).offset((page - 1) * pageSize);
 
     const countQuery = db.select({ c: count() }).from(entry.table);
@@ -487,9 +533,28 @@ async function writeAudit(
     tableName,
     rowId: String(rowId),
     action,
-    changes: JSON.stringify(safe),
+    changes: safe as never,
   });
 }
+
+function normalizeInsertChanges(payload: Record<string, unknown>): Record<string, { from: null; to: unknown }> {
+  const out: Record<string, { from: null; to: unknown }> = {};
+  for (const [k, v] of Object.entries(payload)) {
+    out[k] = { from: null, to: v };
+  }
+  return out;
+}
+
+function normalizeDeleteChanges(before: Record<string, unknown>): Record<string, { from: unknown; to: null }> {
+  const out: Record<string, { from: unknown; to: null }> = {};
+  for (const [k, v] of Object.entries(before)) {
+    if (v === null || v === undefined) continue;
+    out[k] = { from: v, to: null };
+  }
+  return out;
+}
+
+const LOCKED_FIELDS = new Set(["id", "createdAt", "created_at"]);
 
 function coerceValue(meta: ColumnMeta, raw: unknown): unknown {
   if (raw === null || raw === undefined) return null;
@@ -530,6 +595,10 @@ async function buildPayload(
   const unknown = Object.keys(body).filter((k) => !colJsNames.has(k) && !colDbNames.has(k));
   if (unknown.length > 0) {
     return { payload: {}, error: `Unknown column(s) for table: ${unknown.join(", ")}` };
+  }
+  const lockedAttempted = Object.keys(body).filter((k) => LOCKED_FIELDS.has(k));
+  if (isUpdate && lockedAttempted.length > 0) {
+    return { payload: {}, error: `Locked field(s) cannot be edited: ${lockedAttempted.join(", ")}` };
   }
   const coerced: Record<string, unknown> = {};
   for (const meta of cols) {
@@ -582,7 +651,7 @@ router.post("/admin/databases/:table", requireRole("super_admin", "admin"), asyn
       const inserted = await tx.insert(entry.table).values(payload as never).returning();
       const r = inserted[0] as Record<string, unknown> | undefined;
       if (r) {
-        await writeAudit(tx, req.adminUser!, tableName, (r.id as number | string) ?? "", "insert", payload, entry.passwordColumns);
+        await writeAudit(tx, req.adminUser!, tableName, (r.id as number | string) ?? "", "insert", normalizeInsertChanges(payload), entry.passwordColumns);
       }
       return r;
     });
@@ -660,7 +729,7 @@ router.delete("/admin/databases/:table/:id", requireRole("super_admin", "admin")
       if (!before) throw new Error("__NOT_FOUND__");
 
       await tx.delete(entry.table).where(eq(idCol, rowId));
-      await writeAudit(tx, req.adminUser!, tableName, rowId, "delete", before, entry.passwordColumns);
+      await writeAudit(tx, req.adminUser!, tableName, rowId, "delete", normalizeDeleteChanges(before), entry.passwordColumns);
     });
     res.json({ ok: true });
   } catch (e: unknown) {

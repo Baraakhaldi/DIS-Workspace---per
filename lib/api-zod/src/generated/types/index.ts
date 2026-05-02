@@ -6,6 +6,13 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./adminDbColumn";
+export * from "./adminDbDependent";
+export * from "./adminDbRow";
+export * from "./adminDbRowPayload";
+export * from "./adminDbRowsResponse";
+export * from "./adminDbRowsResponseRowsItem";
+export * from "./adminDbTableInfo";
 export * from "./checkEmailExistsParams";
 export * from "./checkPhoneExistsParams";
 export * from "./checkStudentIdExistsParams";
@@ -13,7 +20,10 @@ export * from "./contactMessage";
 export * from "./contactMessagePayload";
 export * from "./contactMessagePayloadPreferredChannel";
 export * from "./createUserPayload";
+export * from "./deleteAdminDbRow200";
 export * from "./existsResponse";
 export * from "./healthStatus";
+export * from "./listAdminDbDependents200";
+export * from "./listAdminDbRowsParams";
 export * from "./newsArticle";
 export * from "./user";

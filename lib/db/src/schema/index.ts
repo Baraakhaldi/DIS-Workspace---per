@@ -1,4 +1,4 @@
-import { pgTable, text, serial, timestamp, integer, unique, boolean, date } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, integer, unique, boolean, date, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -288,7 +288,7 @@ export const adminAuditLogsTable = pgTable("admin_audit_logs", {
   tableName: text("table_name").notNull(),
   rowId: text("row_id").notNull().default(""),
   action: text("action").notNull(),
-  changes: text("changes").notNull().default("{}"),
+  changes: jsonb("changes").notNull().default({}),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

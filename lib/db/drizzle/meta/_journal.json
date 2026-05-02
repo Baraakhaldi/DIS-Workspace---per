@@ -8,6 +8,13 @@
       "when": 1777537707294,
       "tag": "0000_tidy_bishop",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1777745995389,
+      "tag": "0001_add_admin_audit_logs",
+      "breakpoints": true
     }
   ]
 }

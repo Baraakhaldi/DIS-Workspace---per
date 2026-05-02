@@ -17,14 +17,21 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  AdminDbRow,
+  AdminDbRowPayload,
+  AdminDbRowsResponse,
+  AdminDbTableInfo,
   CheckEmailExistsParams,
   CheckPhoneExistsParams,
   CheckStudentIdExistsParams,
   ContactMessage,
   ContactMessagePayload,
   CreateUserPayload,
+  DeleteAdminDbRow200,
   ExistsResponse,
   HealthStatus,
+  ListAdminDbDependents200,
+  ListAdminDbRowsParams,
   NewsArticle,
   User,
 } from "./api.schemas";
@@ -654,3 +661,548 @@ export const useSendContactMessage = <
 > => {
   return useMutation(getSendContactMessageMutationOptions(options));
 };
+
+/**
+ * @summary List whitelisted admin DB tables with row counts
+ */
+export const getListAdminDbTablesUrl = () => {
+  return `/api/admin/databases`;
+};
+
+export const listAdminDbTables = async (
+  options?: RequestInit,
+): Promise<AdminDbTableInfo[]> => {
+  return customFetch<AdminDbTableInfo[]>(getListAdminDbTablesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListAdminDbTablesQueryKey = () => {
+  return [`/api/admin/databases`] as const;
+};
+
+export const getListAdminDbTablesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAdminDbTables>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminDbTables>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListAdminDbTablesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listAdminDbTables>>
+  > = ({ signal }) => listAdminDbTables({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminDbTables>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAdminDbTablesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listAdminDbTables>>
+>;
+export type ListAdminDbTablesQueryError = ErrorType<void>;
+
+/**
+ * @summary List whitelisted admin DB tables with row counts
+ */
+
+export function useListAdminDbTables<
+  TData = Awaited<ReturnType<typeof listAdminDbTables>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminDbTables>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAdminDbTablesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Read rows from a whitelisted table
+ */
+export const getListAdminDbRowsUrl = (
+  table: string,
+  params?: ListAdminDbRowsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/databases/${table}?${stringifiedParams}`
+    : `/api/admin/databases/${table}`;
+};
+
+export const listAdminDbRows = async (
+  table: string,
+  params?: ListAdminDbRowsParams,
+  options?: RequestInit,
+): Promise<AdminDbRowsResponse> => {
+  return customFetch<AdminDbRowsResponse>(
+    getListAdminDbRowsUrl(table, params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListAdminDbRowsQueryKey = (
+  table: string,
+  params?: ListAdminDbRowsParams,
+) => {
+  return [
+    `/api/admin/databases/${table}`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getListAdminDbRowsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAdminDbRows>>,
+  TError = ErrorType<void>,
+>(
+  table: string,
+  params?: ListAdminDbRowsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAdminDbRows>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListAdminDbRowsQueryKey(table, params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminDbRows>>> = ({
+    signal,
+  }) => listAdminDbRows(table, params, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!table,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminDbRows>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAdminDbRowsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listAdminDbRows>>
+>;
+export type ListAdminDbRowsQueryError = ErrorType<void>;
+
+/**
+ * @summary Read rows from a whitelisted table
+ */
+
+export function useListAdminDbRows<
+  TData = Awaited<ReturnType<typeof listAdminDbRows>>,
+  TError = ErrorType<void>,
+>(
+  table: string,
+  params?: ListAdminDbRowsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAdminDbRows>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAdminDbRowsQueryOptions(table, params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Insert a row (when allowed by registry)
+ */
+export const getInsertAdminDbRowUrl = (table: string) => {
+  return `/api/admin/databases/${table}`;
+};
+
+export const insertAdminDbRow = async (
+  table: string,
+  adminDbRowPayload: AdminDbRowPayload,
+  options?: RequestInit,
+): Promise<AdminDbRow> => {
+  return customFetch<AdminDbRow>(getInsertAdminDbRowUrl(table), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(adminDbRowPayload),
+  });
+};
+
+export const getInsertAdminDbRowMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof insertAdminDbRow>>,
+    TError,
+    { table: string; data: BodyType<AdminDbRowPayload> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof insertAdminDbRow>>,
+  TError,
+  { table: string; data: BodyType<AdminDbRowPayload> },
+  TContext
+> => {
+  const mutationKey = ["insertAdminDbRow"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof insertAdminDbRow>>,
+    { table: string; data: BodyType<AdminDbRowPayload> }
+  > = (props) => {
+    const { table, data } = props ?? {};
+
+    return insertAdminDbRow(table, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type InsertAdminDbRowMutationResult = NonNullable<
+  Awaited<ReturnType<typeof insertAdminDbRow>>
+>;
+export type InsertAdminDbRowMutationBody = BodyType<AdminDbRowPayload>;
+export type InsertAdminDbRowMutationError = ErrorType<void>;
+
+/**
+ * @summary Insert a row (when allowed by registry)
+ */
+export const useInsertAdminDbRow = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof insertAdminDbRow>>,
+    TError,
+    { table: string; data: BodyType<AdminDbRowPayload> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof insertAdminDbRow>>,
+  TError,
+  { table: string; data: BodyType<AdminDbRowPayload> },
+  TContext
+> => {
+  return useMutation(getInsertAdminDbRowMutationOptions(options));
+};
+
+/**
+ * @summary Update a row (rejects edits to id / created_at)
+ */
+export const getUpdateAdminDbRowUrl = (table: string, id: number) => {
+  return `/api/admin/databases/${table}/${id}`;
+};
+
+export const updateAdminDbRow = async (
+  table: string,
+  id: number,
+  adminDbRowPayload: AdminDbRowPayload,
+  options?: RequestInit,
+): Promise<AdminDbRow> => {
+  return customFetch<AdminDbRow>(getUpdateAdminDbRowUrl(table, id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(adminDbRowPayload),
+  });
+};
+
+export const getUpdateAdminDbRowMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAdminDbRow>>,
+    TError,
+    { table: string; id: number; data: BodyType<AdminDbRowPayload> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateAdminDbRow>>,
+  TError,
+  { table: string; id: number; data: BodyType<AdminDbRowPayload> },
+  TContext
+> => {
+  const mutationKey = ["updateAdminDbRow"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateAdminDbRow>>,
+    { table: string; id: number; data: BodyType<AdminDbRowPayload> }
+  > = (props) => {
+    const { table, id, data } = props ?? {};
+
+    return updateAdminDbRow(table, id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateAdminDbRowMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateAdminDbRow>>
+>;
+export type UpdateAdminDbRowMutationBody = BodyType<AdminDbRowPayload>;
+export type UpdateAdminDbRowMutationError = ErrorType<void>;
+
+/**
+ * @summary Update a row (rejects edits to id / created_at)
+ */
+export const useUpdateAdminDbRow = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAdminDbRow>>,
+    TError,
+    { table: string; id: number; data: BodyType<AdminDbRowPayload> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateAdminDbRow>>,
+  TError,
+  { table: string; id: number; data: BodyType<AdminDbRowPayload> },
+  TContext
+> => {
+  return useMutation(getUpdateAdminDbRowMutationOptions(options));
+};
+
+/**
+ * @summary Delete a row (writes audit entry, surfaces FK warnings via dependents)
+ */
+export const getDeleteAdminDbRowUrl = (table: string, id: number) => {
+  return `/api/admin/databases/${table}/${id}`;
+};
+
+export const deleteAdminDbRow = async (
+  table: string,
+  id: number,
+  options?: RequestInit,
+): Promise<DeleteAdminDbRow200> => {
+  return customFetch<DeleteAdminDbRow200>(getDeleteAdminDbRowUrl(table, id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteAdminDbRowMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAdminDbRow>>,
+    TError,
+    { table: string; id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteAdminDbRow>>,
+  TError,
+  { table: string; id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteAdminDbRow"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteAdminDbRow>>,
+    { table: string; id: number }
+  > = (props) => {
+    const { table, id } = props ?? {};
+
+    return deleteAdminDbRow(table, id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteAdminDbRowMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteAdminDbRow>>
+>;
+
+export type DeleteAdminDbRowMutationError = ErrorType<void>;
+
+/**
+ * @summary Delete a row (writes audit entry, surfaces FK warnings via dependents)
+ */
+export const useDeleteAdminDbRow = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAdminDbRow>>,
+    TError,
+    { table: string; id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteAdminDbRow>>,
+  TError,
+  { table: string; id: number },
+  TContext
+> => {
+  return useMutation(getDeleteAdminDbRowMutationOptions(options));
+};
+
+/**
+ * @summary Foreign-key reverse map (rows that depend on this row)
+ */
+export const getListAdminDbDependentsUrl = (table: string, id: number) => {
+  return `/api/admin/databases/${table}/${id}/dependents`;
+};
+
+export const listAdminDbDependents = async (
+  table: string,
+  id: number,
+  options?: RequestInit,
+): Promise<ListAdminDbDependents200> => {
+  return customFetch<ListAdminDbDependents200>(
+    getListAdminDbDependentsUrl(table, id),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListAdminDbDependentsQueryKey = (table: string, id: number) => {
+  return [`/api/admin/databases/${table}/${id}/dependents`] as const;
+};
+
+export const getListAdminDbDependentsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAdminDbDependents>>,
+  TError = ErrorType<unknown>,
+>(
+  table: string,
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAdminDbDependents>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListAdminDbDependentsQueryKey(table, id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listAdminDbDependents>>
+  > = ({ signal }) =>
+    listAdminDbDependents(table, id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!(table && id),
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminDbDependents>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAdminDbDependentsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listAdminDbDependents>>
+>;
+export type ListAdminDbDependentsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Foreign-key reverse map (rows that depend on this row)
+ */
+
+export function useListAdminDbDependents<
+  TData = Awaited<ReturnType<typeof listAdminDbDependents>>,
+  TError = ErrorType<unknown>,
+>(
+  table: string,
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAdminDbDependents>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAdminDbDependentsQueryOptions(table, id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}

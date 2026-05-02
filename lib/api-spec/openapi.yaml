@@ -16,6 +16,8 @@ tags:
     description: News operations
   - name: contact
     description: Contact operations
+  - name: admin-databases
+    description: Admin raw database manager (super_admin / admin only)
 paths:
   /healthz:
     get:
@@ -147,6 +149,175 @@ paths:
                 $ref: "#/components/schemas/ContactMessage"
         "400":
           description: Invalid request
+
+  /admin/databases:
+    get:
+      operationId: listAdminDbTables
+      tags: [admin-databases]
+      summary: List whitelisted admin DB tables with row counts
+      responses:
+        "200":
+          description: Tables
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminDbTableInfo"
+        "401":
+          description: Not authenticated
+        "403":
+          description: Forbidden
+
+  /admin/databases/{table}:
+    get:
+      operationId: listAdminDbRows
+      tags: [admin-databases]
+      summary: Read rows from a whitelisted table
+      parameters:
+        - in: path
+          name: table
+          required: true
+          schema: { type: string }
+        - in: query
+          name: search
+          schema: { type: string }
+        - in: query
+          name: sort
+          schema: { type: string }
+        - in: query
+          name: order
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer }
+        - in: query
+          name: pageSize
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Rows + column schema
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminDbRowsResponse"
+        "404":
+          description: Unknown table
+    post:
+      operationId: insertAdminDbRow
+      tags: [admin-databases]
+      summary: Insert a row (when allowed by registry)
+      parameters:
+        - in: path
+          name: table
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminDbRowPayload"
+      responses:
+        "200":
+          description: Inserted row
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminDbRow"
+        "400":
+          description: Validation or unknown column
+        "403":
+          description: Insert not allowed for this table
+
+  /admin/databases/{table}/{id}:
+    patch:
+      operationId: updateAdminDbRow
+      tags: [admin-databases]
+      summary: Update a row (rejects edits to id / created_at)
+      parameters:
+        - in: path
+          name: table
+          required: true
+          schema: { type: string }
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminDbRowPayload"
+      responses:
+        "200":
+          description: Updated row
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminDbRow"
+        "400":
+          description: Locked field, unknown column or validation error
+        "403":
+          description: Read-only table
+        "404":
+          description: Row not found
+    delete:
+      operationId: deleteAdminDbRow
+      tags: [admin-databases]
+      summary: Delete a row (writes audit entry, surfaces FK warnings via dependents)
+      parameters:
+        - in: path
+          name: table
+          required: true
+          schema: { type: string }
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                required: [ok]
+        "403":
+          description: Read-only table
+        "404":
+          description: Row not found
+
+  /admin/databases/{table}/{id}/dependents:
+    get:
+      operationId: listAdminDbDependents
+      tags: [admin-databases]
+      summary: Foreign-key reverse map (rows that depend on this row)
+      parameters:
+        - in: path
+          name: table
+          required: true
+          schema: { type: string }
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Dependents
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dependents:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AdminDbDependent"
+                required: [dependents]
 
 components:
   schemas:
@@ -324,3 +495,71 @@ components:
         - message
         - preferredChannel
         - createdAt
+
+    AdminDbTableInfo:
+      type: object
+      properties:
+        name: { type: string }
+        ar: { type: string }
+        en: { type: string }
+        descAr: { type: string }
+        descEn: { type: string }
+        insertAllowed: { type: boolean }
+        mutateAllowed: { type: boolean }
+        rowCount: { type: integer }
+      required: [name, ar, en, descAr, descEn, insertAllowed, mutateAllowed, rowCount]
+
+    AdminDbColumn:
+      type: object
+      properties:
+        name: { type: string }
+        jsName: { type: string }
+        dataType: { type: string }
+        isPrimary: { type: boolean }
+        isForeignKey: { type: boolean }
+        notNull: { type: boolean }
+        hasDefault: { type: boolean }
+        isSensitive: { type: boolean }
+        isPassword: { type: boolean }
+        editable: { type: boolean }
+      required: [name, jsName, dataType, isPrimary, isForeignKey, notNull, hasDefault, isSensitive, isPassword, editable]
+
+    AdminDbRowsResponse:
+      type: object
+      properties:
+        table: { type: string }
+        ar: { type: string }
+        en: { type: string }
+        insertAllowed: { type: boolean }
+        mutateAllowed: { type: boolean }
+        columns:
+          type: array
+          items: { $ref: "#/components/schemas/AdminDbColumn" }
+        passwordColumns:
+          type: array
+          items: { type: string }
+        rows:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+      required: [table, ar, en, insertAllowed, mutateAllowed, columns, passwordColumns, rows, total, page, pageSize]
+
+    AdminDbDependent:
+      type: object
+      properties:
+        table: { type: string }
+        column: { type: string }
+        count: { type: integer }
+      required: [table, column, count]
+
+    AdminDbRowPayload:
+      type: object
+      additionalProperties: true
+
+    AdminDbRow:
+      type: object
+      additionalProperties: true
