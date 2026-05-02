@@ -473,6 +473,101 @@ export async function userUpdateInitiative(id: number, payload: { answers?: stri
   return json<ApiInitiative>(res);
 }
 
+export interface AdminDbTableInfo {
+  name: string;
+  ar: string;
+  en: string;
+  descAr: string;
+  descEn: string;
+  insertAllowed: boolean;
+  rowCount: number;
+}
+
+export interface AdminDbColumn {
+  name: string;
+  jsName: string;
+  dataType: string;
+  isPrimary: boolean;
+  isForeignKey: boolean;
+  notNull: boolean;
+  hasDefault: boolean;
+  isSensitive: boolean;
+  isPassword: boolean;
+  editable: boolean;
+}
+
+export interface AdminDbRowsResponse {
+  table: string;
+  ar: string;
+  en: string;
+  insertAllowed: boolean;
+  columns: AdminDbColumn[];
+  passwordColumns: string[];
+  rows: Record<string, unknown>[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export async function fetchAdminDbTables(): Promise<AdminDbTableInfo[]> {
+  return json<AdminDbTableInfo[]>(
+    await fetch(`${BASE}/admin/databases`, {
+      headers: { "x-admin-token": getAdminToken() },
+    }),
+  );
+}
+
+export async function fetchAdminDbRows(
+  table: string,
+  opts: { search?: string; sort?: string; order?: "asc" | "desc"; page?: number; pageSize?: number; filters?: Record<string, string> } = {},
+): Promise<AdminDbRowsResponse> {
+  const params = new URLSearchParams();
+  if (opts.search) params.set("search", opts.search);
+  if (opts.sort) params.set("sort", opts.sort);
+  if (opts.order) params.set("order", opts.order);
+  if (opts.page) params.set("page", String(opts.page));
+  if (opts.pageSize) params.set("pageSize", String(opts.pageSize));
+  if (opts.filters) {
+    for (const [k, v] of Object.entries(opts.filters)) {
+      if (v) params.set(`filter_${k}`, v);
+    }
+  }
+  return json<AdminDbRowsResponse>(
+    await fetch(`${BASE}/admin/databases/${encodeURIComponent(table)}?${params.toString()}`, {
+      headers: { "x-admin-token": getAdminToken() },
+    }),
+  );
+}
+
+export async function adminDbInsertRow(table: string, payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+  return json<Record<string, unknown>>(
+    await fetch(`${BASE}/admin/databases/${encodeURIComponent(table)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export async function adminDbUpdateRow(table: string, id: number, payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+  return json<Record<string, unknown>>(
+    await fetch(`${BASE}/admin/databases/${encodeURIComponent(table)}/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export async function adminDbDeleteRow(table: string, id: number): Promise<void> {
+  await json<{ ok: boolean }>(
+    await fetch(`${BASE}/admin/databases/${encodeURIComponent(table)}/${id}`, {
+      method: "DELETE",
+      headers: { "x-admin-token": getAdminToken() },
+    }),
+  );
+}
+
 export interface ApiDraft {
   answers: string;
   updatedAt: string;

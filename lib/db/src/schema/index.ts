@@ -277,3 +277,19 @@ export const initiativeAlertsTable = pgTable("initiative_alerts", {
 export const insertInitiativeAlertSchema = createInsertSchema(initiativeAlertsTable).omit({ id: true, createdAt: true });
 export type InsertInitiativeAlert = z.infer<typeof insertInitiativeAlertSchema>;
 export type InitiativeAlert = typeof initiativeAlertsTable.$inferSelect;
+
+export const adminAuditLogsTable = pgTable("admin_audit_logs", {
+  id: serial("id").primaryKey(),
+  actorAdminId: integer("actor_admin_id").references(() => usersTable.id, { onDelete: "set null" }),
+  actorEmail: text("actor_email").notNull().default(""),
+  actorRole: text("actor_role").notNull().default(""),
+  tableName: text("table_name").notNull(),
+  rowId: text("row_id").notNull().default(""),
+  action: text("action").notNull(),
+  changes: text("changes").notNull().default("{}"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertAdminAuditLogSchema = createInsertSchema(adminAuditLogsTable).omit({ id: true, createdAt: true });
+export type InsertAdminAuditLog = z.infer<typeof insertAdminAuditLogSchema>;
+export type AdminAuditLog = typeof adminAuditLogsTable.$inferSelect;
