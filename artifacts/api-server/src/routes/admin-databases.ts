@@ -342,7 +342,7 @@ router.get("/admin/databases/:table", requireRole("super_admin", "admin"), async
   const sortCol = String(req.query.sort ?? "");
   const order = String(req.query.order ?? "asc").toLowerCase() === "desc" ? "desc" : "asc";
   const page = Math.max(1, Number(req.query.page ?? 1));
-  const pageSize = Math.min(200, Math.max(1, Number(req.query.pageSize ?? 50)));
+  const pageSize = Math.min(50, Math.max(1, Number(req.query.pageSize ?? 50)));
 
   try {
     const cols = getColumnsMeta(entry);
