@@ -15,14 +15,28 @@ const PAGE_SIZE = 50;
 
 const SENSITIVE_NAMES = new Set(["id", "role", "status", "slug", "email", "student_id", "password", "created_at"]);
 
+const ENUM_OPTIONS: Record<string, string[]> = {
+  role: ["super_admin", "admin", "evaluator", "user"],
+  status: ["pending", "approved", "rejected", "in_progress", "completed", "active", "inactive"],
+  severity: ["info", "warning", "error", "critical"],
+  action: ["insert", "update", "delete"],
+  gender: ["male", "female"],
+};
+
 function isSensitiveCol(col: AdminDbColumn): boolean {
   return col.isSensitive || col.isPassword || col.isPrimary || col.isForeignKey || SENSITIVE_NAMES.has(col.name);
 }
 
-function formatCellValue(v: unknown, col: AdminDbColumn): string {
+function formatCellValue(v: unknown, col: AdminDbColumn, opts?: { tableName?: string }): string {
   if (v === null || v === undefined) return "—";
   if (col.isPassword) return v === "__password_set__" ? "(set)" : "(empty)";
   if (typeof v === "boolean") return v ? "true" : "false";
+  if (opts?.tableName === "admin_audit_logs" && col.name === "changes" && typeof v === "object") {
+    try {
+      const s = JSON.stringify(v);
+      return s.length > 80 ? s.slice(0, 80) + "…" : s;
+    } catch { return String(v); }
+  }
   if (typeof v === "object") {
     try { return JSON.stringify(v); } catch { return String(v); }
   }
@@ -31,6 +45,71 @@ function formatCellValue(v: unknown, col: AdminDbColumn): string {
   }
   const s = String(v);
   return s.length > 80 ? s.slice(0, 80) + "…" : s;
+}
+
+function renderColumnFilter(c: AdminDbColumn, filters: Record<string, string>, setFilters: (f: Record<string, string>) => void, ar: boolean) {
+  if (c.isPassword) return null;
+  const enumKey = ENUM_OPTIONS[c.name];
+  const baseStyle: CSSProperties = {
+    padding: "0.25rem 0.4rem",
+    background: "var(--k-bg)", border: "1px solid var(--k-divider)",
+    borderRadius: "0.3rem", color: "var(--k-fg)",
+    fontSize: "0.72rem", fontFamily: "monospace",
+    boxSizing: "border-box",
+  };
+  if (enumKey) {
+    return (
+      <select
+        value={filters[`eq_${c.jsName}`] ?? ""}
+        onChange={(e) => setFilters({ ...filters, [`eq_${c.jsName}`]: e.target.value })}
+        style={{ ...baseStyle, width: "100%" }}
+      >
+        <option value="">{ar ? "كل القيم" : "any"}</option>
+        {enumKey.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
+      </select>
+    );
+  }
+  if (c.dataType === "boolean") {
+    return (
+      <select
+        value={filters[`eq_${c.jsName}`] ?? ""}
+        onChange={(e) => setFilters({ ...filters, [`eq_${c.jsName}`]: e.target.value })}
+        style={{ ...baseStyle, width: "100%" }}
+      >
+        <option value="">{ar ? "أي" : "any"}</option>
+        <option value="true">true</option>
+        <option value="false">false</option>
+      </select>
+    );
+  }
+  if (c.dataType === "number") {
+    return (
+      <div style={{ display: "flex", gap: "0.2rem" }}>
+        <input
+          value={filters[`gte_${c.jsName}`] ?? ""}
+          onChange={(e) => setFilters({ ...filters, [`gte_${c.jsName}`]: e.target.value })}
+          placeholder={ar ? "≥" : "≥"}
+          style={{ ...baseStyle, width: "50%" }}
+          inputMode="numeric"
+        />
+        <input
+          value={filters[`lte_${c.jsName}`] ?? ""}
+          onChange={(e) => setFilters({ ...filters, [`lte_${c.jsName}`]: e.target.value })}
+          placeholder={ar ? "≤" : "≤"}
+          style={{ ...baseStyle, width: "50%" }}
+          inputMode="numeric"
+        />
+      </div>
+    );
+  }
+  return (
+    <input
+      value={filters[c.jsName] ?? ""}
+      onChange={(e) => setFilters({ ...filters, [c.jsName]: e.target.value })}
+      placeholder={ar ? "تصفية…" : "filter…"}
+      style={{ ...baseStyle, width: "100%" }}
+    />
+  );
 }
 
 export default function AdminDatabasesPage() {
@@ -382,20 +461,7 @@ function RawTableView({ tableName, insertAllowed, mutateAllowed, onMutated }: { 
                 <tr>
                   {data.columns.map(c => (
                     <th key={c.name} style={{ padding: "0.3rem 0.5rem", borderBottom: "1px solid var(--k-divider)", background: "var(--k-bg-2)" }}>
-                      {c.isPassword ? null : (
-                        <input
-                          value={colFilters[c.jsName] ?? ""}
-                          onChange={e => { setPage(1); setColFilters(f => ({ ...f, [c.jsName]: e.target.value })); }}
-                          placeholder={ar ? "تصفية…" : "filter…"}
-                          style={{
-                            width: "100%", boxSizing: "border-box",
-                            padding: "0.25rem 0.4rem",
-                            background: "var(--k-bg)", border: "1px solid var(--k-divider)",
-                            borderRadius: "0.3rem", color: "var(--k-fg)",
-                            fontSize: "0.72rem", fontFamily: "monospace",
-                          }}
-                        />
-                      )}
+                      {renderColumnFilter(c, colFilters, (f) => { setPage(1); setColFilters(f); }, ar)}
                     </th>
                   ))}
                   <th style={{ padding: "0.3rem 0.5rem", borderBottom: "1px solid var(--k-divider)", background: "var(--k-bg-2)" }}></th>
@@ -420,7 +486,7 @@ function RawTableView({ tableName, insertAllowed, mutateAllowed, onMutated }: { 
                           maxWidth: 280, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
                         }}
                       >
-                        {formatCellValue(row[c.jsName], c)}
+                        {formatCellValue(row[c.jsName], c, { tableName })}
                       </td>
                     ))}
                     <td style={{ padding: "0.4rem 0.6rem", whiteSpace: "nowrap" }}>
@@ -461,7 +527,7 @@ function RawTableView({ tableName, insertAllowed, mutateAllowed, onMutated }: { 
       )}
 
       {viewingRow && data && (
-        <RowDetailModal row={viewingRow} columns={data.columns} onClose={() => setViewingRow(null)} ar={ar} />
+        <RowDetailModal row={viewingRow} columns={data.columns} onClose={() => setViewingRow(null)} ar={ar} tableName={tableName} />
       )}
 
       {editingRow && data && (
@@ -616,7 +682,7 @@ function Modal({ children, onClose, ar }: { children: React.ReactNode; onClose: 
   );
 }
 
-function RowDetailModal({ row, columns, onClose, ar }: { row: Record<string, unknown>; columns: AdminDbColumn[]; onClose: () => void; ar: boolean }) {
+function RowDetailModal({ row, columns, onClose, ar, tableName }: { row: Record<string, unknown>; columns: AdminDbColumn[]; onClose: () => void; ar: boolean; tableName?: string }) {
   return (
     <Modal onClose={onClose} ar={ar}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -629,8 +695,12 @@ function RowDetailModal({ row, columns, onClose, ar }: { row: Record<string, unk
         {columns.map(c => {
           const val = row[c.jsName];
           let display: string;
+          const isAuditChanges = tableName === "admin_audit_logs" && c.name === "changes";
           if (val === null || val === undefined) display = "—";
           else if (c.isPassword) display = val === "__password_set__" ? "(set)" : "(empty)";
+          else if (isAuditChanges && typeof val === "object") {
+            try { display = JSON.stringify(val, null, 2); } catch { display = String(val); }
+          }
           else if (typeof val === "object") { try { display = JSON.stringify(val, null, 2); } catch { display = String(val); } }
           else display = String(val);
           return (

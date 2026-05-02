@@ -90,3 +90,115 @@ export const SendContactMessageBody = zod.object({
   message: zod.string(),
   preferredChannel: zod.enum(["whatsapp", "telegram", "either"]),
 });
+
+/**
+ * @summary List whitelisted admin DB tables with row counts
+ */
+export const ListAdminDbTablesResponseItem = zod.object({
+  name: zod.string(),
+  ar: zod.string(),
+  en: zod.string(),
+  descAr: zod.string(),
+  descEn: zod.string(),
+  insertAllowed: zod.boolean(),
+  mutateAllowed: zod.boolean(),
+  rowCount: zod.number(),
+});
+export const ListAdminDbTablesResponse = zod.array(
+  ListAdminDbTablesResponseItem,
+);
+
+/**
+ * @summary Read rows from a whitelisted table
+ */
+export const ListAdminDbRowsParams = zod.object({
+  table: zod.coerce.string(),
+});
+
+export const ListAdminDbRowsQueryParams = zod.object({
+  search: zod.coerce.string().optional(),
+  sort: zod.coerce.string().optional(),
+  order: zod.coerce.string().optional(),
+  page: zod.coerce.number().optional(),
+  pageSize: zod.coerce.number().optional(),
+});
+
+export const ListAdminDbRowsResponse = zod.object({
+  table: zod.string(),
+  ar: zod.string(),
+  en: zod.string(),
+  insertAllowed: zod.boolean(),
+  mutateAllowed: zod.boolean(),
+  columns: zod.array(
+    zod.object({
+      name: zod.string(),
+      jsName: zod.string(),
+      dataType: zod.string(),
+      isPrimary: zod.boolean(),
+      isForeignKey: zod.boolean(),
+      notNull: zod.boolean(),
+      hasDefault: zod.boolean(),
+      isSensitive: zod.boolean(),
+      isPassword: zod.boolean(),
+      editable: zod.boolean(),
+    }),
+  ),
+  passwordColumns: zod.array(zod.string()),
+  rows: zod.array(zod.record(zod.string(), zod.unknown())),
+  total: zod.number(),
+  page: zod.number(),
+  pageSize: zod.number(),
+});
+
+/**
+ * @summary Insert a row (when allowed by registry)
+ */
+export const InsertAdminDbRowParams = zod.object({
+  table: zod.coerce.string(),
+});
+
+export const InsertAdminDbRowBody = zod.record(zod.string(), zod.unknown());
+
+export const InsertAdminDbRowResponse = zod.record(zod.string(), zod.unknown());
+
+/**
+ * @summary Update a row (rejects edits to id / created_at)
+ */
+export const UpdateAdminDbRowParams = zod.object({
+  table: zod.coerce.string(),
+  id: zod.coerce.number(),
+});
+
+export const UpdateAdminDbRowBody = zod.record(zod.string(), zod.unknown());
+
+export const UpdateAdminDbRowResponse = zod.record(zod.string(), zod.unknown());
+
+/**
+ * @summary Delete a row (writes audit entry, surfaces FK warnings via dependents)
+ */
+export const DeleteAdminDbRowParams = zod.object({
+  table: zod.coerce.string(),
+  id: zod.coerce.number(),
+});
+
+export const DeleteAdminDbRowResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * @summary Foreign-key reverse map (rows that depend on this row)
+ */
+export const ListAdminDbDependentsParams = zod.object({
+  table: zod.coerce.string(),
+  id: zod.coerce.number(),
+});
+
+export const ListAdminDbDependentsResponse = zod.object({
+  dependents: zod.array(
+    zod.object({
+      table: zod.string(),
+      column: zod.string(),
+      count: zod.number(),
+    }),
+  ),
+});

@@ -83,6 +83,60 @@ export interface ContactMessage {
   createdAt: string;
 }
 
+export interface AdminDbTableInfo {
+  name: string;
+  ar: string;
+  en: string;
+  descAr: string;
+  descEn: string;
+  insertAllowed: boolean;
+  mutateAllowed: boolean;
+  rowCount: number;
+}
+
+export interface AdminDbColumn {
+  name: string;
+  jsName: string;
+  dataType: string;
+  isPrimary: boolean;
+  isForeignKey: boolean;
+  notNull: boolean;
+  hasDefault: boolean;
+  isSensitive: boolean;
+  isPassword: boolean;
+  editable: boolean;
+}
+
+export type AdminDbRowsResponseRowsItem = { [key: string]: unknown };
+
+export interface AdminDbRowsResponse {
+  table: string;
+  ar: string;
+  en: string;
+  insertAllowed: boolean;
+  mutateAllowed: boolean;
+  columns: AdminDbColumn[];
+  passwordColumns: string[];
+  rows: AdminDbRowsResponseRowsItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface AdminDbDependent {
+  table: string;
+  column: string;
+  count: number;
+}
+
+export interface AdminDbRowPayload {
+  [key: string]: unknown;
+}
+
+export interface AdminDbRow {
+  [key: string]: unknown;
+}
+
 export type CheckEmailExistsParams = {
   email: string;
 };
@@ -93,4 +147,20 @@ export type CheckPhoneExistsParams = {
 
 export type CheckStudentIdExistsParams = {
   studentId: string;
+};
+
+export type ListAdminDbRowsParams = {
+  search?: string;
+  sort?: string;
+  order?: string;
+  page?: number;
+  pageSize?: number;
+};
+
+export type DeleteAdminDbRow200 = {
+  ok: boolean;
+};
+
+export type ListAdminDbDependents200 = {
+  dependents: AdminDbDependent[];
 };
