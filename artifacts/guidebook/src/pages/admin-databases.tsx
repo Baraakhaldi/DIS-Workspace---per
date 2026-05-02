@@ -133,7 +133,16 @@ export default function AdminDatabasesPage() {
     }
     fetchAdminDbTables()
       .then(t => { setTables(t); setLoading(false); })
-      .catch(() => { setError(ar ? "تعذر تحميل قائمة الجداول" : "Failed to load tables"); setLoading(false); });
+      .catch((e: unknown) => {
+        const msg = e instanceof Error ? e.message : "";
+        if (/\b403\b|forbidden/i.test(msg)) {
+          // Stale or tampered localStorage role: API is the source of truth.
+          setLocation("/admin/dashboard");
+          return;
+        }
+        setError(ar ? "تعذر تحميل قائمة الجداول" : "Failed to load tables");
+        setLoading(false);
+      });
   }, [setLocation, ar]);
 
   async function handleLogout() {
