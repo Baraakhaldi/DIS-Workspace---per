@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
-import type { ApiInitiativeDashboard } from "@/lib/api";
+import type { ApiInitiativeDashboard, ApiInitiativePhase, ApiInitiativeTask } from "@/lib/api";
+import { fetchDashboardPhases } from "@/lib/api";
 import { TRACK_PLACEHOLDER_DATA, type TrackData } from "./placeholder-data";
 
 const isLeaderRole = (role: string) => role === "leader" || role === "submitter";
@@ -10,9 +11,7 @@ interface TracksProps {
   userRole: string;
 }
 
-type TaskStatus = "pending" | "in_progress" | "done";
-
-const STATUS_STYLES: Record<TaskStatus, { bg: string; border: string; color: string; labelAr: string; labelEn: string }> = {
+const STATUS_STYLES: Record<string, { bg: string; border: string; color: string; labelAr: string; labelEn: string }> = {
   pending:     { bg: "rgba(127,140,141,0.1)", border: "rgba(127,140,141,0.4)", color: "#7f8c8d", labelAr: "قيد الانتظار", labelEn: "Pending" },
   in_progress: { bg: "rgba(52,152,219,0.1)",  border: "rgba(52,152,219,0.4)",  color: "#3498db", labelAr: "جارٍ التنفيذ", labelEn: "In Progress" },
   done:        { bg: "rgba(46,204,113,0.1)",  border: "rgba(46,204,113,0.4)",  color: "#2ecc71", labelAr: "مكتمل",       labelEn: "Done" },
@@ -51,7 +50,7 @@ function AssignLeadModal({ trackNameAr, trackNameEn, currentLead, onSave, onClos
           type="email"
           value={email}
           onChange={e => setEmail(e.target.value)}
-          placeholder={ar ? "example@kfupm.edu.sa" : "example@kfupm.edu.sa"}
+          placeholder="example@kfupm.edu.sa"
           style={{
             width: "100%",
             padding: "0.65rem 0.9rem",
@@ -86,13 +85,15 @@ function AssignLeadModal({ trackNameAr, trackNameEn, currentLead, onSave, onClos
 
 interface TrackDetailPanelProps {
   trackData: TrackData;
+  tasks: ApiInitiativeTask[];
+  isActive: boolean;
   lead: string;
   canEditLead: boolean;
   onClose: () => void;
   onAssignLead: () => void;
 }
 
-function TrackDetailPanel({ trackData, lead, canEditLead, onClose, onAssignLead }: TrackDetailPanelProps) {
+function TrackDetailPanel({ trackData, tasks, isActive, lead, canEditLead, onClose, onAssignLead }: TrackDetailPanelProps) {
   const { lang } = useLanguage();
   const ar = lang === "ar";
 
@@ -125,8 +126,15 @@ function TrackDetailPanel({ trackData, lead, canEditLead, onClose, onAssignLead 
             <h2 style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800, fontSize: "1.2rem", color: "var(--k-fg)", margin: 0 }}>
               {ar ? trackData.nameAr : trackData.nameEn}
             </h2>
-            <span style={{ display: "inline-block", marginTop: "0.3rem", padding: "0.2rem 0.65rem", background: "rgba(46,204,113,0.1)", border: "1px solid rgba(46,204,113,0.4)", borderRadius: "999px", color: "#2ecc71", fontSize: "0.72rem", fontWeight: 700 }}>
-              {ar ? "نشط" : "Active"}
+            <span style={{
+              display: "inline-block", marginTop: "0.3rem", padding: "0.2rem 0.65rem",
+              background: isActive ? "rgba(46,204,113,0.1)" : "rgba(127,140,141,0.1)",
+              border: `1px solid ${isActive ? "rgba(46,204,113,0.4)" : "rgba(127,140,141,0.3)"}`,
+              borderRadius: "999px",
+              color: isActive ? "#2ecc71" : "#7f8c8d",
+              fontSize: "0.72rem", fontWeight: 700,
+            }}>
+              {isActive ? (ar ? "نشط" : "Active") : (ar ? "إعداد" : "Setting Up")}
             </span>
           </div>
           <button
@@ -181,7 +189,7 @@ function TrackDetailPanel({ trackData, lead, canEditLead, onClose, onAssignLead 
         {/* Internal Teams */}
         <div>
           <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--k-fg-muted)", marginBottom: "0.65rem" }}>
-            {ar ? "الفرق الداخلية" : "Internal Teams"}
+            {ar ? "الفرق الداخلية المقترحة" : "Suggested Internal Teams"}
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
             {(ar ? trackData.internalTeamsAr : trackData.internalTeamsEn).map(team => (
@@ -195,58 +203,50 @@ function TrackDetailPanel({ trackData, lead, canEditLead, onClose, onAssignLead 
           </div>
         </div>
 
-        {/* Sample Tasks */}
+        {/* Real Tasks */}
         <div>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.65rem" }}>
             <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--k-fg-muted)" }}>
               {ar ? "المهام" : "Tasks"}
             </div>
             <span style={{ fontSize: "0.72rem", color: "var(--k-fg-faint)" }}>
-              {trackData.taskCount} {ar ? "مهمة" : "tasks"}
+              {tasks.length} {ar ? "مهمة" : "tasks"}
             </span>
           </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-            {trackData.sampleTasks.map(task => {
-              const st = STATUS_STYLES[task.status];
-              return (
-                <div
-                  key={task.id}
-                  style={{ background: "var(--k-bg)", border: "1px solid var(--k-border)", borderRadius: "0.65rem", padding: "0.75rem 0.9rem", display: "flex", gap: "0.65rem", alignItems: "flex-start" }}
-                >
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: "0.84rem", color: "var(--k-fg)", fontWeight: 600 }}>
-                      {ar ? task.titleAr : task.titleEn}
+          {tasks.length === 0 ? (
+            <div style={{ background: "var(--k-bg)", border: "1.5px dashed var(--k-border)", borderRadius: "0.65rem", padding: "1.5rem 1rem", textAlign: "center" as const, color: "var(--k-fg-faint)", fontSize: "0.84rem" }}>
+              {ar ? "لا توجد مهام لهذا المسار بعد" : "No tasks for this track yet"}
+              <div style={{ fontSize: "0.74rem", marginTop: "0.4rem", color: "var(--k-fg-faint)" }}>
+                {ar ? "أضف المهام من قسم الجدول الزمني" : "Add tasks from the Timeline section"}
+              </div>
+            </div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+              {tasks.map(task => {
+                const st = STATUS_STYLES[task.status] ?? STATUS_STYLES.pending;
+                return (
+                  <div
+                    key={task.id}
+                    style={{ background: "var(--k-bg)", border: "1px solid var(--k-border)", borderRadius: "0.65rem", padding: "0.75rem 0.9rem", display: "flex", gap: "0.65rem", alignItems: "flex-start" }}
+                  >
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: "0.84rem", color: "var(--k-fg)", fontWeight: 600 }}>
+                        {ar ? task.title : (task.titleEn || task.title)}
+                      </div>
+                      {(task.assigneeName || task.dueDate) && (
+                        <div style={{ fontSize: "0.72rem", color: "var(--k-fg-faint)", marginTop: "0.2rem" }}>
+                          {task.assigneeName ?? ""}{task.assigneeName && task.dueDate ? " · " : ""}{task.dueDate ?? ""}
+                        </div>
+                      )}
                     </div>
-                    <div style={{ fontSize: "0.72rem", color: "var(--k-fg-faint)", marginTop: "0.2rem" }}>
-                      {ar ? task.roleAr : task.roleEn}
-                    </div>
+                    <span style={{ padding: "0.2rem 0.55rem", background: st.bg, border: `1px solid ${st.border}`, borderRadius: "999px", color: st.color, fontSize: "0.7rem", fontWeight: 700, flexShrink: 0 }}>
+                      {ar ? st.labelAr : st.labelEn}
+                    </span>
                   </div>
-                  <span style={{ padding: "0.2rem 0.55rem", background: st.bg, border: `1px solid ${st.border}`, borderRadius: "999px", color: st.color, fontSize: "0.7rem", fontWeight: 700, flexShrink: 0 }}>
-                    {ar ? st.labelAr : st.labelEn}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-          <button
-            style={{
-              marginTop: "0.75rem",
-              width: "100%",
-              padding: "0.65rem",
-              borderRadius: "0.65rem",
-              border: "1.5px dashed var(--k-border)",
-              background: "transparent",
-              color: "var(--k-fg-faint)",
-              fontSize: "0.84rem",
-              fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-              fontWeight: 600,
-              cursor: "default",
-              opacity: 0.7,
-            }}
-            disabled
-          >
-            + {ar ? "إضافة مهمة (قريبًا)" : "Add Task (Coming Soon)"}
-          </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     </>
@@ -262,8 +262,45 @@ export default function TracksSection({ dashboard, userRole }: TracksProps) {
   const [leads, setLeads] = useState<Record<string, string>>({});
   const [assigningLead, setAssigningLead] = useState<string | null>(null);
 
+  const [phases, setPhases] = useState<ApiInitiativePhase[]>([]);
+  const [phasesLoading, setPhasesLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchDashboardPhases(dashboard.id).then(data => {
+      if (!cancelled) setPhases(data);
+    }).catch(() => {}).finally(() => {
+      if (!cancelled) setPhasesLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [dashboard.id]);
+
+  const allTasks: ApiInitiativeTask[] = useMemo(
+    () => phases.flatMap(p => p.tasks ?? []),
+    [phases],
+  );
+
+  const tasksByTrack: Record<string, ApiInitiativeTask[]> = useMemo(() => {
+    const map: Record<string, ApiInitiativeTask[]> = {};
+    for (const t of allTasks) {
+      const key = t.trackKey ?? "other";
+      (map[key] ??= []).push(t);
+    }
+    return map;
+  }, [allTasks]);
+
+  function trackStats(trackKey: string) {
+    const tasks = tasksByTrack[trackKey] ?? [];
+    const total = tasks.length;
+    const done = tasks.filter(t => t.status === "done").length;
+    const progress = total > 0 ? Math.round((done / total) * 100) : 0;
+    return { total, done, progress, isActive: total > 0 };
+  }
+
   const tracks = dashboard.tracks ?? [];
   const selectedTrackData = selectedTrack ? TRACK_PLACEHOLDER_DATA[selectedTrack] : null;
+  const selectedTrackTasks = selectedTrack ? (tasksByTrack[selectedTrack] ?? []) : [];
+  const selectedTrackStats = selectedTrack ? trackStats(selectedTrack) : null;
 
   const btnBase: React.CSSProperties = {
     fontFamily: "'IBM Plex Sans Arabic', sans-serif",
@@ -305,7 +342,8 @@ export default function TracksSection({ dashboard, userRole }: TracksProps) {
             const td = TRACK_PLACEHOLDER_DATA[tk];
             if (!td) return null;
             const lead = leads[tk] ?? "";
-            const isActive = td.status === "active";
+            const stats = trackStats(tk);
+            const isActive = stats.isActive;
 
             return (
               <div
@@ -375,14 +413,18 @@ export default function TracksSection({ dashboard, userRole }: TracksProps) {
                   </div>
                 )}
 
-                {/* Task count + Progress */}
+                {/* Real task count + Progress */}
                 <div>
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.72rem", color: "var(--k-fg-faint)", marginBottom: "0.35rem" }}>
-                    <span>{td.taskCount} {ar ? "مهمة" : "tasks"}</span>
-                    <span>{td.progress}%</span>
+                    <span>
+                      {phasesLoading
+                        ? (ar ? "…" : "…")
+                        : `${stats.total} ${ar ? "مهمة" : "tasks"}`}
+                    </span>
+                    <span>{stats.progress}%</span>
                   </div>
                   <div style={{ height: 5, background: "var(--k-border)", borderRadius: "999px", overflow: "hidden" }}>
-                    <div style={{ height: "100%", width: `${td.progress}%`, background: td.color, borderRadius: "999px" }} />
+                    <div style={{ height: "100%", width: `${stats.progress}%`, background: td.color, borderRadius: "999px", transition: "width 0.5s ease" }} />
                   </div>
                 </div>
 
@@ -408,9 +450,11 @@ export default function TracksSection({ dashboard, userRole }: TracksProps) {
       </div>
 
       {/* Track Detail Panel */}
-      {selectedTrack && selectedTrackData && (
+      {selectedTrack && selectedTrackData && selectedTrackStats && (
         <TrackDetailPanel
           trackData={selectedTrackData}
+          tasks={selectedTrackTasks}
+          isActive={selectedTrackStats.isActive}
           lead={leads[selectedTrack] ?? ""}
           canEditLead={canEditLead}
           onClose={() => setSelectedTrack(null)}

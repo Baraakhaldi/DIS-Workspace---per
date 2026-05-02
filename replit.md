@@ -58,6 +58,11 @@ pnpm workspace monorepo using TypeScript. Student Initiative Department interact
   - `PATCH /api/admin/initiative-dashboards/:id/reviewed` — mark as reviewed (admin/super_admin, writes audit log)
   - `PATCH /api/admin/initiative-dashboards/:id/finance-approve` — approve finance (admin/super_admin, writes audit log)
   - `PATCH /api/admin/initiative-dashboards/:id/finance-reject` — reject finance (admin/super_admin, writes audit log)
+  - `POST /api/admin/initiative-dashboards/:id/finance` — admin creates official budget item (admin/super_admin, writes audit log)
+
+## Initiative Dashboard `/dashboard/[slug]`
+- All sections are DB-backed; no placeholder/seed data on dashboard setup. Empty states are first-class.
+- Admin tab (visible only to admin/super_admin) consolidates: status control (مقبولة/قيد المراجعة/مرفوضة), edit lock toggle, mark-reviewed, master supervision note, pending-finance approve/reject queue, official budget item add (admin-only endpoint), official alerts, official resources, and audit log viewer. All actions persist to DB and reflect in matching normal sections.
 
 ## Admin Roles
 - `super_admin` — full access

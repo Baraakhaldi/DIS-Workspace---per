@@ -13,6 +13,7 @@ import TeamSection from "./initiative-dashboard/team";
 import LogsSection from "./initiative-dashboard/logs";
 import ChatSection from "./initiative-dashboard/chat";
 import ResourcesSection from "./initiative-dashboard/resources";
+import AdminSection from "./initiative-dashboard/admin";
 
 const INITIATIVE_TYPES = [
   { key: "conference",  ar: "مؤتمر",      en: "Conference" },
@@ -492,44 +493,10 @@ export default function InitiativeDashboardPage() {
           )}
 
           {activeSection === "admin" && isAdmin && (
-            <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
-              <div style={{
-                background: "linear-gradient(135deg, var(--k-bg-2) 0%, rgba(245,158,11,0.06) 100%)",
-                border: "1px solid var(--k-c-amber-border)",
-                borderRadius: "1rem",
-                padding: "2rem 1.5rem",
-              }}>
-                <div style={{ fontSize: "0.7rem", fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--k-c-amber)", marginBottom: "0.5rem" }}>
-                  {lang === "ar" ? "حصري للمشرفين" : "Admin Only"}
-                </div>
-                <h2 style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800, fontSize: "1.5rem", color: "var(--k-fg)", margin: "0 0 0.5rem" }}>
-                  {lang === "ar" ? "قسم الإدارة" : "Admin Section"}
-                </h2>
-                <p style={{ color: "var(--k-fg-muted)", fontSize: "0.9rem", margin: "0 0 1.5rem", lineHeight: 1.6 }}>
-                  {lang === "ar"
-                    ? "هذا القسم مخصص للمشرفين فقط وسيحتوي على أدوات الإدارة والإشراف على هذه المبادرة."
-                    : "This section is reserved for admins and will contain management and supervision tools for this initiative."}
-                </p>
-                <div style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "0.5rem",
-                  padding: "0.6rem 1.2rem",
-                  background: "var(--k-c-amber-bg)",
-                  border: "1px solid var(--k-c-amber-border)",
-                  borderRadius: "0.65rem",
-                  fontSize: "0.84rem",
-                  color: "var(--k-c-amber)",
-                  fontWeight: 600,
-                }}>
-                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-                    <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.5"/>
-                    <path d="M8 5v4M8 11v.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-                  </svg>
-                  {lang === "ar" ? "يتم بناء هذا القسم / This section is coming soon" : "This section is coming soon / يتم بناء هذا القسم"}
-                </div>
-              </div>
-            </div>
+            <AdminSection
+              dashboard={dashboard}
+              onDashboardUpdated={(next) => setDashboard(prev => prev ? { ...prev, ...next } : prev)}
+            />
           )}
         </div>
       </div>
