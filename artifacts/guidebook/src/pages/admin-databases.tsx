@@ -3,9 +3,9 @@ import { useLocation } from "wouter";
 import { useLanguage } from "@/lib/i18n";
 import { isAdminAuthenticated, getStoredAdminRole } from "./admin-login";
 import {
-  fetchAdminDbTables, fetchAdminDbRows,
+  fetchAdminDbTables, fetchAdminDbRows, fetchAdminDbDependents,
   adminDbInsertRow, adminDbUpdateRow, adminDbDeleteRow, adminLogout,
-  type AdminDbTableInfo, type AdminDbRowsResponse, type AdminDbColumn,
+  type AdminDbTableInfo, type AdminDbRowsResponse, type AdminDbColumn, type AdminDbDependent,
 } from "@/lib/api";
 import { LanguageToggle } from "@/components/language-toggle";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -188,7 +188,11 @@ export default function AdminDatabasesPage() {
                     <div style={{ fontSize: "0.8rem", color: "var(--k-fg-muted)", lineHeight: 1.5 }}>
                       {ar ? t.descAr : t.descEn}
                     </div>
-                    {!t.insertAllowed && (
+                    {!t.mutateAllowed ? (
+                      <span style={{ fontSize: "0.7rem", padding: "0.15rem 0.5rem", background: "var(--k-c-amber-bg, var(--k-bg))", color: "var(--k-c-amber)", border: "1px solid var(--k-c-amber)", borderRadius: "999px", alignSelf: "flex-start", fontWeight: 700 }}>
+                        {ar ? "للقراءة فقط" : "Read-only"}
+                      </span>
+                    ) : !t.insertAllowed && (
                       <span style={{ fontSize: "0.7rem", padding: "0.15rem 0.5rem", background: "var(--k-bg)", color: "var(--k-fg-faint)", border: "1px solid var(--k-divider)", borderRadius: "999px", alignSelf: "flex-start" }}>
                         {ar ? "للقراءة + التعديل + الحذف فقط" : "Read + edit + delete only"}
                       </span>
@@ -202,6 +206,7 @@ export default function AdminDatabasesPage() {
           <RawTableView
             tableName={activeTable}
             insertAllowed={tables.find(t => t.name === activeTable)?.insertAllowed ?? false}
+            mutateAllowed={tables.find(t => t.name === activeTable)?.mutateAllowed ?? true}
             onMutated={refreshTables}
           />
         )}
@@ -210,7 +215,7 @@ export default function AdminDatabasesPage() {
   );
 }
 
-function RawTableView({ tableName, insertAllowed, onMutated }: { tableName: string; insertAllowed: boolean; onMutated: () => void }) {
+function RawTableView({ tableName, insertAllowed, mutateAllowed, onMutated }: { tableName: string; insertAllowed: boolean; mutateAllowed: boolean; onMutated: () => void }) {
   const { lang } = useLanguage();
   const ar = lang === "ar";
   const [data, setData] = useState<AdminDbRowsResponse | null>(null);
@@ -225,6 +230,14 @@ function RawTableView({ tableName, insertAllowed, onMutated }: { tableName: stri
   const [adding, setAdding] = useState(false);
   const [deletingRow, setDeletingRow] = useState<Record<string, unknown> | null>(null);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [dependents, setDependents] = useState<AdminDbDependent[] | null>(null);
+  const [colFilters, setColFilters] = useState<Record<string, string>>({});
+  const [activeFilters, setActiveFilters] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const t = setTimeout(() => setActiveFilters(colFilters), 350);
+    return () => clearTimeout(t);
+  }, [colFilters]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -236,6 +249,7 @@ function RawTableView({ tableName, insertAllowed, onMutated }: { tableName: stri
         order: sort?.order,
         page,
         pageSize: PAGE_SIZE,
+        filters: activeFilters,
       });
       setData(res);
     } catch (e) {
@@ -243,7 +257,15 @@ function RawTableView({ tableName, insertAllowed, onMutated }: { tableName: stri
     } finally {
       setLoading(false);
     }
-  }, [tableName, search, sort, page]);
+  }, [tableName, search, sort, page, activeFilters]);
+
+  useEffect(() => {
+    if (!deletingRow) { setDependents(null); return; }
+    const id = deletingRow.id as number;
+    fetchAdminDbDependents(tableName, id)
+      .then(r => setDependents(r.dependents))
+      .catch(() => setDependents([]));
+  }, [deletingRow, tableName]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -357,6 +379,27 @@ function RawTableView({ tableName, insertAllowed, onMutated }: { tableName: stri
                   ))}
                   <th style={{ padding: "0.6rem 0.8rem", borderBottom: "1px solid var(--k-divider)" }}></th>
                 </tr>
+                <tr>
+                  {data.columns.map(c => (
+                    <th key={c.name} style={{ padding: "0.3rem 0.5rem", borderBottom: "1px solid var(--k-divider)", background: "var(--k-bg-2)" }}>
+                      {c.isPassword ? null : (
+                        <input
+                          value={colFilters[c.jsName] ?? ""}
+                          onChange={e => { setPage(1); setColFilters(f => ({ ...f, [c.jsName]: e.target.value })); }}
+                          placeholder={ar ? "تصفية…" : "filter…"}
+                          style={{
+                            width: "100%", boxSizing: "border-box",
+                            padding: "0.25rem 0.4rem",
+                            background: "var(--k-bg)", border: "1px solid var(--k-divider)",
+                            borderRadius: "0.3rem", color: "var(--k-fg)",
+                            fontSize: "0.72rem", fontFamily: "monospace",
+                          }}
+                        />
+                      )}
+                    </th>
+                  ))}
+                  <th style={{ padding: "0.3rem 0.5rem", borderBottom: "1px solid var(--k-divider)", background: "var(--k-bg-2)" }}></th>
+                </tr>
               </thead>
               <tbody>
                 {data.rows.length === 0 ? (
@@ -382,8 +425,12 @@ function RawTableView({ tableName, insertAllowed, onMutated }: { tableName: stri
                     ))}
                     <td style={{ padding: "0.4rem 0.6rem", whiteSpace: "nowrap" }}>
                       <button onClick={() => setViewingRow(row)} style={miniBtn("var(--k-teal)")}>{ar ? "عرض" : "View"}</button>
-                      <button onClick={() => setEditingRow(row)} style={miniBtn("var(--k-c-blue)")}>{ar ? "تعديل" : "Edit"}</button>
-                      <button onClick={() => { setDeletingRow(row); setDeleteConfirmText(""); }} style={miniBtn("var(--k-c-orange)")}>{ar ? "حذف" : "Delete"}</button>
+                      {mutateAllowed && (
+                        <>
+                          <button onClick={() => setEditingRow(row)} style={miniBtn("var(--k-c-blue)")}>{ar ? "تعديل" : "Edit"}</button>
+                          <button onClick={() => { setDeletingRow(row); setDeleteConfirmText(""); }} style={miniBtn("var(--k-c-orange)")}>{ar ? "حذف" : "Delete"}</button>
+                        </>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -446,9 +493,36 @@ function RawTableView({ tableName, insertAllowed, onMutated }: { tableName: stri
           </h3>
           <p style={{ color: "var(--k-fg-muted)", fontSize: "0.88rem" }}>
             {ar
-              ? `هل تريد حذف هذا السجل من جدول "${tableName}"؟ هذا الإجراء قد يؤدي إلى حذف بيانات مرتبطة (cascade) ولا يمكن التراجع عنه.`
-              : `Delete this row from "${tableName}"? This may cascade-delete related data and cannot be undone.`}
+              ? `هل تريد حذف هذا السجل من جدول "${tableName}"؟ هذا الإجراء لا يمكن التراجع عنه.`
+              : `Delete this row from "${tableName}"? This action cannot be undone.`}
           </p>
+          {dependents === null ? (
+            <div style={{ fontSize: "0.78rem", color: "var(--k-fg-faint)" }}>
+              {ar ? "جاري فحص البيانات المرتبطة…" : "Checking related data…"}
+            </div>
+          ) : dependents.length > 0 ? (
+            <div style={{ background: "var(--k-c-orange-bg)", border: "1px solid var(--k-c-orange-border)", padding: "0.65rem 0.8rem", borderRadius: "0.5rem", marginBottom: "0.8rem" }}>
+              <div style={{ color: "var(--k-c-orange)", fontWeight: 700, fontSize: "0.82rem", marginBottom: "0.35rem" }}>
+                ⚠ {ar ? "بيانات مرتبطة:" : "Related data found:"}
+              </div>
+              <ul style={{ margin: 0, paddingInlineStart: "1.2rem", color: "var(--k-fg)", fontSize: "0.78rem", fontFamily: "monospace" }}>
+                {dependents.map(d => (
+                  <li key={`${d.table}.${d.column}`}>
+                    {d.table}.{d.column}: <strong>{d.count}</strong> {ar ? "صف" : "row(s)"}
+                  </li>
+                ))}
+              </ul>
+              <div style={{ fontSize: "0.74rem", color: "var(--k-fg-muted)", marginTop: "0.4rem" }}>
+                {ar
+                  ? "بعض هذه البيانات قد تُحذف تلقائياً (cascade)، وبعضها قد يمنع الحذف."
+                  : "Some of these may cascade-delete, others may block the delete."}
+              </div>
+            </div>
+          ) : (
+            <div style={{ fontSize: "0.78rem", color: "var(--k-c-green, var(--k-fg-faint))", marginBottom: "0.5rem" }}>
+              {ar ? "✓ لا توجد بيانات مرتبطة." : "✓ No related data found."}
+            </div>
+          )}
           <p style={{ fontSize: "0.85rem", color: "var(--k-fg)" }}>
             {ar ? "اكتب " : "Type "}<code style={{ background: "var(--k-bg)", padding: "0.1rem 0.4rem", borderRadius: 4, color: "var(--k-c-orange)" }}>DELETE</code>{ar ? " للتأكيد:" : " to confirm:"}
           </p>

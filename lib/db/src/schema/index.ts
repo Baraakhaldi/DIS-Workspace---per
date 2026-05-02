@@ -56,6 +56,8 @@ export const initiativeDraftsTable = pgTable("initiative_drafts", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+export const insertInitiativeDraftSchema = createInsertSchema(initiativeDraftsTable).omit({ id: true, updatedAt: true });
+export type InsertInitiativeDraft = z.infer<typeof insertInitiativeDraftSchema>;
 export type InitiativeDraft = typeof initiativeDraftsTable.$inferSelect;
 
 export const evaluationsTable = pgTable("evaluations", {

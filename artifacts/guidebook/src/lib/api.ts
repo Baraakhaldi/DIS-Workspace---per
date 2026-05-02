@@ -480,7 +480,14 @@ export interface AdminDbTableInfo {
   descAr: string;
   descEn: string;
   insertAllowed: boolean;
+  mutateAllowed: boolean;
   rowCount: number;
+}
+
+export interface AdminDbDependent {
+  table: string;
+  column: string;
+  count: number;
 }
 
 export interface AdminDbColumn {
@@ -501,6 +508,7 @@ export interface AdminDbRowsResponse {
   ar: string;
   en: string;
   insertAllowed: boolean;
+  mutateAllowed: boolean;
   columns: AdminDbColumn[];
   passwordColumns: string[];
   rows: Record<string, unknown>[];
@@ -555,6 +563,14 @@ export async function adminDbUpdateRow(table: string, id: number, payload: Recor
       method: "PATCH",
       headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
       body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export async function fetchAdminDbDependents(table: string, id: number): Promise<{ dependents: AdminDbDependent[] }> {
+  return json<{ dependents: AdminDbDependent[] }>(
+    await fetch(`${BASE}/admin/databases/${encodeURIComponent(table)}/${id}/dependents`, {
+      headers: { "x-admin-token": getAdminToken() },
     }),
   );
 }
