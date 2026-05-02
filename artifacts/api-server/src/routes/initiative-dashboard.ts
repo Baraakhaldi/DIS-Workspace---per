@@ -14,6 +14,7 @@ import {
   initiativeChatMessagesTable,
   initiativeResourcesTable,
   initiativeAlertsTable,
+  initiativeBudgetSourcesTable,
   usersTable,
 } from "@workspace/db";
 import { eq, and, inArray, asc, desc, sql, lt, gte, lte, isNull, or } from "drizzle-orm";
@@ -66,6 +67,7 @@ function dashboardRow(d: typeof initiativeDashboardsTable.$inferSelect) {
     editingLocked: d.editingLocked ?? false,
     adminNotes: d.adminNotes ?? "",
     reviewedAt: d.reviewedAt ?? null,
+    eventLifecycle: d.eventLifecycle ?? "before_event",
     createdAt: d.createdAt.toISOString(),
   };
 }
@@ -886,9 +888,12 @@ router.delete("/initiative-dashboard/:dashboardId/phases/:phaseId", async (req: 
 });
 
 router.get("/initiative-dashboard/:dashboardId/finance", async (req: AuthedRequest, res: Response) => {
-  const token = req.headers["x-user-token"];
-  const session = lookupUserSession(token);
-  if (!session) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const adminToken = req.headers["x-admin-token"];
+  const userToken = req.headers["x-user-token"];
+  const adminSession = lookupAdminSession(adminToken);
+  const session = lookupUserSession(userToken);
+
+  if (!adminSession && !session) { res.status(401).json({ error: "Unauthorized" }); return; }
 
   const dashboardId = Number(req.params.dashboardId);
   if (!Number.isInteger(dashboardId) || dashboardId <= 0) { res.status(400).json({ error: "Invalid dashboardId" }); return; }
@@ -897,11 +902,13 @@ router.get("/initiative-dashboard/:dashboardId/finance", async (req: AuthedReque
     const dashRows = await db.select().from(initiativeDashboardsTable).where(eq(initiativeDashboardsTable.id, dashboardId)).limit(1);
     if (!dashRows[0]) { res.status(404).json({ error: "Dashboard not found" }); return; }
 
-    const initiative = await db.select().from(initiativesTable).where(eq(initiativesTable.id, dashRows[0].initiativeId)).limit(1);
-    const isSubmitter = initiative[0]?.userId === session.userId;
-    if (!isSubmitter) {
-      const member = await getDashboardMembership(dashboardId, session.userId);
-      if (!member) { res.status(403).json({ error: "Forbidden" }); return; }
+    if (!adminSession) {
+      const initiative = await db.select().from(initiativesTable).where(eq(initiativesTable.id, dashRows[0].initiativeId)).limit(1);
+      const isSubmitter = initiative[0]?.userId === session!.userId;
+      if (!isSubmitter) {
+        const member = await getDashboardMembership(dashboardId, session!.userId);
+        if (!member) { res.status(403).json({ error: "Forbidden" }); return; }
+      }
     }
 
     const entries = await db.select().from(initiativeFinanceEntriesTable)
@@ -1579,6 +1586,140 @@ router.post("/admin/initiative-dashboards/:dashboardId/lock", requireRole("super
     res.json({ editingLocked: updated.editingLocked });
   } catch (e) {
     req.log.error({ err: e }, "[admin POST initiative lock]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// ─── Event Lifecycle (admin) ─────────────────────────────────────────────────
+
+const VALID_LIFECYCLE = new Set(["before_event", "during_event", "after_event"]);
+
+router.patch("/admin/initiative-dashboards/:dashboardId/lifecycle", requireRole("super_admin", "admin"), async (req, res) => {
+  const dashboardId = Number(req.params.dashboardId);
+  const { lifecycle } = (req.body ?? {}) as Record<string, unknown>;
+  if (typeof lifecycle !== "string" || !VALID_LIFECYCLE.has(lifecycle)) {
+    res.status(400).json({ error: "lifecycle must be one of: before_event, during_event, after_event" });
+    return;
+  }
+
+  try {
+    const [updated] = await db.update(initiativeDashboardsTable)
+      .set({ eventLifecycle: lifecycle })
+      .where(eq(initiativeDashboardsTable.id, dashboardId))
+      .returning();
+    if (!updated) { res.status(404).json({ error: "Dashboard not found" }); return; }
+
+    await db.insert(initiativeLogsTable).values({
+      dashboardId,
+      actorUserId: req.adminUser?.userId ?? null,
+      action: "admin_lifecycle_changed",
+      category: "admin",
+      detail: JSON.stringify({ lifecycle }),
+    });
+
+    res.json({ eventLifecycle: updated.eventLifecycle });
+  } catch (e) {
+    req.log.error({ err: e }, "[admin PATCH initiative lifecycle]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// ─── Budget Sources (members read; admin writes) ─────────────────────────────
+
+router.get("/initiative-dashboard/:dashboardId/budget-sources", async (req: AuthedRequest, res: Response) => {
+  const adminToken = req.headers["x-admin-token"];
+  const userToken = req.headers["x-user-token"];
+  const adminSession = lookupAdminSession(adminToken);
+  const session = lookupUserSession(userToken);
+  if (!adminSession && !session) { res.status(401).json({ error: "Unauthorized" }); return; }
+
+  const dashboardId = Number(req.params.dashboardId);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0) { res.status(400).json({ error: "Invalid dashboardId" }); return; }
+
+  try {
+    const dashRows = await db.select().from(initiativeDashboardsTable).where(eq(initiativeDashboardsTable.id, dashboardId)).limit(1);
+    if (!dashRows[0]) { res.status(404).json({ error: "Dashboard not found" }); return; }
+
+    if (!adminSession) {
+      const initiative = await db.select().from(initiativesTable).where(eq(initiativesTable.id, dashRows[0].initiativeId)).limit(1);
+      const isSubmitter = initiative[0]?.userId === session!.userId;
+      if (!isSubmitter) {
+        const member = await getDashboardMembership(dashboardId, session!.userId);
+        if (!member) { res.status(403).json({ error: "Forbidden" }); return; }
+      }
+    }
+
+    const sources = await db.select().from(initiativeBudgetSourcesTable)
+      .where(eq(initiativeBudgetSourcesTable.dashboardId, dashboardId))
+      .orderBy(desc(initiativeBudgetSourcesTable.createdAt));
+
+    res.json(sources.map(s => ({ ...s, createdAt: s.createdAt.toISOString() })));
+  } catch (e) {
+    req.log.error({ err: e }, "[GET budget-sources]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/admin/initiative-dashboards/:dashboardId/budget-sources", requireRole("super_admin", "admin"), async (req, res) => {
+  const dashboardId = Number(req.params.dashboardId);
+  const { sourceType, sourceName, amount } = (req.body ?? {}) as Record<string, unknown>;
+
+  const type = typeof sourceType === "string" && ["deanship", "sponsorship", "other"].includes(sourceType) ? sourceType : "other";
+  const name = typeof sourceName === "string" ? sourceName.trim() : "";
+  const amt = typeof amount === "string" ? amount.trim() : (typeof amount === "number" ? String(amount) : "");
+  if (!name) { res.status(400).json({ error: "sourceName required" }); return; }
+  if (!amt || isNaN(Number(amt)) || Number(amt) < 0) { res.status(400).json({ error: "amount must be a non-negative number" }); return; }
+
+  try {
+    const dashRows = await db.select({ id: initiativeDashboardsTable.id })
+      .from(initiativeDashboardsTable)
+      .where(eq(initiativeDashboardsTable.id, dashboardId)).limit(1);
+    if (!dashRows[0]) { res.status(404).json({ error: "Dashboard not found" }); return; }
+
+    const [inserted] = await db.insert(initiativeBudgetSourcesTable).values({
+      dashboardId,
+      sourceType: type,
+      sourceName: name,
+      amount: amt,
+      addedByAdminId: req.adminUser?.userId ?? null,
+    }).returning();
+
+    await db.insert(initiativeLogsTable).values({
+      dashboardId,
+      actorUserId: req.adminUser?.userId ?? null,
+      action: "admin_budget_source_added",
+      category: "admin",
+      detail: JSON.stringify({ sourceType: type, sourceName: name, amount: amt }),
+    });
+
+    res.json({ ...inserted, createdAt: inserted.createdAt.toISOString() });
+  } catch (e) {
+    req.log.error({ err: e }, "[POST budget-source]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.delete("/admin/initiative-dashboards/:dashboardId/budget-sources/:sourceId", requireRole("super_admin", "admin"), async (req, res) => {
+  const dashboardId = Number(req.params.dashboardId);
+  const sourceId = Number(req.params.sourceId);
+
+  try {
+    const [deleted] = await db.delete(initiativeBudgetSourcesTable)
+      .where(and(eq(initiativeBudgetSourcesTable.id, sourceId), eq(initiativeBudgetSourcesTable.dashboardId, dashboardId)))
+      .returning();
+    if (!deleted) { res.status(404).json({ error: "Budget source not found" }); return; }
+
+    await db.insert(initiativeLogsTable).values({
+      dashboardId,
+      actorUserId: req.adminUser?.userId ?? null,
+      action: "admin_budget_source_removed",
+      category: "admin",
+      detail: JSON.stringify({ sourceId, sourceType: deleted.sourceType, sourceName: deleted.sourceName, amount: deleted.amount }),
+    });
+
+    res.json({ ok: true });
+  } catch (e) {
+    req.log.error({ err: e }, "[DELETE budget-source]");
     res.status(500).json({ error: "Internal server error" });
   }
 });

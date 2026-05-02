@@ -635,6 +635,7 @@ export interface ApiInitiativeDashboard {
   editingLocked?: boolean;
   adminNotes?: string;
   reviewedAt?: string | null;
+  eventLifecycle?: "before_event" | "during_event" | "after_event";
   createdAt: string;
   initiativeName?: string;
   initiativeBudget?: string;
@@ -830,7 +831,7 @@ export async function deleteDashboardPhase(dashboardId: number, phaseId: number)
 export async function fetchDashboardFinance(dashboardId: number): Promise<ApiFinanceEntry[]> {
   return json<ApiFinanceEntry[]>(
     await fetch(`${BASE}/initiative-dashboard/${dashboardId}/finance`, {
-      headers: { "x-user-token": getUserToken() },
+      headers: { "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
     }),
   );
 }
@@ -876,7 +877,7 @@ export interface ApiTeamPosition {
 export async function fetchTeamPositions(dashboardId: number): Promise<ApiTeamPosition[]> {
   return json<ApiTeamPosition[]>(
     await fetch(`${BASE}/initiative-dashboard/${dashboardId}/team`, {
-      headers: { "x-user-token": getUserToken() },
+      headers: { "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
     }),
   );
 }
@@ -940,7 +941,60 @@ export async function fetchDashboardLogs(dashboardId: number, type?: string): Pr
     : `${BASE}/initiative-dashboard/${dashboardId}/logs`;
   return json<ApiInitiativeLog[]>(
     await fetch(url, {
-      headers: { "x-user-token": getUserToken() },
+      headers: { "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
+    }),
+  );
+}
+
+// ─── Event Lifecycle (admin) ──────────────────────────────────────────────────
+
+export type EventLifecycleStage = "before_event" | "during_event" | "after_event";
+
+export async function adminSetEventLifecycle(dashboardId: number, lifecycle: EventLifecycleStage): Promise<{ eventLifecycle: EventLifecycleStage }> {
+  return json<{ eventLifecycle: EventLifecycleStage }>(
+    await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/lifecycle`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+      body: JSON.stringify({ lifecycle }),
+    }),
+  );
+}
+
+// ─── Budget Sources ───────────────────────────────────────────────────────────
+
+export interface ApiBudgetSource {
+  id: number;
+  dashboardId: number;
+  sourceType: "deanship" | "sponsorship" | "other";
+  sourceName: string;
+  amount: string;
+  addedByAdminId: number | null;
+  createdAt: string;
+}
+
+export async function fetchBudgetSources(dashboardId: number): Promise<ApiBudgetSource[]> {
+  return json<ApiBudgetSource[]>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/budget-sources`, {
+      headers: { "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
+    }),
+  );
+}
+
+export async function adminCreateBudgetSource(dashboardId: number, payload: { sourceType: ApiBudgetSource["sourceType"]; sourceName: string; amount: string }): Promise<ApiBudgetSource> {
+  return json<ApiBudgetSource>(
+    await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/budget-sources`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export async function adminDeleteBudgetSource(dashboardId: number, sourceId: number): Promise<void> {
+  await json<{ ok: boolean }>(
+    await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/budget-sources/${sourceId}`, {
+      method: "DELETE",
+      headers: { "x-admin-token": getAdminToken() },
     }),
   );
 }
