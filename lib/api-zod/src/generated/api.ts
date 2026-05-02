@@ -121,6 +121,26 @@ export const ListAdminDbRowsQueryParams = zod.object({
   order: zod.coerce.string().optional(),
   page: zod.coerce.number().optional(),
   pageSize: zod.coerce.number().optional(),
+  "filter_<col>": zod.coerce
+    .string()
+    .optional()
+    .describe(
+      "Per-column filter. The literal `<col>` is replaced with a column\nname (snake_case or camelCase). Without an op prefix, the value is\nmatched as `column ILIKE %value%` (contains).\n",
+    ),
+  "filter_eq_<col>": zod.coerce
+    .string()
+    .optional()
+    .describe(
+      'Equality filter on `<col>`. For booleans the value `\"true\"` or `\"1\"`\ncounts as true; for numbers the value is coerced; otherwise the\ncolumn is cast to text and compared.\n',
+    ),
+  "filter_gte_<col>": zod.coerce
+    .string()
+    .optional()
+    .describe("Greater-than-or-equal filter on `<col>` (numeric or text)."),
+  "filter_lte_<col>": zod.coerce
+    .string()
+    .optional()
+    .describe("Less-than-or-equal filter on `<col>` (numeric or text)."),
 });
 
 export const ListAdminDbRowsResponse = zod.object({

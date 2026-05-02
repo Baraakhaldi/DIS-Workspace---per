@@ -155,6 +155,28 @@ export type ListAdminDbRowsParams = {
   order?: string;
   page?: number;
   pageSize?: number;
+  /**
+ * Per-column filter. The literal `<col>` is replaced with a column
+name (snake_case or camelCase). Without an op prefix, the value is
+matched as `column ILIKE %value%` (contains).
+
+ */
+  "filter_<col>"?: string;
+  /**
+ * Equality filter on `<col>`. For booleans the value `"true"` or `"1"`
+counts as true; for numbers the value is coerced; otherwise the
+column is cast to text and compared.
+
+ */
+  "filter_eq_<col>"?: string;
+  /**
+   * Greater-than-or-equal filter on `<col>` (numeric or text).
+   */
+  "filter_gte_<col>"?: string;
+  /**
+   * Less-than-or-equal filter on `<col>` (numeric or text).
+   */
+  "filter_lte_<col>"?: string;
 };
 
 export type DeleteAdminDbRow200 = {
