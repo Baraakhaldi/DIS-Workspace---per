@@ -4,12 +4,20 @@ import type {
   ApiInitiativeDashboard, ApiInitiativeNote, ApiInitiativeAlert,
   ApiActivityEntry, ApiTimelineSnapshot, ApiFinanceEntry,
 } from "@/lib/api";
+import type { ApiBudgetSource } from "@/lib/api";
 import {
   fetchInitiativeNotes, createInitiativeNote, updateInitiativeNote, deleteInitiativeNote,
   fetchInitiativeAlerts, createInitiativeAlert, resolveInitiativeAlert,
   fetchInitiativeActivity, fetchTimelineSnapshot, fetchDashboardFinance,
+  fetchBudgetSources,
 } from "@/lib/api";
 import { TRACK_PLACEHOLDER_DATA } from "./placeholder-data";
+
+const LIFECYCLE_META: Record<string, { ar: string; en: string; color: string; icon: string }> = {
+  before_event: { ar: "ما قبل الحدث",     en: "Before Event", color: "#3498db", icon: "📋" },
+  during_event: { ar: "خلال فترة الحدث", en: "During Event", color: "#f39c12", icon: "🎯" },
+  after_event:  { ar: "ما بعد الحدث",     en: "After Event",  color: "#9b59b6", icon: "📊" },
+};
 
 const STATUS_META: Record<string, { ar: string; en: string; color: string; bg: string; border: string }> = {
   "مقبولة":  { ar: "مقبولة ✓", en: "Accepted ✓",  color: "#2ecc71", bg: "rgba(46,204,113,0.12)",  border: "rgba(46,204,113,0.4)" },
@@ -89,6 +97,7 @@ export default function OverviewSection({ dashboard, onGoToTracks, onGoToTimelin
 
   const [financeEntries, setFinanceEntries] = useState<ApiFinanceEntry[]>([]);
   const [financeLoading, setFinanceLoading] = useState(true);
+  const [budgetSources, setBudgetSources] = useState<ApiBudgetSource[]>([]);
 
   const [alertDraftAr, setAlertDraftAr] = useState("");
   const [alertDraftEn, setAlertDraftEn] = useState("");
@@ -148,16 +157,22 @@ export default function OverviewSection({ dashboard, onGoToTracks, onGoToTimelin
     }).catch(() => {}).finally(() => {
       if (!cancelled) setFinanceLoading(false);
     });
+    fetchBudgetSources(dashboard.id).then(data => {
+      if (!cancelled) setBudgetSources(data);
+    }).catch(() => { /* sources optional */ });
     return () => { cancelled = true; };
   }, [dashboard.id]);
 
   const initiativeBudget = num(dashboard.initiativeBudget);
+  const sourcesTotal = budgetSources.reduce((s, x) => s + num(x.amount), 0);
+  // Prefer admin-confirmed funding total (sum of registered sources) when available.
+  const confirmedBudget = sourcesTotal > 0 ? sourcesTotal : initiativeBudget;
   const approvedEntries = financeEntries.filter(e => e.approvalStatus !== "rejected");
   const estimated = approvedEntries.reduce((s, e) => s + num(e.estimatedCost) * num(e.quantity || "1"), 0);
   const spent = approvedEntries
     .filter(e => e.paid)
     .reduce((s, e) => s + (num(e.actualCost) || num(e.estimatedCost) * num(e.quantity || "1")), 0);
-  const budget = initiativeBudget > 0 ? initiativeBudget : estimated;
+  const budget = confirmedBudget > 0 ? confirmedBudget : estimated;
   const remaining = Math.max(0, budget - spent);
   const spentPercent = budget > 0 ? Math.min(100, Math.round((spent / budget) * 100)) : 0;
 
@@ -318,6 +333,14 @@ export default function OverviewSection({ dashboard, onGoToTracks, onGoToTimelin
             return (
               <span style={{ padding: "0.3rem 0.9rem", background: meta.bg, border: `1px solid ${meta.border}`, borderRadius: "999px", color: meta.color, fontSize: "0.78rem", fontWeight: 700 }}>
                 {ar ? meta.ar : meta.en}
+              </span>
+            );
+          })()}
+          {(() => {
+            const lc = LIFECYCLE_META[dashboard.eventLifecycle ?? "before_event"];
+            return (
+              <span style={{ padding: "0.3rem 0.85rem", background: `${lc.color}1f`, border: `1px solid ${lc.color}66`, borderRadius: "999px", color: lc.color, fontSize: "0.78rem", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
+                <span>{lc.icon}</span> {ar ? lc.ar : lc.en}
               </span>
             );
           })()}

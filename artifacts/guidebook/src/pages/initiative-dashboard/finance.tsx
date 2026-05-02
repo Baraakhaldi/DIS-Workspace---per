@@ -1,12 +1,19 @@
 import React, { useEffect, useState } from "react";
-import type { ApiInitiativeDashboard, ApiFinanceEntry } from "@/lib/api";
+import type { ApiInitiativeDashboard, ApiFinanceEntry, ApiBudgetSource } from "@/lib/api";
 import {
   fetchDashboardFinance,
   createFinanceEntry,
   updateFinanceEntry,
+  fetchBudgetSources,
 } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { canManageFinance, canApproveFinance } from "./permissions";
+
+const SOURCE_TYPE_META: Record<string, { ar: string; en: string; color: string }> = {
+  deanship:    { ar: "العمادة",   en: "Deanship",    color: "#27ae60" },
+  sponsorship: { ar: "راعٍ",      en: "Sponsorship", color: "#e87c3e" },
+  other:       { ar: "أخرى",      en: "Other",       color: "#9b59b6" },
+};
 
 const CATEGORY_TRACKS = [
   { key: "marketing", ar: "التسويق", en: "Marketing" },
@@ -63,6 +70,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
   const ar = lang === "ar";
 
   const [entries, setEntries] = useState<ApiFinanceEntry[]>([]);
+  const [sources, setSources] = useState<ApiBudgetSource[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -82,13 +90,18 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
   const canApprove = canApproveFinance(userRole);
 
   useEffect(() => {
-    fetchDashboardFinance(dashboard.id)
-      .then(data => setEntries(data))
+    Promise.all([
+      fetchDashboardFinance(dashboard.id).then(setEntries),
+      fetchBudgetSources(dashboard.id).then(setSources).catch(() => { /* sources optional */ }),
+    ])
       .catch(() => setError(ar ? "تعذّر تحميل بيانات الميزانية" : "Failed to load finance data"))
       .finally(() => setLoading(false));
   }, [dashboard.id]);
 
-  const totalBudget = parseFloat(dashboard.initiativeBudget ?? "0") || 0;
+  const sourcesTotal = sources.reduce((sum, s) => sum + (parseFloat(s.amount) || 0), 0);
+  const initiativeBudget = parseFloat(dashboard.initiativeBudget ?? "0") || 0;
+  // Prefer admin-confirmed source totals if available; fall back to initiative budget field.
+  const totalBudget = sourcesTotal > 0 ? sourcesTotal : initiativeBudget;
   const totalEstimated = entries.reduce((sum, e) => sum + (parseFloat(e.estimatedCost) || 0), 0);
   const totalActual = entries.reduce((sum, e) => sum + (parseFloat(e.actualCost ?? "0") || 0), 0);
   const remaining = totalBudget > 0 ? totalBudget - totalEstimated : totalEstimated - totalActual;
@@ -222,6 +235,58 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
             <div style={{ fontSize: "1.3rem", fontWeight: 800, color: card.color, fontFamily: "'KFUPM Display', sans-serif" }}>{card.value}</div>
           </div>
         ))}
+      </div>
+
+      {/* Budget Sources Breakdown */}
+      <div style={{ background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", borderRadius: "0.875rem", padding: "1rem 1.25rem" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem", marginBottom: "0.85rem" }}>
+          <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--k-fg-muted)", display: "flex", alignItems: "center", gap: "0.4rem" }}>
+            <span>💰</span>
+            {ar ? "تفصيل مصادر التمويل" : "Funding Source Breakdown"}
+          </div>
+          <span style={{ fontSize: "0.72rem", color: "var(--k-fg-faint)" }}>
+            {ar ? "تُدار بواسطة الإدارة" : "Managed by Admin"}
+          </span>
+        </div>
+        {sources.length === 0 ? (
+          <div style={{ fontSize: "0.84rem", color: "var(--k-fg-faint)", padding: "0.85rem 0", textAlign: "center", border: "1px dashed var(--k-divider)", borderRadius: "0.6rem" }}>
+            {ar
+              ? "لم تُسجَّل أي مصادر تمويل حتى الآن. سيتم عرضها هنا فور إضافتها من قبل الإدارة."
+              : "No funding sources have been registered yet. They will appear here once added by the admin."}
+          </div>
+        ) : (
+          <>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "0.6rem", marginBottom: "0.75rem" }}>
+              {sources.map(src => {
+                const meta = SOURCE_TYPE_META[src.sourceType] ?? SOURCE_TYPE_META.other;
+                const amt = parseFloat(src.amount) || 0;
+                return (
+                  <div key={src.id} style={{ background: "var(--k-bg)", border: `1px solid ${meta.color}40`, borderRadius: "0.65rem", padding: "0.7rem 0.85rem" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", marginBottom: "0.35rem" }}>
+                      <span style={{ fontSize: "0.66rem", fontWeight: 700, padding: "0.12rem 0.5rem", borderRadius: "999px", background: `${meta.color}22`, color: meta.color }}>
+                        {ar ? meta.ar : meta.en}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: "0.84rem", fontWeight: 600, color: "var(--k-fg)", marginBottom: "0.25rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {src.sourceName}
+                    </div>
+                    <div style={{ fontSize: "1rem", fontWeight: 800, color: meta.color, fontFamily: "'KFUPM Display', sans-serif" }}>
+                      {amt.toLocaleString()} {ar ? "ريال" : "SAR"}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0.6rem 0.95rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", borderRadius: "0.55rem" }}>
+              <span style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--k-teal)" }}>
+                {ar ? "إجمالي التمويل المعتمد" : "Total Confirmed Funding"}
+              </span>
+              <span style={{ fontSize: "1.05rem", fontWeight: 800, color: "var(--k-teal)", fontFamily: "'KFUPM Display', sans-serif" }}>
+                {sourcesTotal.toLocaleString()} {ar ? "ريال" : "SAR"}
+              </span>
+            </div>
+          </>
+        )}
       </div>
 
       <div style={{ overflowX: "auto", borderRadius: "0.875rem", border: "1px solid var(--k-divider)" }}>

@@ -4,6 +4,8 @@ import type {
   ApiInitiativeDashboard,
   ApiFinanceEntry,
   ApiInitiativeLog,
+  ApiBudgetSource,
+  EventLifecycleStage,
 } from "@/lib/api";
 import {
   fetchDashboardFinanceAdmin,
@@ -17,8 +19,24 @@ import {
   adminCreateFinanceEntry,
   createInitiativeAlert,
   createInitiativeResource,
+  adminSetEventLifecycle,
+  fetchBudgetSources,
+  adminCreateBudgetSource,
+  adminDeleteBudgetSource,
 } from "@/lib/api";
 import { TRACK_PLACEHOLDER_DATA } from "./placeholder-data";
+
+const LIFECYCLE_OPTIONS: { value: EventLifecycleStage; ar: string; en: string; color: string; icon: string }[] = [
+  { value: "before_event", ar: "ما قبل الحدث",      en: "Before Event", color: "#3498db", icon: "📋" },
+  { value: "during_event", ar: "خلال فترة الحدث",  en: "During Event", color: "#f39c12", icon: "🎯" },
+  { value: "after_event",  ar: "ما بعد الحدث",      en: "After Event",  color: "#9b59b6", icon: "📊" },
+];
+
+const BUDGET_SOURCE_TYPES: { value: ApiBudgetSource["sourceType"]; ar: string; en: string; color: string }[] = [
+  { value: "deanship",    ar: "العمادة",   en: "Deanship",    color: "#27ae60" },
+  { value: "sponsorship", ar: "راعٍ",      en: "Sponsorship", color: "#e87c3e" },
+  { value: "other",       ar: "أخرى",      en: "Other",       color: "#9b59b6" },
+];
 
 interface AdminSectionProps {
   dashboard: ApiInitiativeDashboard;
@@ -113,7 +131,12 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
   const { lang } = useLanguage();
   const ar = lang === "ar";
 
-  // ─── Status & lifecycle ───
+  // ─── Event lifecycle (Before/During/After event) ───
+  const [lifecycle, setLifecycle] = useState<EventLifecycleStage>(dashboard.eventLifecycle ?? "before_event");
+  const [lifecycleSaving, setLifecycleSaving] = useState(false);
+  const [lifecycleMsg, setLifecycleMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  // ─── Initiative review status ───
   const [status, setStatus] = useState(dashboard.initiativeStatus ?? "قيد المراجعة");
   const [statusSaving, setStatusSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
@@ -139,7 +162,8 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
     setLocked(dashboard.editingLocked ?? false);
     setReviewedAt(dashboard.reviewedAt ?? null);
     setSupervisionDraft(dashboard.adminNotes ?? "");
-  }, [dashboard.initiativeStatus, dashboard.editingLocked, dashboard.reviewedAt, dashboard.adminNotes]);
+    setLifecycle(dashboard.eventLifecycle ?? "before_event");
+  }, [dashboard.initiativeStatus, dashboard.editingLocked, dashboard.reviewedAt, dashboard.adminNotes, dashboard.eventLifecycle]);
 
   // ─── Finance approvals ───
   const [financeEntries, setFinanceEntries] = useState<ApiFinanceEntry[]>([]);
@@ -154,6 +178,16 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
   const [budgetCost, setBudgetCost] = useState("");
   const [budgetSaving, setBudgetSaving] = useState(false);
   const [budgetMsg, setBudgetMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  // ─── Budget sources (Deanship / Sponsorship / Other) ───
+  const [sources, setSources] = useState<ApiBudgetSource[]>([]);
+  const [sourcesLoading, setSourcesLoading] = useState(true);
+  const [srcType, setSrcType] = useState<ApiBudgetSource["sourceType"]>("deanship");
+  const [srcName, setSrcName] = useState("");
+  const [srcAmount, setSrcAmount] = useState("");
+  const [srcSaving, setSrcSaving] = useState(false);
+  const [srcMsg, setSrcMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [srcDeletingId, setSrcDeletingId] = useState<number | null>(null);
 
   // ─── Add official alert ───
   const [alertAr, setAlertAr] = useState("");
@@ -197,8 +231,73 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
     } catch { /* logs are non-critical */ }
     finally { setLogsLoading(false); }
   }
+  async function loadSources() {
+    setSourcesLoading(true);
+    try {
+      const data = await fetchBudgetSources(dashboard.id);
+      setSources(data);
+    } catch { /* non-critical */ }
+    finally { setSourcesLoading(false); }
+  }
 
-  useEffect(() => { loadFinance(); loadLogs(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [dashboard.id]);
+  useEffect(() => { loadFinance(); loadLogs(); loadSources(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [dashboard.id]);
+
+  // ─── Handlers (lifecycle + budget sources) ───
+  async function handleLifecycleSave(next: EventLifecycleStage) {
+    if (next === lifecycle) return;
+    setLifecycleSaving(true);
+    setLifecycleMsg(null);
+    try {
+      const res = await adminSetEventLifecycle(dashboard.id, next);
+      setLifecycle(res.eventLifecycle);
+      onDashboardUpdated({ eventLifecycle: res.eventLifecycle });
+      setLifecycleMsg({ type: "ok", text: ar ? "تم تحديث المرحلة" : "Stage updated" });
+      loadLogs();
+    } catch (e) {
+      setLifecycleMsg({ type: "err", text: e instanceof Error ? e.message : (ar ? "فشل التحديث" : "Update failed") });
+    } finally {
+      setLifecycleSaving(false);
+      setTimeout(() => setLifecycleMsg(null), 3500);
+    }
+  }
+
+  async function handleAddSource() {
+    const amt = srcAmount.trim();
+    if (!srcName.trim() || !amt) return;
+    if (isNaN(Number(amt)) || Number(amt) < 0) {
+      setSrcMsg({ type: "err", text: ar ? "المبلغ يجب أن يكون رقماً موجباً" : "Amount must be a non-negative number" });
+      setTimeout(() => setSrcMsg(null), 3500);
+      return;
+    }
+    setSrcSaving(true);
+    setSrcMsg(null);
+    try {
+      const created = await adminCreateBudgetSource(dashboard.id, { sourceType: srcType, sourceName: srcName.trim(), amount: amt });
+      setSources(prev => [created, ...prev]);
+      setSrcName(""); setSrcAmount("");
+      setSrcMsg({ type: "ok", text: ar ? "تمت إضافة المصدر" : "Source added" });
+      loadLogs();
+    } catch (e) {
+      setSrcMsg({ type: "err", text: e instanceof Error ? e.message : (ar ? "فشل الإضافة" : "Add failed") });
+    } finally {
+      setSrcSaving(false);
+      setTimeout(() => setSrcMsg(null), 3500);
+    }
+  }
+
+  async function handleDeleteSource(id: number) {
+    setSrcDeletingId(id);
+    try {
+      await adminDeleteBudgetSource(dashboard.id, id);
+      setSources(prev => prev.filter(s => s.id !== id));
+      loadLogs();
+    } catch (e) {
+      setSrcMsg({ type: "err", text: e instanceof Error ? e.message : (ar ? "فشل الحذف" : "Delete failed") });
+      setTimeout(() => setSrcMsg(null), 3500);
+    } finally {
+      setSrcDeletingId(null);
+    }
+  }
 
   // ─── Handlers ───
   async function handleStatusSave(newStatus: string) {
@@ -400,11 +499,67 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
         </p>
       </div>
 
-      {/* Status & lifecycle */}
+      {/* Section divider: Lifecycle */}
+      <div style={{ fontSize: "0.7rem", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--k-fg-faint)", borderTop: "1px dashed var(--k-divider)", paddingTop: "0.85rem", marginTop: "0.25rem" }}>
+        {ar ? "١. مرحلة دورة حياة الحدث" : "1. Event Lifecycle Stage"}
+      </div>
+
+      {/* Event Lifecycle (Before / During / After) */}
+      <div style={card}>
+        <div style={sectionTitle}>
+          <span>🔁</span>
+          {ar ? "مرحلة الفعالية الحالية" : "Current Event Stage"}
+        </div>
+        <p style={{ fontSize: "0.78rem", color: "var(--k-fg-faint)", margin: "0 0 0.85rem" }}>
+          {ar
+            ? "حدّد المرحلة الحالية للفعالية. يظهر هذا للأعضاء في صفحة النظرة العامة."
+            : "Set the current event lifecycle stage. Visible to members in the Overview section."}
+        </p>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", marginBottom: "0.5rem" }}>
+          {LIFECYCLE_OPTIONS.map(opt => {
+            const active = lifecycle === opt.value;
+            return (
+              <button
+                key={opt.value}
+                onClick={() => handleLifecycleSave(opt.value)}
+                disabled={lifecycleSaving || active}
+                style={{
+                  ...btnBase,
+                  padding: "0.55rem 1rem",
+                  background: active ? `${opt.color}22` : "var(--k-bg)",
+                  border: `1.5px solid ${active ? opt.color : "var(--k-border)"}`,
+                  color: active ? opt.color : "var(--k-fg-muted)",
+                  fontSize: "0.84rem",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "0.4rem",
+                  opacity: lifecycleSaving && !active ? 0.5 : 1,
+                }}
+              >
+                <span>{opt.icon}</span>
+                {ar ? opt.ar : opt.en}
+                {active && <span>✓</span>}
+              </button>
+            );
+          })}
+        </div>
+        {lifecycleMsg && (
+          <div style={{ fontSize: "0.78rem", color: lifecycleMsg.type === "ok" ? "var(--k-teal)" : "var(--k-c-orange)" }}>
+            {lifecycleMsg.text}
+          </div>
+        )}
+      </div>
+
+      {/* Section divider: Initiative Review Status */}
+      <div style={{ fontSize: "0.7rem", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--k-fg-faint)", borderTop: "1px dashed var(--k-divider)", paddingTop: "0.85rem", marginTop: "0.25rem" }}>
+        {ar ? "٢. حالة مراجعة المبادرة وأدوات الإشراف" : "2. Initiative Review & Supervision"}
+      </div>
+
+      {/* Initiative review status */}
       <div style={card}>
         <div style={sectionTitle}>
           <span>🛡️</span>
-          {ar ? "الحالة ودورة الحياة" : "Status & Lifecycle"}
+          {ar ? "حالة مراجعة المبادرة" : "Initiative Review Status"}
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", marginBottom: "1rem" }}>
           {STATUS_OPTIONS.map(opt => {
@@ -609,6 +764,113 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
               );
             })}
           </div>
+        )}
+      </div>
+
+      {/* Section divider: Finance & Budget Sources */}
+      <div style={{ fontSize: "0.7rem", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--k-fg-faint)", borderTop: "1px dashed var(--k-divider)", paddingTop: "0.85rem", marginTop: "0.25rem" }}>
+        {ar ? "٤. مصادر التمويل والميزانية" : "4. Funding Sources & Budget"}
+      </div>
+
+      {/* Budget Sources */}
+      <div style={card}>
+        <div style={sectionTitle}>
+          <span>💰</span>
+          {ar ? "مصادر التمويل" : "Budget Sources"}
+        </div>
+        <p style={{ fontSize: "0.78rem", color: "var(--k-fg-faint)", margin: "0 0 0.85rem" }}>
+          {ar
+            ? "أضف مصادر تمويل المبادرة (عمادة شؤون الطلاب، الرعاة، أو غيرها). يتم احتساب الإجمالي تلقائياً ويظهر في قسم المالية."
+            : "Add the initiative's funding sources (Deanship, Sponsors, or Other). The total is computed automatically and shown in the Finance section."}
+        </p>
+
+        {/* Add new source form */}
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr 1fr auto", gap: "0.55rem", alignItems: "end", marginBottom: "0.85rem" }}>
+          <div>
+            <label style={labelStyle}>{ar ? "نوع المصدر" : "Source Type"}</label>
+            <select value={srcType} onChange={e => setSrcType(e.target.value as ApiBudgetSource["sourceType"])} style={inputStyle}>
+              {BUDGET_SOURCE_TYPES.map(t => <option key={t.value} value={t.value}>{ar ? t.ar : t.en}</option>)}
+            </select>
+          </div>
+          <div>
+            <label style={labelStyle}>{ar ? "اسم المصدر" : "Source Name"}</label>
+            <input value={srcName} onChange={e => setSrcName(e.target.value)} style={inputStyle} placeholder={ar ? "مثال: شركة أرامكو" : "e.g. Aramco"} />
+          </div>
+          <div>
+            <label style={labelStyle}>{ar ? "المبلغ (ريال)" : "Amount (SAR)"}</label>
+            <input value={srcAmount} onChange={e => setSrcAmount(e.target.value)} type="number" min="0" style={inputStyle} placeholder="0" />
+          </div>
+          <button
+            onClick={handleAddSource}
+            disabled={srcSaving || !srcName.trim() || !srcAmount.trim()}
+            style={{
+              ...btnBase,
+              padding: "0.55rem 1.1rem",
+              background: (srcName.trim() && srcAmount.trim()) ? "var(--k-teal)" : "var(--k-bg-3)",
+              border: "none",
+              color: "#fff",
+              fontSize: "0.82rem",
+              opacity: srcSaving ? 0.7 : 1,
+            }}
+          >
+            {srcSaving ? (ar ? "جاري…" : "Saving…") : (ar ? "+ إضافة" : "+ Add")}
+          </button>
+        </div>
+        {srcMsg && (
+          <div style={{ fontSize: "0.78rem", color: srcMsg.type === "ok" ? "var(--k-teal)" : "var(--k-c-orange)", marginBottom: "0.65rem" }}>
+            {srcMsg.text}
+          </div>
+        )}
+
+        {/* Sources list + total */}
+        {sourcesLoading ? (
+          <div style={{ fontSize: "0.82rem", color: "var(--k-fg-faint)", padding: "0.85rem 0" }}>{ar ? "جاري التحميل…" : "Loading…"}</div>
+        ) : sources.length === 0 ? (
+          <div style={{ fontSize: "0.82rem", color: "var(--k-fg-faint)", padding: "0.85rem 0", textAlign: "center", border: "1px dashed var(--k-divider)", borderRadius: "0.6rem" }}>
+            {ar ? "لا توجد مصادر تمويل مسجّلة بعد." : "No funding sources registered yet."}
+          </div>
+        ) : (
+          <>
+            {(() => {
+              const totalAmt = sources.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+              return (
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0.65rem 0.95rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", borderRadius: "0.6rem", marginBottom: "0.65rem" }}>
+                  <span style={{ fontSize: "0.8rem", fontWeight: 700, color: "var(--k-teal)" }}>
+                    {ar ? "إجمالي التمويل المعتمد" : "Total Confirmed Funding"}
+                  </span>
+                  <span style={{ fontSize: "1rem", fontWeight: 800, color: "var(--k-teal)", fontFamily: "'KFUPM Display', sans-serif" }}>
+                    {totalAmt.toLocaleString()} {ar ? "ريال" : "SAR"}
+                  </span>
+                </div>
+              );
+            })()}
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+              {sources.map(src => {
+                const meta = BUDGET_SOURCE_TYPES.find(t => t.value === src.sourceType) ?? BUDGET_SOURCE_TYPES[2];
+                return (
+                  <div key={src.id} style={{ display: "flex", alignItems: "center", gap: "0.65rem", padding: "0.55rem 0.75rem", background: "var(--k-bg)", border: "1px solid var(--k-border)", borderRadius: "0.55rem" }}>
+                    <span style={{ fontSize: "0.7rem", fontWeight: 700, padding: "0.18rem 0.55rem", borderRadius: "999px", background: `${meta.color}22`, color: meta.color, whiteSpace: "nowrap" }}>
+                      {ar ? meta.ar : meta.en}
+                    </span>
+                    <span style={{ fontSize: "0.86rem", color: "var(--k-fg)", fontWeight: 600, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {src.sourceName}
+                    </span>
+                    <span style={{ fontSize: "0.86rem", fontWeight: 700, color: "var(--k-fg)", whiteSpace: "nowrap" }}>
+                      {Number(src.amount).toLocaleString()} {ar ? "ر" : "SAR"}
+                    </span>
+                    <button
+                      onClick={() => handleDeleteSource(src.id)}
+                      disabled={srcDeletingId === src.id}
+                      title={ar ? "حذف" : "Delete"}
+                      style={{ ...btnBase, padding: "0.25rem 0.55rem", background: "rgba(231,76,60,0.1)", border: "1px solid rgba(231,76,60,0.3)", color: "#e74c3c", fontSize: "0.75rem", opacity: srcDeletingId === src.id ? 0.5 : 1 }}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </>
         )}
       </div>
 

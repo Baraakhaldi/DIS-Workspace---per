@@ -89,12 +89,27 @@ export const initiativeDashboardsTable = pgTable("initiative_dashboards", {
   reviewedByAdminId: integer("reviewed_by_admin_id").references(() => usersTable.id, { onDelete: "set null" }),
   adminRejected: boolean("admin_rejected").notNull().default(false),
   adminRejectionReason: text("admin_rejection_reason"),
+  eventLifecycle: text("event_lifecycle").notNull().default("before_event"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
 export const insertInitiativeDashboardSchema = createInsertSchema(initiativeDashboardsTable).omit({ id: true, createdAt: true });
 export type InsertInitiativeDashboard = z.infer<typeof insertInitiativeDashboardSchema>;
 export type InitiativeDashboard = typeof initiativeDashboardsTable.$inferSelect;
+
+export const initiativeBudgetSourcesTable = pgTable("initiative_budget_sources", {
+  id: serial("id").primaryKey(),
+  dashboardId: integer("dashboard_id").references(() => initiativeDashboardsTable.id, { onDelete: "cascade" }).notNull(),
+  sourceType: text("source_type").notNull().default("other"),
+  sourceName: text("source_name").notNull().default(""),
+  amount: text("amount").notNull().default("0"),
+  addedByAdminId: integer("added_by_admin_id").references(() => usersTable.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertInitiativeBudgetSourceSchema = createInsertSchema(initiativeBudgetSourcesTable).omit({ id: true, createdAt: true });
+export type InsertInitiativeBudgetSource = z.infer<typeof insertInitiativeBudgetSourceSchema>;
+export type InitiativeBudgetSource = typeof initiativeBudgetSourcesTable.$inferSelect;
 
 export const initiativeLogsTable = pgTable("initiative_logs", {
   id: serial("id").primaryKey(),
