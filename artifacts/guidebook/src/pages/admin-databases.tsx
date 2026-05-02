@@ -614,17 +614,18 @@ function RawTableView({ tableName, insertAllowed, mutateAllowed, onMutated }: { 
             </button>
             <button
               onClick={handleDelete}
-              disabled={deleteConfirmText !== "DELETE"}
+              disabled={deleteConfirmText !== "DELETE" || dependents === null}
+              title={dependents === null ? (ar ? "جاري فحص التبعيات…" : "Checking dependents…") : undefined}
               style={{
                 ...inputStyle,
-                background: deleteConfirmText === "DELETE" ? "var(--k-c-orange)" : "var(--k-bg)",
-                color: deleteConfirmText === "DELETE" ? "#fff" : "var(--k-fg-faint)",
+                background: deleteConfirmText === "DELETE" && dependents !== null ? "var(--k-c-orange)" : "var(--k-bg)",
+                color: deleteConfirmText === "DELETE" && dependents !== null ? "#fff" : "var(--k-fg-faint)",
                 border: "none",
-                cursor: deleteConfirmText === "DELETE" ? "pointer" : "not-allowed",
+                cursor: deleteConfirmText === "DELETE" && dependents !== null ? "pointer" : "not-allowed",
                 fontWeight: 700,
               }}
             >
-              {ar ? "حذف نهائي" : "Delete"}
+              {dependents === null ? (ar ? "فحص…" : "Checking…") : (ar ? "حذف نهائي" : "Delete")}
             </button>
           </div>
         </Modal>
