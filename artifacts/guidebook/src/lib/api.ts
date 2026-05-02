@@ -636,6 +636,7 @@ export interface ApiInitiativeDashboard {
   adminNotes?: string;
   reviewedAt?: string | null;
   eventLifecycle?: "before_event" | "during_event" | "after_event";
+  financeSheetUrl?: string | null;
   createdAt: string;
   initiativeName?: string;
   initiativeBudget?: string;
@@ -726,15 +727,26 @@ export interface ApiInitiativePhase {
   tasks: ApiInitiativeTask[];
 }
 
+export type FinancePaymentType = "university" | "custody" | "direct";
+export type FinancePaymentStatus = "paid" | "not_paid";
+
 export interface ApiFinanceEntry {
   id: number;
   dashboardId: number;
   itemName: string;
   category: string;
   quantity: string;
+  cost: string;
+  total: string;
   estimatedCost: string;
   actualCost: string | null;
   paymentType: string;
+  paymentStatus: string;
+  paidFrom: string | null;
+  iban: string | null;
+  recipientName: string | null;
+  responsiblePerson: string | null;
+  attachmentUrl: string | null;
   paid: boolean;
   paidBy: string | null;
   transferStatus: string | null;
@@ -743,6 +755,7 @@ export interface ApiFinanceEntry {
   approvalStatus: string;
   rejectionReason: string | null;
   createdByUserId: number | null;
+  updatedByUserId: number | null;
   phaseId: number | null;
   isPlaceholder: boolean;
   createdAt: string;
@@ -840,7 +853,7 @@ export async function createFinanceEntry(dashboardId: number, payload: Partial<A
   return json<ApiFinanceEntry>(
     await fetch(`${BASE}/initiative-dashboard/${dashboardId}/finance`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-user-token": getUserToken() },
+      headers: { "Content-Type": "application/json", "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
       body: JSON.stringify(payload),
     }),
   );
@@ -850,8 +863,18 @@ export async function updateFinanceEntry(dashboardId: number, entryId: number, p
   return json<ApiFinanceEntry>(
     await fetch(`${BASE}/initiative-dashboard/${dashboardId}/finance/${entryId}`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json", "x-user-token": getUserToken() },
+      headers: { "Content-Type": "application/json", "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
       body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export async function adminSetFinanceSheetUrl(dashboardId: number, url: string | null): Promise<{ ok: true; financeSheetUrl: string | null }> {
+  return json<{ ok: true; financeSheetUrl: string | null }>(
+    await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/finance-sheet`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+      body: JSON.stringify({ url }),
     }),
   );
 }

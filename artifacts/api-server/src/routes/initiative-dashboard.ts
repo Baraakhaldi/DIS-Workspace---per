@@ -68,8 +68,96 @@ function dashboardRow(d: typeof initiativeDashboardsTable.$inferSelect) {
     adminNotes: d.adminNotes ?? "",
     reviewedAt: d.reviewedAt ?? null,
     eventLifecycle: d.eventLifecycle ?? "before_event",
+    financeSheetUrl: d.financeSheetUrl ?? null,
     createdAt: d.createdAt.toISOString(),
   };
+}
+
+// Validates payload for a finance entry create/update. Returns { ok, error?, normalized }.
+// `mode`: "create" requires all base fields; "update" allows partial.
+function validateFinanceEntryPayload(body: Record<string, unknown>, mode: "create" | "update") {
+  const out: Record<string, unknown> = {};
+  const req = (k: string, v: unknown, label: string): string | null => {
+    if (v === undefined || v === null || (typeof v === "string" && !v.trim())) return `${label} is required`;
+    return null;
+  };
+
+  // Base fields
+  if (mode === "create" || body.itemName !== undefined) {
+    const e = req("itemName", body.itemName, "itemName"); if (e) return { ok: false as const, error: e };
+    out.itemName = String(body.itemName).trim();
+  }
+  if (mode === "create" || body.category !== undefined) {
+    const e = req("category", body.category, "category"); if (e) return { ok: false as const, error: e };
+    out.category = String(body.category);
+  }
+  if (mode === "create" || body.quantity !== undefined) {
+    const q = body.quantity; const qn = Number(q);
+    if (!Number.isFinite(qn) || qn <= 0) return { ok: false as const, error: "quantity must be a positive number" };
+    out.quantity = String(q);
+  }
+  if (mode === "create" || body.cost !== undefined) {
+    const c = body.cost; const cn = Number(c);
+    if (!Number.isFinite(cn) || cn < 0) return { ok: false as const, error: "cost must be a non-negative number" };
+    out.cost = String(c);
+  }
+  if (mode === "create" || body.paymentType !== undefined) {
+    const allowed = new Set(["university", "custody", "direct"]);
+    const pt = String(body.paymentType ?? "");
+    if (!allowed.has(pt)) return { ok: false as const, error: "paymentType must be university|custody|direct" };
+    out.paymentType = pt;
+  }
+
+  // paymentStatus + conditional paid-from fields
+  if (body.paymentStatus !== undefined) {
+    const ps = String(body.paymentStatus);
+    if (ps !== "paid" && ps !== "not_paid") return { ok: false as const, error: "paymentStatus must be paid|not_paid" };
+    out.paymentStatus = ps;
+    out.paid = ps === "paid";
+  }
+  const effectivePaymentStatus = (out.paymentStatus ?? body.paymentStatus) as string | undefined;
+  if (effectivePaymentStatus === "paid") {
+    const allowed = new Set(["university", "custody", "direct"]);
+    const pf = String(body.paidFrom ?? "");
+    if (!allowed.has(pf)) return { ok: false as const, error: "paidFrom required when paymentStatus is paid" };
+    out.paidFrom = pf;
+    if (pf === "university") {
+      if (!body.iban || typeof body.iban !== "string" || !body.iban.trim()) return { ok: false as const, error: "iban required for university payment" };
+      if (!body.recipientName || typeof body.recipientName !== "string" || !body.recipientName.trim()) return { ok: false as const, error: "recipientName required for university payment" };
+      out.iban = body.iban.trim();
+      out.recipientName = body.recipientName.trim();
+    } else {
+      if (!body.responsiblePerson || typeof body.responsiblePerson !== "string" || !body.responsiblePerson.trim()) return { ok: false as const, error: "responsiblePerson required for custody/direct payment" };
+      out.responsiblePerson = body.responsiblePerson.trim();
+    }
+    if (!body.attachmentUrl || typeof body.attachmentUrl !== "string" || !body.attachmentUrl.trim()) return { ok: false as const, error: "attachmentUrl required when payment is marked paid" };
+    out.attachmentUrl = body.attachmentUrl.trim();
+  } else if (effectivePaymentStatus === "not_paid") {
+    // Clear all paid-only fields so stale data does not persist after a status change.
+    out.paidFrom = null;
+    out.iban = null;
+    out.recipientName = null;
+    out.responsiblePerson = null;
+    out.attachmentUrl = null;
+  }
+
+  // Optional pass-throughs
+  for (const k of ["iban", "recipientName", "responsiblePerson", "attachmentUrl", "paidBy", "transferStatus", "transferDate", "proofUrl", "approvalStatus", "rejectionReason"] as const) {
+    if (body[k] !== undefined && out[k] === undefined) {
+      out[k] = body[k] === "" ? null : body[k];
+    }
+  }
+  if (body.phaseId !== undefined) out.phaseId = typeof body.phaseId === "number" ? body.phaseId : null;
+
+  // Compute total when both qty + cost are known on the payload
+  const qSrc = out.quantity ?? body.quantity;
+  const cSrc = out.cost ?? body.cost;
+  if (qSrc !== undefined && cSrc !== undefined) {
+    const t = Number(qSrc) * Number(cSrc);
+    if (Number.isFinite(t)) out.total = String(t);
+  }
+
+  return { ok: true as const, normalized: out };
 }
 
 async function getDashboardMembership(dashboardId: number, userId: number) {
@@ -926,44 +1014,47 @@ router.get("/initiative-dashboard/:dashboardId/finance", async (req: AuthedReque
   }
 });
 
-router.post("/initiative-dashboard/:dashboardId/finance", requireUserAuth, async (req: AuthedRequest, res: Response) => {
-  const session = req.userSession!;
+router.post("/initiative-dashboard/:dashboardId/finance", async (req: AuthedRequest, res: Response) => {
+  // Permission: leader, finance_lead, OR admin/super_admin via x-admin-token.
+  const adminSession = lookupAdminSession(req.headers["x-admin-token"]);
+  const userSession = lookupUserSession(req.headers["x-user-token"]);
+  if (!adminSession && !userSession) { res.status(401).json({ error: "Unauthorized" }); return; }
+
   const dashboardId = Number(req.params.dashboardId);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0) { res.status(400).json({ error: "Invalid dashboardId" }); return; }
 
   try {
-    const member = await getDashboardMembership(dashboardId, session.userId);
-    if (!member || (member.role !== "leader" && member.role !== "finance_lead")) {
-      res.status(403).json({ error: "Only leaders or finance leads can add finance entries" });
-      return;
+    let actorUserId: number | null = null;
+    if (adminSession) {
+      actorUserId = adminSession.userId;
+    } else {
+      const member = await getDashboardMembership(dashboardId, userSession!.userId);
+      if (!member || (member.role !== "leader" && member.role !== "finance_lead")) {
+        res.status(403).json({ error: "Only leaders, finance leads, or admins can add finance entries" });
+        return;
+      }
+      if (!await assertNotLocked(dashboardId, res)) return;
+      actorUserId = userSession!.userId;
     }
-    if (!await assertNotLocked(dashboardId, res)) return;
 
-    const { itemName, category, quantity, estimatedCost, actualCost, paymentType, paid, paidBy, transferStatus, transferDate, proofUrl, phaseId } = (req.body ?? {}) as Record<string, unknown>;
-    if (!itemName || typeof itemName !== "string") { res.status(400).json({ error: "itemName required" }); return; }
+    const v = validateFinanceEntryPayload((req.body ?? {}) as Record<string, unknown>, "create");
+    if (!v.ok) { res.status(400).json({ error: v.error }); return; }
 
     const [inserted] = await db.insert(initiativeFinanceEntriesTable).values({
       dashboardId,
-      itemName,
-      category: typeof category === "string" ? category : "",
-      quantity: typeof quantity === "string" ? quantity : "1",
-      estimatedCost: typeof estimatedCost === "string" ? estimatedCost : "0",
-      actualCost: typeof actualCost === "string" ? actualCost : undefined,
-      paymentType: typeof paymentType === "string" ? paymentType : "direct",
-      paid: typeof paid === "boolean" ? paid : false,
-      paidBy: typeof paidBy === "string" ? paidBy : undefined,
-      transferStatus: typeof transferStatus === "string" ? transferStatus : undefined,
-      transferDate: typeof transferDate === "string" ? transferDate : undefined,
-      proofUrl: typeof proofUrl === "string" ? proofUrl : undefined,
-      approvalStatus: "pending",
-      createdByUserId: session.userId,
-      phaseId: typeof phaseId === "number" ? phaseId : undefined,
-    }).returning();
+      ...v.normalized,
+      // Mirror cost into the legacy estimatedCost column so older readers stay consistent.
+      estimatedCost: v.normalized.cost as string,
+      approvalStatus: adminSession ? "approved" : "pending",
+      createdByUserId: actorUserId,
+    } as typeof initiativeFinanceEntriesTable.$inferInsert).returning();
 
     await db.insert(initiativeLogsTable).values({
       dashboardId,
-      actorUserId: session.userId,
-      action: "finance_entry_created",
-      detail: JSON.stringify({ entryId: inserted.id, itemName }),
+      actorUserId,
+      action: adminSession ? "admin_finance_entry_created" : "finance_entry_created",
+      category: adminSession ? "admin" : "global",
+      detail: JSON.stringify({ entryId: inserted.id, itemName: inserted.itemName }),
     });
 
     res.json({ ...inserted, createdAt: inserted.createdAt.toISOString(), updatedAt: inserted.updatedAt.toISOString() });
@@ -973,32 +1064,44 @@ router.post("/initiative-dashboard/:dashboardId/finance", requireUserAuth, async
   }
 });
 
-router.patch("/initiative-dashboard/:dashboardId/finance/:entryId", requireUserAuth, async (req: AuthedRequest, res: Response) => {
-  const session = req.userSession!;
+router.patch("/initiative-dashboard/:dashboardId/finance/:entryId", async (req: AuthedRequest, res: Response) => {
+  const adminSession = lookupAdminSession(req.headers["x-admin-token"]);
+  const userSession = lookupUserSession(req.headers["x-user-token"]);
+  if (!adminSession && !userSession) { res.status(401).json({ error: "Unauthorized" }); return; }
+
   const dashboardId = Number(req.params.dashboardId);
   const entryId = Number(req.params.entryId);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0 || !Number.isInteger(entryId) || entryId <= 0) {
+    res.status(400).json({ error: "Invalid id" }); return;
+  }
 
   try {
-    const member = await getDashboardMembership(dashboardId, session.userId);
-    if (!member) { res.status(403).json({ error: "Forbidden" }); return; }
+    let actorUserId: number | null = null;
+    if (adminSession) {
+      actorUserId = adminSession.userId;
+    } else {
+      const member = await getDashboardMembership(dashboardId, userSession!.userId);
+      if (!member || (member.role !== "leader" && member.role !== "finance_lead")) {
+        res.status(403).json({ error: "Only leaders, finance leads, or admins can update finance entries" });
+        return;
+      }
+      if (!await assertNotLocked(dashboardId, res)) return;
+      actorUserId = userSession!.userId;
+    }
 
     const body = (req.body ?? {}) as Record<string, unknown>;
     const isApproveOrReject = body.approvalStatus === "approved" || body.approvalStatus === "rejected";
 
-    if (member.role !== "leader" && member.role !== "finance_lead") {
-      res.status(403).json({ error: "Only leaders or finance leads can update finance entries" });
-      return;
-    }
-    if (!await assertNotLocked(dashboardId, res)) return;
+    const v = validateFinanceEntryPayload(body, "update");
+    if (!v.ok) { res.status(400).json({ error: v.error }); return; }
 
-    const updateData: Partial<typeof initiativeFinanceEntriesTable.$inferInsert> = { updatedAt: new Date() };
-    const fields = ["itemName", "category", "quantity", "estimatedCost", "actualCost", "paymentType", "paid", "paidBy", "transferStatus", "transferDate", "proofUrl", "approvalStatus", "rejectionReason", "phaseId"] as const;
-    for (const field of fields) {
-      const val = body[field];
-      if (val !== undefined) {
-        (updateData as Record<string, unknown>)[field] = val;
-      }
-    }
+    const updateData: Partial<typeof initiativeFinanceEntriesTable.$inferInsert> = {
+      ...(v.normalized as Partial<typeof initiativeFinanceEntriesTable.$inferInsert>),
+      updatedAt: new Date(),
+      updatedByUserId: actorUserId,
+    };
+    // Keep estimatedCost mirrored when cost is changed.
+    if (v.normalized.cost !== undefined) updateData.estimatedCost = v.normalized.cost as string;
 
     const [updated] = await db.update(initiativeFinanceEntriesTable)
       .set(updateData)
@@ -1007,21 +1110,15 @@ router.patch("/initiative-dashboard/:dashboardId/finance/:entryId", requireUserA
 
     if (!updated) { res.status(404).json({ error: "Finance entry not found" }); return; }
 
-    if (isApproveOrReject) {
-      await db.insert(initiativeLogsTable).values({
-        dashboardId,
-        actorUserId: session.userId,
-        action: body.approvalStatus === "approved" ? "finance_approved" : "finance_rejected",
-        detail: JSON.stringify({ entryId, itemName: updated.itemName, rejectionReason: body.rejectionReason }),
-      });
-    } else {
-      await db.insert(initiativeLogsTable).values({
-        dashboardId,
-        actorUserId: session.userId,
-        action: "finance_entry_updated",
-        detail: JSON.stringify({ entryId, ...updateData }),
-      });
-    }
+    await db.insert(initiativeLogsTable).values({
+      dashboardId,
+      actorUserId,
+      action: isApproveOrReject
+        ? (body.approvalStatus === "approved" ? "finance_approved" : "finance_rejected")
+        : (adminSession ? "admin_finance_entry_updated" : "finance_entry_updated"),
+      category: adminSession ? "admin" : "global",
+      detail: JSON.stringify({ entryId, itemName: updated.itemName, rejectionReason: body.rejectionReason }),
+    });
 
     res.json({ ...updated, createdAt: updated.createdAt.toISOString(), updatedAt: updated.updatedAt.toISOString() });
   } catch (e) {
@@ -1831,26 +1928,16 @@ router.post("/admin/initiative-dashboards/:dashboardId/finance", requireRole("su
       .limit(1);
     if (!dashRows[0]) { res.status(404).json({ error: "Dashboard not found" }); return; }
 
-    const { itemName, category, quantity, estimatedCost, actualCost, paymentType, paid, paidBy, approvalStatus, phaseId } = (req.body ?? {}) as Record<string, unknown>;
-    if (!itemName || typeof itemName !== "string" || !itemName.trim()) {
-      res.status(400).json({ error: "itemName required" });
-      return;
-    }
+    const v = validateFinanceEntryPayload((req.body ?? {}) as Record<string, unknown>, "create");
+    if (!v.ok) { res.status(400).json({ error: v.error }); return; }
 
     const [inserted] = await db.insert(initiativeFinanceEntriesTable).values({
       dashboardId,
-      itemName: itemName.trim(),
-      category: typeof category === "string" ? category : "",
-      quantity: typeof quantity === "string" ? quantity : "1",
-      estimatedCost: typeof estimatedCost === "string" ? estimatedCost : "0",
-      actualCost: typeof actualCost === "string" ? actualCost : undefined,
-      paymentType: typeof paymentType === "string" ? paymentType : "transfer",
-      paid: typeof paid === "boolean" ? paid : false,
-      paidBy: typeof paidBy === "string" ? paidBy : undefined,
-      approvalStatus: approvalStatus === "approved" || approvalStatus === "rejected" || approvalStatus === "pending" ? approvalStatus : "approved",
-      phaseId: typeof phaseId === "number" ? phaseId : undefined,
+      ...v.normalized,
+      estimatedCost: v.normalized.cost as string,
+      approvalStatus: "approved",
       createdByUserId: req.adminUser?.userId ?? null,
-    }).returning();
+    } as typeof initiativeFinanceEntriesTable.$inferInsert).returning();
 
     await db.insert(initiativeLogsTable).values({
       dashboardId,
@@ -1865,6 +1952,48 @@ router.post("/admin/initiative-dashboards/:dashboardId/finance", requireRole("su
     req.log.error({ err: e }, "[admin POST initiative finance]");
     res.status(500).json({ error: "Internal server error" });
   }
+});
+
+// Admin sets/unsets the linked Google Sheet / Excel URL for an initiative dashboard.
+router.patch("/admin/initiative-dashboards/:dashboardId/finance-sheet", requireRole("super_admin", "admin"), async (req, res) => {
+  const dashboardId = Number(req.params.dashboardId);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0) { res.status(400).json({ error: "Invalid dashboardId" }); return; }
+
+  const { url } = (req.body ?? {}) as Record<string, unknown>;
+  if (url !== null && (typeof url !== "string" || (url.length > 0 && !/^https?:\/\//i.test(url)))) {
+    res.status(400).json({ error: "url must be an http(s) link or null" });
+    return;
+  }
+
+  try {
+    const [updated] = await db.update(initiativeDashboardsTable)
+      .set({ financeSheetUrl: url ? String(url).trim() : null })
+      .where(eq(initiativeDashboardsTable.id, dashboardId))
+      .returning();
+    if (!updated) { res.status(404).json({ error: "Dashboard not found" }); return; }
+
+    await db.insert(initiativeLogsTable).values({
+      dashboardId,
+      actorUserId: req.adminUser?.userId ?? null,
+      action: "admin_finance_sheet_url_set",
+      category: "admin",
+      detail: JSON.stringify({ url: updated.financeSheetUrl }),
+    });
+
+    res.json({ ok: true, financeSheetUrl: updated.financeSheetUrl });
+  } catch (e) {
+    req.log.error({ err: e }, "[admin PATCH finance-sheet]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// Stub: triggers two-way sync between the website and the linked Google Sheet.
+// Returns 501 until the Google Sheets integration credentials are configured for this project.
+router.post("/admin/initiative-dashboards/:dashboardId/finance-sheet/sync", requireRole("super_admin", "admin"), async (_req, res) => {
+  res.status(501).json({
+    error: "Google Sheets integration not configured",
+    detail: "Connect the Google Sheets integration in Replit, then this endpoint will perform two-way sync between the Finance Tracker and the linked sheet.",
+  });
 });
 
 router.post("/admin/initiative-dashboards/:dashboardId/reject", requireRole("super_admin", "admin"), async (req, res) => {
