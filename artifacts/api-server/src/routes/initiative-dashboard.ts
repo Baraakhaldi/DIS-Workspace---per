@@ -2,6 +2,7 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import {
   db,
   initiativeDashboardsTable,
+  initiativeDraftsTable,
   initiativeLogsTable,
   initiativeMembersTable,
   initiativesTable,
@@ -1351,33 +1352,50 @@ router.get("/initiative-dashboard/:dashboardId/logs", async (req: AuthedRequest,
 
 router.get("/admin/initiative-dashboards", requireRole("super_admin", "admin"), async (req, res) => {
   try {
-    const dashboards = await db.select().from(initiativeDashboardsTable).orderBy(desc(initiativeDashboardsTable.createdAt));
-    const initiativeIds = dashboards.map(d => d.initiativeId);
-    const initiatives = initiativeIds.length > 0
-      ? await db.select().from(initiativesTable).where(inArray(initiativesTable.id, initiativeIds))
-      : [];
-    const initMap = new Map(initiatives.map(i => [i.id, i]));
+    // Source of truth is the initiatives table filtered by Accepted status, so
+    // every accepted initiative is guaranteed to show up here — even before a
+    // dashboard record has been created for it. The dashboard row is joined in
+    // when present so we can surface its slug/tracks/logs.
+    const rows = await db
+      .select({ initiative: initiativesTable, dashboard: initiativeDashboardsTable })
+      .from(initiativesTable)
+      .leftJoin(initiativeDashboardsTable, eq(initiativeDashboardsTable.initiativeId, initiativesTable.id))
+      .where(eq(initiativesTable.status, "مقبولة"))
+      .orderBy(desc(initiativesTable.createdAt));
 
-    const memberRows = dashboards.length > 0
+    const dashboardIds = rows.map(r => r.dashboard?.id).filter((x): x is number => x != null);
+
+    const memberRows = dashboardIds.length > 0
       ? await db.select().from(initiativeMembersTable)
           .where(and(
-            inArray(initiativeMembersTable.dashboardId, dashboards.map(d => d.id)),
+            inArray(initiativeMembersTable.dashboardId, dashboardIds),
             eq(initiativeMembersTable.role, "leader")
           ))
       : [];
-    const memberMap = new Map(memberRows.map(m => [m.dashboardId, m.userId]));
+    const leaderByDashboard = new Map(memberRows.map(m => [m.dashboardId, m.userId]));
 
-    const leaderIds = [...new Set(memberRows.map(m => m.userId))];
-    const leaderUsers = leaderIds.length > 0
-      ? await db.select({ id: usersTable.id, firstName: usersTable.firstName, lastName: usersTable.lastName, firstNameEn: usersTable.firstNameEn, lastNameEn: usersTable.lastNameEn, email: usersTable.email })
-          .from(usersTable).where(inArray(usersTable.id, leaderIds))
+    // Look up users for both dashboard leaders and the original submitter
+    // (used as a fallback leader when no dashboard exists yet).
+    const userIds = [...new Set([
+      ...memberRows.map(m => m.userId),
+      ...rows.map(r => r.initiative.userId).filter((x): x is number => x != null),
+    ])];
+    const users = userIds.length > 0
+      ? await db.select({
+          id: usersTable.id,
+          firstName: usersTable.firstName,
+          lastName: usersTable.lastName,
+          firstNameEn: usersTable.firstNameEn,
+          lastNameEn: usersTable.lastNameEn,
+          email: usersTable.email,
+        }).from(usersTable).where(inArray(usersTable.id, userIds))
       : [];
-    const leaderMap = new Map(leaderUsers.map(u => [u.id, u]));
+    const userMap = new Map(users.map(u => [u.id, u]));
 
-    const lastLogRows = dashboards.length > 0
+    const lastLogRows = dashboardIds.length > 0
       ? await db.select({ dashboardId: initiativeLogsTable.dashboardId, createdAt: initiativeLogsTable.createdAt })
           .from(initiativeLogsTable)
-          .where(inArray(initiativeLogsTable.dashboardId, dashboards.map(d => d.id)))
+          .where(inArray(initiativeLogsTable.dashboardId, dashboardIds))
           .orderBy(desc(initiativeLogsTable.createdAt))
       : [];
     const lastLogMap = new Map<number, string>();
@@ -1387,25 +1405,29 @@ router.get("/admin/initiative-dashboards", requireRole("super_admin", "admin"), 
       }
     }
 
-    res.json(dashboards.map(d => {
-      const initiative = initMap.get(d.initiativeId);
-      const leaderId = memberMap.get(d.id);
-      const leader = leaderId ? leaderMap.get(leaderId) : null;
+    res.json(rows.map(({ initiative, dashboard }) => {
+      const leaderId = dashboard ? leaderByDashboard.get(dashboard.id) : undefined;
+      const effectiveLeaderId = leaderId ?? initiative.userId ?? null;
+      const leader = effectiveLeaderId != null ? userMap.get(effectiveLeaderId) : null;
       const leaderName = leader
         ? ([leader.firstName, leader.lastName].filter(Boolean).join(" ") || [leader.firstNameEn, leader.lastNameEn].filter(Boolean).join(" "))
         : "";
-      const tracks = (() => { try { return JSON.parse(d.tracks) as string[]; } catch { return []; } })();
+      const tracks = dashboard
+        ? (() => { try { return JSON.parse(dashboard.tracks) as string[]; } catch { return []; } })()
+        : [];
       return {
-        id: d.id,
-        slug: d.slug,
-        type: d.type,
-        initiativeName: initiative?.name ?? "",
-        initiativeStatus: initiative?.status ?? "",
+        id: dashboard?.id ?? initiative.id,
+        initiativeId: initiative.id,
+        slug: dashboard?.slug ?? null,
+        type: dashboard?.type ?? "",
+        initiativeName: initiative.name,
+        initiativeStatus: initiative.status,
         leaderName,
         leaderEmail: leader?.email ?? "",
         trackCount: tracks.length,
-        lastLogAt: lastLogMap.get(d.id) ?? null,
-        createdAt: d.createdAt.toISOString(),
+        lastLogAt: dashboard ? (lastLogMap.get(dashboard.id) ?? null) : null,
+        createdAt: (dashboard?.createdAt ?? initiative.createdAt).toISOString(),
+        hasDashboard: dashboard != null,
       };
     }));
   } catch (e) {
@@ -1471,6 +1493,30 @@ router.patch("/admin/initiative-dashboards/:dashboardId/status", requireRole("su
   try {
     const dashRows = await db.select().from(initiativeDashboardsTable).where(eq(initiativeDashboardsTable.id, dashboardId)).limit(1);
     if (!dashRows[0]) { res.status(404).json({ error: "Dashboard not found" }); return; }
+
+    const initRows = await db.select().from(initiativesTable).where(eq(initiativesTable.id, dashRows[0].initiativeId)).limit(1);
+    if (!initRows[0]) { res.status(404).json({ error: "Initiative not found" }); return; }
+    const current = initRows[0];
+
+    // Mirror the rules from /admin/initiatives/:id so this dashboard-side
+    // status route cannot bypass them: rejection deletes (cascading dashboards
+    // + clearing draft); once accepted, no further status change is allowed.
+    if (status === "مرفوضة") {
+      const ownerId = current.userId;
+      await db.transaction(async (tx) => {
+        await tx.delete(initiativesTable).where(eq(initiativesTable.id, current.id));
+        if (ownerId != null) {
+          await tx.delete(initiativeDraftsTable).where(eq(initiativeDraftsTable.userId, ownerId));
+        }
+      });
+      res.json({ initiativeStatus: "مرفوضة", deleted: true });
+      return;
+    }
+
+    if (current.status === "مقبولة" && status !== "مقبولة") {
+      res.status(409).json({ error: "Cannot change status: initiative is already accepted." });
+      return;
+    }
 
     const [updatedInit] = await db.update(initiativesTable)
       .set({ status })

@@ -51,8 +51,19 @@ export function UserInitiativeProvider({ children }: { children: ReactNode }) {
         load();
       }
     };
+    // Re-pull when the tab regains focus or becomes visible so admin-side
+    // changes (status updates, deletions) propagate without a hard refresh.
+    const onVisible = () => {
+      if (document.visibilityState === "visible") load();
+    };
     window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
+    window.addEventListener("focus", load);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("focus", load);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [load]);
 
   return (
