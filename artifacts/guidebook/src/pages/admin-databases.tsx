@@ -476,7 +476,7 @@ function RawTableView({ tableName, insertAllowed, mutateAllowed, onMutated }: { 
                     </td>
                   </tr>
                 ) : data.rows.map((row, idx) => (
-                  <tr key={String(row.id ?? idx)} style={{ borderBottom: "1px solid var(--k-divider)" }}>
+                  <tr key={String(row.id ?? idx)} data-row-id={String(row.id ?? "")} style={{ borderBottom: "1px solid var(--k-divider)" }}>
                     {data.columns.map(c => (
                       <td
                         key={c.name}
@@ -494,8 +494,8 @@ function RawTableView({ tableName, insertAllowed, mutateAllowed, onMutated }: { 
                       <button onClick={() => setViewingRow(row)} style={miniBtn("var(--k-teal)")}>{ar ? "عرض" : "View"}</button>
                       {mutateAllowed && (
                         <>
-                          <button onClick={() => setEditingRow(row)} style={miniBtn("var(--k-c-blue)")}>{ar ? "تعديل" : "Edit"}</button>
-                          <button onClick={() => { setDeletingRow(row); setDeleteConfirmText(""); }} style={miniBtn("var(--k-c-orange)")}>{ar ? "حذف" : "Delete"}</button>
+                          <button data-test-edit onClick={() => setEditingRow(row)} style={miniBtn("var(--k-c-blue)")}>{ar ? "تعديل" : "Edit"}</button>
+                          <button data-test-delete onClick={() => { setDeletingRow(row); setDeleteConfirmText(""); }} style={miniBtn("var(--k-c-orange)")}>{ar ? "حذف" : "Delete"}</button>
                         </>
                       )}
                     </td>
@@ -774,9 +774,17 @@ function EditRowModal({
         ? (() => { try { return JSON.stringify(original); } catch { return String(original); } })()
         : String(original);
       if (isUpdate && newVal === originalStr) continue;
-      if (c.dataType === "boolean") payload[c.jsName] = newVal === "true" || newVal === "1";
-      else if (c.dataType === "number") payload[c.jsName] = newVal === "" ? null : Number(newVal);
-      else payload[c.jsName] = newVal === "" ? null : newVal;
+      if (!isUpdate && (newVal === "" || newVal === undefined) && (!c.notNull || c.hasDefault)) {
+        continue;
+      }
+      if (c.dataType === "boolean") {
+        if (!isUpdate && (newVal === "" || newVal === undefined)) continue;
+        payload[c.jsName] = newVal === "true" || newVal === "1";
+      } else if (c.dataType === "number") {
+        payload[c.jsName] = newVal === "" ? null : Number(newVal);
+      } else {
+        payload[c.jsName] = newVal === "" ? null : newVal;
+      }
     }
     return payload;
   }
@@ -878,6 +886,7 @@ function EditRowModal({
               />
             ) : (
               <input
+                data-test-field={c.jsName}
                 value={values[c.jsName] ?? ""}
                 onChange={e => setValues(v => ({ ...v, [c.jsName]: e.target.value }))}
                 style={fieldStyle}
@@ -896,6 +905,7 @@ function EditRowModal({
           {ar ? "إلغاء" : "Cancel"}
         </button>
         <button
+          data-test-save
           onClick={attemptSave}
           disabled={saving}
           style={{ ...fieldStyle, width: "auto", background: "var(--k-teal)", color: "#fff", border: "none", cursor: saving ? "wait" : "pointer", fontWeight: 700 }}
