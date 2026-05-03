@@ -1,0 +1,132 @@
+Update and verify the Airtable integration for the Initiative Dashboard, especially the Finance Tracker.
+
+Current context:
+The website is now connected to Airtable. I want you to audit the current Airtable connection and make sure the Initiative Dashboard data is properly synchronized with Airtable.
+
+====================================
+MAIN OBJECTIVE
+====================================
+
+Check the Finance Tracker and Initiative Dashboard integration with Airtable.
+
+The goal is:
+- Airtable should be the connected data source for initiative dashboard data where applicable.
+- Accepted initiatives should be properly reflected.
+- Finance Tracker data should be readable and editable through the website.
+- Any changes should stay synchronized between the website and Airtable.
+
+====================================
+1) ACCEPTED INITIATIVE → DASHBOARD SYNC
+====================================
+
+When an initiative becomes Accepted:
+
+- It should appear correctly as an accepted initiative card.
+- It should be available inside the Initiative Dashboards page.
+- It should open the correct Initiative Dashboard.
+- The Initiative Dashboard should be linked to the correct Airtable record.
+
+Make sure:
+- accepted initiative cards are reading from the correct Airtable/database source
+- no accepted initiative is missing
+- no deleted or rejected initiative appears incorrectly
+
+====================================
+2) FINANCE TRACKER + AIRTABLE
+====================================
+
+Audit the Finance Tracker.
+
+Make sure the Finance Tracker can:
+
+- read finance records from Airtable
+- add new finance records
+- edit existing finance records
+- delete records if allowed
+- update totals correctly
+- keep quantity, cost, total, payment status, payment type, and attachments synchronized
+
+If the website edits Finance Tracker data:
+- Airtable must update
+
+If Airtable data changes:
+- the website should reflect the latest data
+
+====================================
+3) READ / WRITE SYNC
+====================================
+
+Make sure the integration supports both:
+
+- Read from Airtable → show data on website
+- Write from website → update Airtable
+
+Important:
+Do not make Airtable read-only if Finance Tracker needs editing from the website.
+
+====================================
+4) DATA MAPPING CHECK
+====================================
+
+Check that Airtable fields match the website fields.
+
+For Finance Tracker, verify fields like:
+
+- Item Name
+- Category
+- Quantity
+- Cost
+- Total
+- Payment Type
+- Payment Status
+- Paid From
+- IBAN
+- Recipient / Entity Name
+- Responsible Person
+- Attachment Link
+- Created By
+- Updated By
+- Created At
+- Updated At
+- Initiative ID / Initiative Name
+
+Make sure each finance item is linked to the correct initiative.
+
+====================================
+5) INITIATIVE DASHBOARD DATA LINKING
+====================================
+
+Each Initiative Dashboard should be connected to its own initiative record.
+
+Make sure data is not mixed between initiatives.
+
+Example:
+- Finance records for Initiative A should not appear in Initiative B.
+- Tasks, tracks, logs, resources, and finance entries must be filtered by the correct initiative ID/name.
+
+====================================
+6) ERROR HANDLING
+====================================
+
+If Airtable connection fails:
+
+- show a clear error message
+- do not show fake placeholder data
+- do not silently fail
+- do not lose unsaved user changes without warning
+
+====================================
+7) EXPECTED RESULT
+====================================
+
+After the fix:
+
+- Accepted initiatives appear correctly.
+- Initiative cards are synchronized with Airtable/database.
+- Each accepted initiative opens the correct Initiative Dashboard.
+- Finance Tracker reads from Airtable correctly.
+- Finance Tracker can update Airtable when edited from the website.
+- Airtable changes reflect back on the website.
+- All data is linked to the correct initiative.
+- No missing accepted initiatives.
+- No stale or disconnected finance records.

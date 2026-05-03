@@ -870,6 +870,15 @@ export async function updateFinanceEntry(dashboardId: number, entryId: number, p
   );
 }
 
+export async function deleteFinanceEntry(dashboardId: number, entryId: number): Promise<{ ok: true }> {
+  return json<{ ok: true }>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/finance/${entryId}`, {
+      method: "DELETE",
+      headers: { "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
+    }),
+  );
+}
+
 export async function adminSetFinanceSheetUrl(dashboardId: number, url: string | null): Promise<{ ok: true; financeSheetUrl: string | null }> {
   return json<{ ok: true; financeSheetUrl: string | null }>(
     await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/finance-sheet`, {
@@ -885,7 +894,9 @@ export interface FinanceSheetSyncResult {
   provider: "airtable";
   pushed: number;
   failed: number;
+  pulled: number;
   airtableRowCount: number;
+  orphanedAirtableRows: Array<{ recordId: string; entryId: number | null }>;
   airtableRows: Array<{
     recordId: string;
     entryId: number | null;
