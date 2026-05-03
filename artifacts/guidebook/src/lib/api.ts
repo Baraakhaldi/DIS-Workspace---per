@@ -758,6 +758,7 @@ export interface ApiFinanceEntry {
   updatedByUserId: number | null;
   phaseId: number | null;
   isPlaceholder: boolean;
+  airtableRecordId: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -881,14 +882,16 @@ export async function adminSetFinanceSheetUrl(dashboardId: number, url: string |
 
 export interface FinanceSheetSyncResult {
   ok: true;
-  spreadsheetId: string;
-  title: string | null;
-  tabs: Array<{ title: string; rows: number; cols: number }>;
-  firstTab: string;
-  headers: string[];
-  rowCount: number;
-  sampleRows: string[][];
-  note: string;
+  provider: "airtable";
+  pushed: number;
+  failed: number;
+  airtableRowCount: number;
+  airtableRows: Array<{
+    recordId: string;
+    entryId: number | null;
+    dashboardId: number | null;
+    fields: Record<string, unknown>;
+  }>;
 }
 
 export async function adminSyncFinanceSheet(dashboardId: number): Promise<FinanceSheetSyncResult> {

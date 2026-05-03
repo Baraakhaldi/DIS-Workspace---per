@@ -423,14 +423,13 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
           ) : syncResult && (
             <>
               <div style={{ fontSize: "0.85rem", fontWeight: 700, color: "#27ae60" }}>
-                ✅ {ar ? "تمت المزامنة من Google Sheets" : "Synced from Google Sheets"} — <span style={{ fontFamily: "monospace", fontWeight: 600 }}>{syncResult.title ?? syncResult.spreadsheetId}</span>
+                ✅ {ar ? "تمت المزامنة مع Airtable" : "Synced with Airtable"}
               </div>
               <div style={{ fontSize: "0.8rem", color: "var(--k-fg-muted)", lineHeight: 1.5 }}>
                 {ar
-                  ? `قراءة ${syncResult.rowCount.toLocaleString()} صف من تبويب «${syncResult.firstTab}» — أعمدة: ${syncResult.headers.slice(0, 8).join("، ") || "—"}.`
-                  : `Read ${syncResult.rowCount.toLocaleString()} rows from tab “${syncResult.firstTab}” — headers: ${syncResult.headers.slice(0, 8).join(", ") || "—"}.`}
+                  ? `تم رفع ${syncResult.pushed.toLocaleString()} مدخلات إلى Airtable${syncResult.failed > 0 ? ` (${syncResult.failed} فشلت)` : ""} — ${syncResult.airtableRowCount.toLocaleString()} سجل حالياً في الجدول الحي.`
+                  : `Pushed ${syncResult.pushed.toLocaleString()} entries to Airtable${syncResult.failed > 0 ? ` (${syncResult.failed} failed)` : ""} — ${syncResult.airtableRowCount.toLocaleString()} rows currently in the live table.`}
               </div>
-              <div style={{ fontSize: "0.74rem", color: "var(--k-fg-faint)", lineHeight: 1.5 }}>{syncResult.note}</div>
             </>
           )}
         </div>
@@ -800,14 +799,14 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: "1rem" }} onClick={() => setShowSheetUrlModal(false)}>
           <div style={{ background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", borderRadius: "1.25rem", padding: "1.75rem", width: "100%", maxWidth: 480, display: "flex", flexDirection: "column", gap: "1rem" }} onClick={e => e.stopPropagation()}>
             <h3 style={{ margin: 0, fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800, color: "var(--k-fg)", fontSize: "1.1rem" }}>
-              {ar ? "ربط ملف Google Sheets / Excel" : "Link Google Sheet / Excel"}
+              {ar ? "ربط جدول Airtable" : "Link Airtable Sheet"}
             </h3>
             <div style={{ fontSize: "0.82rem", color: "var(--k-fg-muted)", lineHeight: 1.6 }}>
               {ar
-                ? "ألصق رابط ملف المالية الرسمي للمبادرة. سيظهر زر «فتح ملف المالية» للجميع. المزامنة الثنائية تتطلب ربط تكامل Google Sheets في الإعدادات."
-                : "Paste the URL of the official initiative finance sheet. The 'Open Finance Sheet' button will be visible to everyone. Two-way sync requires connecting the Google Sheets integration."}
+                ? "ألصق رابط جدول Airtable العام للمبادرة. سيظهر زر «فتح ملف المالية» للجميع. كل إضافة أو تعديل في الموقع يُزامَن تلقائياً مع جدول Airtable الحي."
+                : "Paste the public Airtable view URL. The 'Open Finance Sheet' button will be visible to everyone. Every add or edit on the site is automatically mirrored into the live Airtable table."}
             </div>
-            <input style={input} value={sheetUrlDraft} onChange={e => setSheetUrlDraft(e.target.value)} placeholder="https://docs.google.com/spreadsheets/..." />
+            <input style={input} value={sheetUrlDraft} onChange={e => setSheetUrlDraft(e.target.value)} placeholder="https://airtable.com/..." />
             {sheetUrlError && <div style={{ padding: "0.5rem 0.75rem", background: "var(--k-c-orange-bg)", border: "1px solid var(--k-c-orange-border)", borderRadius: "0.4rem", color: "var(--k-c-orange)", fontSize: "0.84rem" }}>{sheetUrlError}</div>}
             <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
               <button onClick={() => setShowSheetUrlModal(false)} style={{ ...btnBase, padding: "0.55rem 1rem", background: "var(--k-bg)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.85rem" }}>

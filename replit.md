@@ -14,6 +14,7 @@ pnpm workspace monorepo using TypeScript. Student Initiative Department interact
 - **Database**: PostgreSQL + Drizzle ORM
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
 - **API codegen**: Orval (from OpenAPI spec)
+- **External**: Airtable (live two-way Finance Tracker mirror via REST)
 - **Build**: esbuild (CJS bundle)
 - **Frontend**: React + Vite + Tailwind CSS + Framer Motion + Three.js + GSAP
 
