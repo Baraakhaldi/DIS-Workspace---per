@@ -451,6 +451,18 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
         </div>
       )}
 
+      {/* Admin hint about Airtable grouping */}
+      {canEditSheet && (
+        <div style={{ background: "rgba(76,142,247,0.08)", border: "1px solid rgba(76,142,247,0.3)", borderRadius: "0.7rem", padding: "0.7rem 1rem", display: "flex", gap: "0.6rem", alignItems: "flex-start", fontSize: "0.78rem", color: "var(--k-fg-muted)", lineHeight: 1.55 }}>
+          <span style={{ fontSize: "1rem", lineHeight: 1 }}>💡</span>
+          <div>
+            {ar
+              ? "في جدول Airtable «Initiative Finance Tracker»، اضغط على «Group» واختر «Initiative Name» لعرض كل مبادرة في كتلة قابلة للطي مستقلة."
+              : "In the Airtable 'Initiative Finance Tracker' table, click 'Group' → 'Initiative Name' to see each initiative as its own collapsible block."}
+          </div>
+        </div>
+      )}
+
       {/* Warning banner about digital + physical invoice copies */}
       <div style={{ background: "rgba(243,156,18,0.08)", border: "1px solid rgba(243,156,18,0.35)", borderRadius: "0.7rem", padding: "0.85rem 1.1rem", display: "flex", gap: "0.7rem", alignItems: "flex-start" }}>
         <span style={{ fontSize: "1.15rem", lineHeight: 1 }}>⚠️</span>

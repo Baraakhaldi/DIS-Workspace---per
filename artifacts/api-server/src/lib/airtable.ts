@@ -1,9 +1,9 @@
 import { logger } from "./logger.js";
 import type { InitiativeFinanceEntry } from "@workspace/db";
 
-const AIRTABLE_API_KEY = process.env.AIRTABLE_API_KEY;
-const AIRTABLE_BASE_ID = process.env.AIRTABLE_BASE_ID;
-const AIRTABLE_FINANCE_TABLE = process.env.AIRTABLE_FINANCE_TABLE ?? "Finance";
+const AIRTABLE_API_KEY = process.env.AIRTABLE_API_KEY?.trim();
+const AIRTABLE_BASE_ID = process.env.AIRTABLE_BASE_ID?.trim();
+const AIRTABLE_FINANCE_TABLE = (process.env.AIRTABLE_FINANCE_TABLE ?? "Initiative Finance Tracker").trim();
 
 export function isAirtableConfigured(): boolean {
   return Boolean(AIRTABLE_API_KEY && AIRTABLE_BASE_ID);
@@ -42,67 +42,22 @@ function entryToFields(entry: InitiativeFinanceEntry, initiativeName?: string | 
   };
 }
 
-// Tracks whether the optional "Initiative Name" column exists in the Airtable
-// "Finance" table. We can't read the schema (PAT lacks schema:read), so we
-// detect support lazily: the first UNKNOWN_FIELD_NAME error flips this to
-// false and all subsequent writes strip the field. The moment the user adds
-// the column in Airtable, the next process restart will pick it up.
-let initiativeNameSupported = true;
-
-function stripInitiativeName(body: unknown): unknown {
-  if (!body || typeof body !== "object") return body;
-  const b = body as { records?: Array<{ fields?: Record<string, unknown> }> };
-  if (!Array.isArray(b.records)) return body;
-  return {
-    ...b,
-    records: b.records.map(r => {
-      if (!r.fields) return r;
-      const { ["Initiative Name"]: _omit, ...rest } = r.fields;
-      void _omit;
-      return { ...r, fields: rest };
-    }),
-  };
-}
-
 async function airtableRequest(
   method: "GET" | "POST" | "PATCH" | "DELETE",
   path: string,
   body?: unknown,
 ): Promise<unknown> {
   if (!isAirtableConfigured()) throw new Error("Airtable not configured");
-  const send = async (payload: unknown) => fetch(`${tableUrl()}${path}`, {
+  const res = await fetch(`${tableUrl()}${path}`, {
     method,
     headers: {
       Authorization: `Bearer ${AIRTABLE_API_KEY}`,
       "Content-Type": "application/json",
     },
-    body: payload ? JSON.stringify(payload) : undefined,
+    body: body ? JSON.stringify(body) : undefined,
   });
-
-  let outgoing = initiativeNameSupported ? body : stripInitiativeName(body);
-  let res = await send(outgoing);
   if (!res.ok) {
     const text = await res.text().catch(() => "");
-    // If Airtable rejects only because the optional "Initiative Name" column
-    // hasn't been added yet, transparently retry once without that field and
-    // remember for future calls.
-    if (
-      initiativeNameSupported &&
-      res.status === 422 &&
-      /UNKNOWN_FIELD_NAME[\s\S]*Initiative Name/i.test(text)
-    ) {
-      logger.warn(
-        "[airtable] 'Initiative Name' column missing; retrying without it. Add a single-line text field named 'Initiative Name' in the Finance table to enable initiative-name mirroring.",
-      );
-      initiativeNameSupported = false;
-      outgoing = stripInitiativeName(body);
-      res = await send(outgoing);
-      if (!res.ok) {
-        const t2 = await res.text().catch(() => "");
-        throw new Error(`Airtable ${method} ${path} failed: ${res.status} ${t2}`);
-      }
-      return res.json();
-    }
     throw new Error(`Airtable ${method} ${path} failed: ${res.status} ${text}`);
   }
   return res.json();
