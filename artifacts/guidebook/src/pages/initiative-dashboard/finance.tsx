@@ -6,7 +6,6 @@ import {
   updateFinanceEntry,
   deleteFinanceEntry,
   fetchBudgetSources,
-  adminSetFinanceSheetUrl,
   adminSyncFinanceSheet,
   type FinanceSheetSyncResult,
 } from "@/lib/api";
@@ -133,11 +132,6 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
 
   const [updatingId, setUpdatingId] = useState<number | null>(null);
 
-  const [financeSheetUrl, setFinanceSheetUrl] = useState<string | null>(dashboard.financeSheetUrl ?? null);
-  const [showSheetUrlModal, setShowSheetUrlModal] = useState(false);
-  const [sheetUrlDraft, setSheetUrlDraft] = useState(financeSheetUrl ?? "");
-  const [sheetUrlSubmitting, setSheetUrlSubmitting] = useState(false);
-  const [sheetUrlError, setSheetUrlError] = useState("");
 
   const [syncing, setSyncing] = useState(false);
   const [syncResult, setSyncResult] = useState<FinanceSheetSyncResult | null>(null);
@@ -323,25 +317,6 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
     }
   }
 
-  async function handleSaveSheetUrl() {
-    setSheetUrlError("");
-    const trimmed = sheetUrlDraft.trim();
-    if (trimmed && !/^https?:\/\//i.test(trimmed)) {
-      setSheetUrlError(ar ? "يجب أن يبدأ الرابط بـ http(s)" : "URL must start with http(s)");
-      return;
-    }
-    setSheetUrlSubmitting(true);
-    try {
-      const result = await adminSetFinanceSheetUrl(dashboard.id, trimmed || null);
-      setFinanceSheetUrl(result.financeSheetUrl);
-      setShowSheetUrlModal(false);
-    } catch (e) {
-      setSheetUrlError(e instanceof Error ? e.message : (ar ? "تعذّر الحفظ" : "Failed to save"));
-    } finally {
-      setSheetUrlSubmitting(false);
-    }
-  }
-
   const categoryLabel = (key: string) => {
     const t = CATEGORY_TRACKS.find(c => c.key === key);
     return t ? (ar ? t.ar : t.en) : key;
@@ -400,26 +375,10 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
           </h2>
         </div>
         <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap" }}>
-          {financeSheetUrl ? (
-            <a href={financeSheetUrl} target="_blank" rel="noopener noreferrer"
-              style={{ ...btnBase, padding: "0.6rem 1.1rem", background: "rgba(76,142,247,0.12)", border: "1px solid rgba(76,142,247,0.4)", color: "#4c8ef7", fontSize: "0.85rem", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
-              📊 {ar ? "فتح ملف المالية" : "Open Finance Sheet"}
-            </a>
-          ) : canEditSheet && (
-            <span style={{ fontSize: "0.78rem", color: "var(--k-fg-faint)", alignSelf: "center" }}>
-              {ar ? "لا يوجد ملف مالية مرتبط" : "No finance sheet linked"}
-            </span>
-          )}
-          {canEditSheet && financeSheetUrl && (
+          {canEditSheet && (
             <button onClick={handleSyncSheet} disabled={syncing}
               style={{ ...btnBase, padding: "0.55rem 0.95rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", color: "var(--k-teal)", fontSize: "0.8rem", opacity: syncing ? 0.6 : 1 }}>
-              {syncing ? (ar ? "جاري المزامنة…" : "Syncing…") : (ar ? "🔄 مزامنة من الجدول" : "🔄 Sync from Sheet")}
-            </button>
-          )}
-          {canEditSheet && (
-            <button onClick={() => { setSheetUrlDraft(financeSheetUrl ?? ""); setSheetUrlError(""); setShowSheetUrlModal(true); }}
-              style={{ ...btnBase, padding: "0.55rem 0.95rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.8rem" }}>
-              {financeSheetUrl ? (ar ? "تعديل الرابط" : "Edit URL") : (ar ? "+ ربط ملف مالية" : "+ Link Sheet")}
+              {syncing ? (ar ? "جاري المزامنة…" : "Syncing…") : (ar ? "🔄 مزامنة مع Airtable" : "🔄 Sync with Airtable")}
             </button>
           )}
           {canManage && (
@@ -831,35 +790,6 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
         </div>
       )}
 
-      {showSheetUrlModal && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: "1rem" }} onClick={() => setShowSheetUrlModal(false)}>
-          <div style={{ background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", borderRadius: "1.25rem", padding: "1.75rem", width: "100%", maxWidth: 480, display: "flex", flexDirection: "column", gap: "1rem" }} onClick={e => e.stopPropagation()}>
-            <h3 style={{ margin: 0, fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800, color: "var(--k-fg)", fontSize: "1.1rem" }}>
-              {ar ? "ربط جدول Airtable" : "Link Airtable Sheet"}
-            </h3>
-            <div style={{ fontSize: "0.82rem", color: "var(--k-fg-muted)", lineHeight: 1.6 }}>
-              {ar
-                ? "ألصق رابط جدول Airtable العام للمبادرة. سيظهر زر «فتح ملف المالية» للجميع. كل إضافة أو تعديل في الموقع يُزامَن تلقائياً مع جدول Airtable الحي."
-                : "Paste the public Airtable view URL. The 'Open Finance Sheet' button will be visible to everyone. Every add or edit on the site is automatically mirrored into the live Airtable table."}
-            </div>
-            <input style={input} value={sheetUrlDraft} onChange={e => setSheetUrlDraft(e.target.value)} placeholder="https://airtable.com/..." />
-            {sheetUrlError && <div style={{ padding: "0.5rem 0.75rem", background: "var(--k-c-orange-bg)", border: "1px solid var(--k-c-orange-border)", borderRadius: "0.4rem", color: "var(--k-c-orange)", fontSize: "0.84rem" }}>{sheetUrlError}</div>}
-            <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
-              <button onClick={() => setShowSheetUrlModal(false)} style={{ ...btnBase, padding: "0.55rem 1rem", background: "var(--k-bg)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.85rem" }}>
-                {ar ? "إلغاء" : "Cancel"}
-              </button>
-              {financeSheetUrl && (
-                <button onClick={() => { setSheetUrlDraft(""); }} style={{ ...btnBase, padding: "0.55rem 1rem", background: "rgba(231,76,60,0.1)", border: "1px solid rgba(231,76,60,0.3)", color: "#e74c3c", fontSize: "0.85rem" }}>
-                  {ar ? "مسح" : "Clear"}
-                </button>
-              )}
-              <button onClick={handleSaveSheetUrl} disabled={sheetUrlSubmitting} style={{ ...btnBase, padding: "0.55rem 1.1rem", background: "var(--k-teal)", color: "#fff", fontSize: "0.85rem", opacity: sheetUrlSubmitting ? 0.7 : 1 }}>
-                {sheetUrlSubmitting ? (ar ? "جاري الحفظ…" : "Saving…") : (ar ? "حفظ" : "Save")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
