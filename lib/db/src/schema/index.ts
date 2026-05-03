@@ -187,6 +187,7 @@ export const initiativeFinanceEntriesTable = pgTable("initiative_finance_entries
   updatedByUserId: integer("updated_by_user_id").references(() => usersTable.id, { onDelete: "set null" }),
   phaseId: integer("phase_id").references(() => initiativePhasesTable.id, { onDelete: "set null" }),
   isPlaceholder: boolean("is_placeholder").notNull().default(false),
+  airtableRecordId: text("airtable_record_id"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

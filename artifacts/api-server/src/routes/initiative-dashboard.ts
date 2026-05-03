@@ -20,6 +20,7 @@ import {
 import { eq, and, inArray, asc, desc, sql, lt, gte, lte, isNull, or } from "drizzle-orm";
 import { requireUserAuth, lookupUserSession } from "./users";
 import { requireAdminAuth, requireRole, lookupAdminSession } from "./adminAuth";
+import { isAirtableConfigured, pushFinanceEntry, pushFinanceEntriesBulk, listFinanceRows } from "../lib/airtable.js";
 
 const router: IRouter = Router();
 
@@ -1057,7 +1058,18 @@ router.post("/initiative-dashboard/:dashboardId/finance", async (req: AuthedRequ
       detail: JSON.stringify({ entryId: inserted.id, itemName: inserted.itemName }),
     });
 
-    res.json({ ...inserted, createdAt: inserted.createdAt.toISOString(), updatedAt: inserted.updatedAt.toISOString() });
+    // Mirror to Airtable (best-effort, non-blocking errors).
+    let final = inserted;
+    const recordId = await pushFinanceEntry(inserted);
+    if (recordId && recordId !== inserted.airtableRecordId) {
+      const [withAirtable] = await db.update(initiativeFinanceEntriesTable)
+        .set({ airtableRecordId: recordId })
+        .where(eq(initiativeFinanceEntriesTable.id, inserted.id))
+        .returning();
+      if (withAirtable) final = withAirtable;
+    }
+
+    res.json({ ...final, createdAt: final.createdAt.toISOString(), updatedAt: final.updatedAt.toISOString() });
   } catch (e) {
     req.log.error({ err: e }, "[initiative-dashboard POST finance]");
     res.status(500).json({ error: "Internal server error" });
@@ -1120,7 +1132,18 @@ router.patch("/initiative-dashboard/:dashboardId/finance/:entryId", async (req: 
       detail: JSON.stringify({ entryId, itemName: updated.itemName, rejectionReason: body.rejectionReason }),
     });
 
-    res.json({ ...updated, createdAt: updated.createdAt.toISOString(), updatedAt: updated.updatedAt.toISOString() });
+    // Mirror update to Airtable.
+    let final = updated;
+    const recordId = await pushFinanceEntry(updated);
+    if (recordId && recordId !== updated.airtableRecordId) {
+      const [withAirtable] = await db.update(initiativeFinanceEntriesTable)
+        .set({ airtableRecordId: recordId })
+        .where(eq(initiativeFinanceEntriesTable.id, updated.id))
+        .returning();
+      if (withAirtable) final = withAirtable;
+    }
+
+    res.json({ ...final, createdAt: final.createdAt.toISOString(), updatedAt: final.updatedAt.toISOString() });
   } catch (e) {
     req.log.error({ err: e }, "[initiative-dashboard PATCH finance]");
     res.status(500).json({ error: "Internal server error" });
@@ -1947,7 +1970,17 @@ router.post("/admin/initiative-dashboards/:dashboardId/finance", requireRole("su
       detail: JSON.stringify({ entryId: inserted.id, itemName: inserted.itemName }),
     });
 
-    res.json({ ...inserted, createdAt: inserted.createdAt.toISOString(), updatedAt: inserted.updatedAt.toISOString() });
+    let final = inserted;
+    const recordId = await pushFinanceEntry(inserted);
+    if (recordId && recordId !== inserted.airtableRecordId) {
+      const [withAirtable] = await db.update(initiativeFinanceEntriesTable)
+        .set({ airtableRecordId: recordId })
+        .where(eq(initiativeFinanceEntriesTable.id, inserted.id))
+        .returning();
+      if (withAirtable) final = withAirtable;
+    }
+
+    res.json({ ...final, createdAt: final.createdAt.toISOString(), updatedAt: final.updatedAt.toISOString() });
   } catch (e) {
     req.log.error({ err: e }, "[admin POST initiative finance]");
     res.status(500).json({ error: "Internal server error" });
@@ -1987,94 +2020,55 @@ router.patch("/admin/initiative-dashboards/:dashboardId/finance-sheet", requireR
   }
 });
 
-// Reads the linked Google Sheet via the Replit Google Sheets connector
-// (read-only scope: drive.readonly + spreadsheets.readonly) and returns its
-// title, sheet tabs, and the first sheet's rows so the team can verify the
-// connection and preview what an import would look like.
+// Live two-way sync with Airtable. Push: re-uploads every finance entry for this
+// dashboard to the Airtable "Finance" table (creating or updating by Entry ID).
+// Pull: reads the Airtable rows back so the admin UI can show what's currently
+// in the live sheet.
 router.post("/admin/initiative-dashboards/:dashboardId/finance-sheet/sync", requireRole("super_admin", "admin"), async (req, res) => {
   const dashboardId = Number(req.params.dashboardId);
   if (!Number.isFinite(dashboardId)) { res.status(400).json({ error: "Invalid dashboardId" }); return; }
 
+  if (!isAirtableConfigured()) {
+    res.status(503).json({ error: "Airtable is not configured. Set AIRTABLE_API_KEY and AIRTABLE_BASE_ID." });
+    return;
+  }
+
   try {
     const [dashboard] = await db.select().from(initiativeDashboardsTable).where(eq(initiativeDashboardsTable.id, dashboardId)).limit(1);
     if (!dashboard) { res.status(404).json({ error: "Dashboard not found" }); return; }
-    if (!dashboard.financeSheetUrl) { res.status(400).json({ error: "No finance sheet URL is linked to this dashboard yet." }); return; }
 
-    // Extract spreadsheet id from a Google Sheets URL like
-    // https://docs.google.com/spreadsheets/d/<ID>/edit#gid=0
-    const m = dashboard.financeSheetUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
-    if (!m) {
-      res.status(400).json({ error: "The linked URL does not look like a Google Sheets URL (expected …/spreadsheets/d/<id>/…)." });
-      return;
+    const entries = await db.select().from(initiativeFinanceEntriesTable)
+      .where(eq(initiativeFinanceEntriesTable.dashboardId, dashboardId));
+
+    const bulk = await pushFinanceEntriesBulk(entries);
+    for (const entry of entries) {
+      const recordId = bulk.recordIdByEntryId.get(entry.id);
+      if (recordId && recordId !== entry.airtableRecordId) {
+        await db.update(initiativeFinanceEntriesTable)
+          .set({ airtableRecordId: recordId })
+          .where(eq(initiativeFinanceEntriesTable.id, entry.id));
+      }
     }
-    const spreadsheetId = m[1];
+    const pushed = bulk.pushed;
+    const failed = bulk.failed;
 
-    const { ReplitConnectors } = await import("@replit/connectors-sdk");
-    const connectors = new ReplitConnectors();
-
-    // 1) Metadata — confirms access and lists tabs.
-    const metaResp = await connectors.proxy(
-      "google-sheet",
-      `/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}?fields=properties.title,sheets.properties(title,gridProperties)`,
-      { method: "GET" }
-    );
-    if (!metaResp.ok) {
-      const text = await metaResp.text().catch(() => "");
-      res.status(metaResp.status).json({
-        error: "Google Sheets API call failed",
-        detail: text || metaResp.statusText,
-      });
-      return;
-    }
-    const meta = await metaResp.json() as {
-      properties?: { title?: string };
-      sheets?: Array<{ properties?: { title?: string; gridProperties?: { rowCount?: number; columnCount?: number } } }>;
-    };
-    const sheetTabs = (meta.sheets ?? []).map(s => ({
-      title: s.properties?.title ?? "",
-      rows: s.properties?.gridProperties?.rowCount ?? 0,
-      cols: s.properties?.gridProperties?.columnCount ?? 0,
-    }));
-    const firstTab = sheetTabs[0]?.title ?? "Sheet1";
-
-    // 2) Read first ~500 rows of the first tab.
-    const range = `${firstTab}!A1:Z500`;
-    const valuesResp = await connectors.proxy(
-      "google-sheet",
-      `/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}`,
-      { method: "GET" }
-    );
-    if (!valuesResp.ok) {
-      const text = await valuesResp.text().catch(() => "");
-      res.status(valuesResp.status).json({
-        error: "Could not read sheet values",
-        detail: text || valuesResp.statusText,
-      });
-      return;
-    }
-    const valuesData = await valuesResp.json() as { values?: string[][] };
-    const rows = valuesData.values ?? [];
-    const headers = rows[0] ?? [];
-    const dataRows = rows.slice(1);
+    const airtableRows = await listFinanceRows(dashboardId);
 
     await db.insert(initiativeLogsTable).values({
       dashboardId,
-      actorAdminId: req.adminUser?.userId ?? null,
+      actorUserId: req.adminUser?.userId ?? null,
       category: "admin",
-      action: "admin_finance_sheet_sync",
-      details: { spreadsheetId, sheetTitle: meta.properties?.title, rowsRead: dataRows.length },
-    } as typeof initiativeLogsTable.$inferInsert);
+      action: "admin_finance_airtable_sync",
+      detail: JSON.stringify({ pushed, failed, airtableRowCount: airtableRows.length }),
+    });
 
     res.json({
       ok: true,
-      spreadsheetId,
-      title: meta.properties?.title ?? null,
-      tabs: sheetTabs,
-      firstTab,
-      headers,
-      rowCount: dataRows.length,
-      sampleRows: dataRows.slice(0, 10),
-      note: "Read-only sync: the Replit Google Sheets connector currently grants drive.readonly + spreadsheets.readonly. Writing back to the sheet requires re-authorizing with the spreadsheets scope.",
+      provider: "airtable",
+      pushed,
+      failed,
+      airtableRowCount: airtableRows.length,
+      airtableRows: airtableRows.slice(0, 25),
     });
   } catch (e) {
     req.log.error({ err: e }, "[admin POST finance-sheet/sync]");
