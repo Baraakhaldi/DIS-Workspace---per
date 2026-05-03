@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, type Easing } from "framer-motion";
 
 interface IntroAnimationProps {
   onComplete: () => void;
@@ -40,7 +40,7 @@ export function IntroAnimation({ onComplete }: IntroAnimationProps) {
   const isExit   = phase === "exit";
   const isReveal = phase !== "waiting";
 
-  const morphEase = [0.4, 0, 0.2, 1] as number[];
+  const morphEase: Easing = [0.4, 0, 0.2, 1];
 
   return (
     <AnimatePresence>
