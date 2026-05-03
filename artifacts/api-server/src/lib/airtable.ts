@@ -19,10 +19,11 @@ function num(s: string | null | undefined): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-function entryToFields(entry: InitiativeFinanceEntry): Record<string, unknown> {
+function entryToFields(entry: InitiativeFinanceEntry, initiativeName?: string | null): Record<string, unknown> {
   return {
     "Entry ID": entry.id,
     "Dashboard ID": entry.dashboardId,
+    "Initiative Name": initiativeName ?? null,
     "Item": entry.itemName ?? "",
     "Category": entry.category ?? "",
     "Quantity": num(entry.quantity),
@@ -41,22 +42,67 @@ function entryToFields(entry: InitiativeFinanceEntry): Record<string, unknown> {
   };
 }
 
+// Tracks whether the optional "Initiative Name" column exists in the Airtable
+// "Finance" table. We can't read the schema (PAT lacks schema:read), so we
+// detect support lazily: the first UNKNOWN_FIELD_NAME error flips this to
+// false and all subsequent writes strip the field. The moment the user adds
+// the column in Airtable, the next process restart will pick it up.
+let initiativeNameSupported = true;
+
+function stripInitiativeName(body: unknown): unknown {
+  if (!body || typeof body !== "object") return body;
+  const b = body as { records?: Array<{ fields?: Record<string, unknown> }> };
+  if (!Array.isArray(b.records)) return body;
+  return {
+    ...b,
+    records: b.records.map(r => {
+      if (!r.fields) return r;
+      const { ["Initiative Name"]: _omit, ...rest } = r.fields;
+      void _omit;
+      return { ...r, fields: rest };
+    }),
+  };
+}
+
 async function airtableRequest(
   method: "GET" | "POST" | "PATCH" | "DELETE",
   path: string,
   body?: unknown,
 ): Promise<unknown> {
   if (!isAirtableConfigured()) throw new Error("Airtable not configured");
-  const res = await fetch(`${tableUrl()}${path}`, {
+  const send = async (payload: unknown) => fetch(`${tableUrl()}${path}`, {
     method,
     headers: {
       Authorization: `Bearer ${AIRTABLE_API_KEY}`,
       "Content-Type": "application/json",
     },
-    body: body ? JSON.stringify(body) : undefined,
+    body: payload ? JSON.stringify(payload) : undefined,
   });
+
+  let outgoing = initiativeNameSupported ? body : stripInitiativeName(body);
+  let res = await send(outgoing);
   if (!res.ok) {
     const text = await res.text().catch(() => "");
+    // If Airtable rejects only because the optional "Initiative Name" column
+    // hasn't been added yet, transparently retry once without that field and
+    // remember for future calls.
+    if (
+      initiativeNameSupported &&
+      res.status === 422 &&
+      /UNKNOWN_FIELD_NAME[\s\S]*Initiative Name/i.test(text)
+    ) {
+      logger.warn(
+        "[airtable] 'Initiative Name' column missing; retrying without it. Add a single-line text field named 'Initiative Name' in the Finance table to enable initiative-name mirroring.",
+      );
+      initiativeNameSupported = false;
+      outgoing = stripInitiativeName(body);
+      res = await send(outgoing);
+      if (!res.ok) {
+        const t2 = await res.text().catch(() => "");
+        throw new Error(`Airtable ${method} ${path} failed: ${res.status} ${t2}`);
+      }
+      return res.json();
+    }
     throw new Error(`Airtable ${method} ${path} failed: ${res.status} ${text}`);
   }
   return res.json();
@@ -78,10 +124,10 @@ async function findRecordIdByEntryId(entryId: number): Promise<string | null> {
   }
 }
 
-export async function pushFinanceEntry(entry: InitiativeFinanceEntry): Promise<string | null> {
+export async function pushFinanceEntry(entry: InitiativeFinanceEntry, initiativeName?: string | null): Promise<string | null> {
   if (!isAirtableConfigured()) return null;
   try {
-    const fields = entryToFields(entry);
+    const fields = entryToFields(entry, initiativeName);
     // Idempotency: prefer stored recordId; otherwise look up by Entry ID so
     // a previous successful Airtable push followed by a failed local DB
     // update never produces duplicate Airtable rows on retry.
@@ -113,7 +159,7 @@ export interface BulkPushResult {
 
 // Batches creates/updates in groups of 10 (Airtable's per-request limit) and
 // throttles to stay under the 5 req/sec quota.
-export async function pushFinanceEntriesBulk(entries: InitiativeFinanceEntry[]): Promise<BulkPushResult> {
+export async function pushFinanceEntriesBulk(entries: InitiativeFinanceEntry[], initiativeName?: string | null): Promise<BulkPushResult> {
   const result: BulkPushResult = { recordIdByEntryId: new Map(), pushed: 0, failed: 0 };
   if (!isAirtableConfigured() || entries.length === 0) return result;
 
@@ -136,7 +182,7 @@ export async function pushFinanceEntriesBulk(entries: InitiativeFinanceEntry[]):
     const slice = toUpdate.slice(i, i + 10);
     try {
       await airtableRequest("PATCH", "", {
-        records: slice.map(e => ({ id: e.airtableRecordId!, fields: entryToFields(e) })),
+        records: slice.map(e => ({ id: e.airtableRecordId!, fields: entryToFields(e, initiativeName) })),
         typecast: true,
       });
       result.pushed += slice.length;
@@ -151,7 +197,7 @@ export async function pushFinanceEntriesBulk(entries: InitiativeFinanceEntry[]):
     const slice = toCreate.slice(i, i + 10);
     try {
       const created = await airtableRequest("POST", "", {
-        records: slice.map(e => ({ fields: entryToFields(e) })),
+        records: slice.map(e => ({ fields: entryToFields(e, initiativeName) })),
         typecast: true,
       }) as { records: Array<{ id: string; fields: Record<string, unknown> }> };
       created.records?.forEach((rec, idx) => {

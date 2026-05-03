@@ -14,7 +14,7 @@ pnpm workspace monorepo using TypeScript. Student Initiative Department interact
 - **Database**: PostgreSQL + Drizzle ORM
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
 - **API codegen**: Orval (from OpenAPI spec)
-- **External**: Airtable (live two-way Finance Tracker mirror via REST)
+- **External**: Airtable (live two-way Finance Tracker mirror via REST). Each finance row is mirrored with `Entry ID`, `Dashboard ID`, `Initiative Name` (resolved server-side from the dashboard's parent initiative), `Item`, `Category`, `Quantity`, `Cost`, `Total`, `Payment Type`, `Payment Status`, `Paid From`, `IBAN`, `Recipient Name`, `Responsible Person`, `Attachment URL`, `Approval Status`, `Created At`, `Updated At`. The `Initiative Name` column is optional: if it doesn't exist in the Airtable Finance table, the server detects the `UNKNOWN_FIELD_NAME` error on first write, logs a warning, strips the field, and continues. Add a single-line text field named exactly `Initiative Name` in the Finance table to enable initiative-name mirroring (the PAT does not have schema:write scope so this must be done in the Airtable UI).
 - **Build**: esbuild (CJS bundle)
 - **Frontend**: React + Vite + Tailwind CSS + Framer Motion + Three.js + GSAP
 

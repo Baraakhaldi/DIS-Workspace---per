@@ -168,6 +168,19 @@ async function getDashboardMembership(dashboardId: number, userId: number) {
   return rows[0] ?? null;
 }
 
+// Resolves the human-readable initiative name for a dashboard so it can be
+// mirrored into Airtable's "Initiative Name" column. Returns null if the
+// dashboard or its initiative cannot be found.
+async function getInitiativeNameForDashboard(dashboardId: number): Promise<string | null> {
+  const rows = await db
+    .select({ name: initiativesTable.name })
+    .from(initiativeDashboardsTable)
+    .innerJoin(initiativesTable, eq(initiativesTable.id, initiativeDashboardsTable.initiativeId))
+    .where(eq(initiativeDashboardsTable.id, dashboardId))
+    .limit(1);
+  return rows[0]?.name ?? null;
+}
+
 async function assertNotLocked(dashboardId: number, res: Response): Promise<boolean> {
   const rows = await db.select({ editingLocked: initiativeDashboardsTable.editingLocked })
     .from(initiativeDashboardsTable).where(eq(initiativeDashboardsTable.id, dashboardId)).limit(1);
@@ -1060,7 +1073,8 @@ router.post("/initiative-dashboard/:dashboardId/finance", async (req: AuthedRequ
 
     // Mirror to Airtable (best-effort, non-blocking errors).
     let final = inserted;
-    const recordId = await pushFinanceEntry(inserted);
+    const initiativeName = await getInitiativeNameForDashboard(dashboardId);
+    const recordId = await pushFinanceEntry(inserted, initiativeName);
     if (recordId && recordId !== inserted.airtableRecordId) {
       const [withAirtable] = await db.update(initiativeFinanceEntriesTable)
         .set({ airtableRecordId: recordId })
@@ -1134,7 +1148,8 @@ router.patch("/initiative-dashboard/:dashboardId/finance/:entryId", async (req: 
 
     // Mirror update to Airtable.
     let final = updated;
-    const recordId = await pushFinanceEntry(updated);
+    const initiativeName = await getInitiativeNameForDashboard(dashboardId);
+    const recordId = await pushFinanceEntry(updated, initiativeName);
     if (recordId && recordId !== updated.airtableRecordId) {
       const [withAirtable] = await db.update(initiativeFinanceEntriesTable)
         .set({ airtableRecordId: recordId })
@@ -2024,7 +2039,8 @@ router.post("/admin/initiative-dashboards/:dashboardId/finance", requireRole("su
     });
 
     let final = inserted;
-    const recordId = await pushFinanceEntry(inserted);
+    const initiativeName = await getInitiativeNameForDashboard(dashboardId);
+    const recordId = await pushFinanceEntry(inserted, initiativeName);
     if (recordId && recordId !== inserted.airtableRecordId) {
       const [withAirtable] = await db.update(initiativeFinanceEntriesTable)
         .set({ airtableRecordId: recordId })
@@ -2093,7 +2109,8 @@ router.post("/admin/initiative-dashboards/:dashboardId/finance-sheet/sync", requ
     const entries = await db.select().from(initiativeFinanceEntriesTable)
       .where(eq(initiativeFinanceEntriesTable.dashboardId, dashboardId));
 
-    const bulk = await pushFinanceEntriesBulk(entries);
+    const initiativeName = await getInitiativeNameForDashboard(dashboardId);
+    const bulk = await pushFinanceEntriesBulk(entries, initiativeName);
     for (const entry of entries) {
       const recordId = bulk.recordIdByEntryId.get(entry.id);
       if (recordId && recordId !== entry.airtableRecordId) {
