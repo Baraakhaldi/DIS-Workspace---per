@@ -1,0 +1,148 @@
+Fix the Airtable synchronization issue in the Finance Tracker / Balance Track.
+
+====================================
+CURRENT PROBLEM
+====================================
+
+There is a synchronization problem between the website Finance Tracker / Balance Track and Airtable.
+
+Some values are not syncing correctly, especially:
+- Cost
+- Quantity
+- Total
+- Balance
+- Budget values
+- Payment-related fields
+- Other finance calculations
+
+The current website values do not fully match Airtable, and some calculated values appear incorrect or missing.
+
+====================================
+MAIN OBJECTIVE
+====================================
+
+Make Airtable the main source of truth for finance data.
+
+The website should:
+- read finance data from Airtable
+- display the exact values from Airtable
+- write updates back to Airtable
+- keep both sides synchronized
+
+Airtable = main database/source  
+Website Finance Tracker = UI that reads/writes from Airtable
+
+====================================
+1) AIRTABLE AS SOURCE OF TRUTH
+====================================
+
+Use Airtable as the main reference for all Finance Tracker / Balance Track data.
+
+Requirements:
+- Do not rely on disconnected local values
+- Do not calculate values only in frontend without syncing them
+- Do not show old/stale finance data
+- Every finance field shown on the website must match Airtable
+
+If Airtable has a value, the website should reflect it correctly.
+
+====================================
+2) READ + WRITE SYNC
+====================================
+
+The sync must work both ways:
+
+Airtable → Website:
+- If a value changes in Airtable, the website should show the updated value
+
+Website → Airtable:
+- If an admin/finance user edits a value from the website, Airtable should update too
+
+This includes:
+- cost
+- quantity
+- total
+- budget source
+- balance
+- payment status
+- payment type
+- attachments/links if applicable
+
+====================================
+3) COST / TOTAL / BALANCE CALCULATION
+====================================
+
+Audit the finance calculations.
+
+Expected logic:
+- Total = Quantity × Cost
+- Balance should update based on budget and expenses
+- Any calculated value must be consistent between the website and Airtable
+
+Important:
+- If Airtable calculates the value, read it from Airtable
+- If the website calculates the value, write the final value back to Airtable
+- Do not allow the website and Airtable to show different totals
+
+====================================
+4) FIELD MAPPING CHECK
+====================================
+
+Check that website fields are mapped correctly to Airtable fields.
+
+Verify fields such as:
+- Item Name
+- Category
+- Quantity
+- Cost
+- Total
+- Budget Source
+- Budget Amount
+- Balance
+- Payment Type
+- Payment Status
+- Paid From
+- Attachment / Proof Link
+- Initiative ID / Initiative Name
+
+Make sure:
+- every field points to the correct Airtable column
+- no value is being saved to the wrong field
+- no value is being ignored during read/write
+
+====================================
+5) INITIATIVE-SPECIFIC DATA
+====================================
+
+Finance records must be linked to the correct initiative.
+
+Requirements:
+- Finance data for one initiative must not appear in another initiative
+- Use the correct Initiative ID / Initiative Name relation
+- Balance and totals must be calculated per initiative, not globally
+
+====================================
+6) ERROR HANDLING
+====================================
+
+If Airtable sync fails:
+- show a clear error message
+- do not silently fail
+- do not show fake values
+- do not keep unsynced changes without warning
+
+Suggested message:
+"تعذر مزامنة البيانات مع Airtable، يرجى المحاولة مرة أخرى"
+
+====================================
+EXPECTED RESULT
+====================================
+
+After the fix:
+- Airtable is the main source of truth
+- Finance Tracker reads correct values from Airtable
+- Website edits update Airtable
+- Airtable edits reflect on the website
+- Cost, quantity, total, and balance are calculated correctly
+- No mismatch between Airtable and the website
+- Finance data is correctly linked to each initiative
