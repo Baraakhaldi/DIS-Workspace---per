@@ -20,7 +20,7 @@ import {
 import { eq, and, inArray, asc, desc, sql, lt, gte, lte, isNull, or } from "drizzle-orm";
 import { requireUserAuth, lookupUserSession } from "./users";
 import { requireAdminAuth, requireRole, lookupAdminSession } from "./adminAuth";
-import { isAirtableConfigured, pushFinanceEntry, pushFinanceEntriesBulk, listFinanceRows } from "../lib/airtable.js";
+import { isAirtableConfigured, pushFinanceEntry, pushFinanceEntriesBulk, listFinanceRows, deleteFinanceEntry as airtableDeleteFinanceEntry, airtableRowToLocalUpdate } from "../lib/airtable.js";
 
 const router: IRouter = Router();
 
@@ -1150,6 +1150,59 @@ router.patch("/initiative-dashboard/:dashboardId/finance/:entryId", async (req: 
   }
 });
 
+// DELETE finance entry — leader, finance_lead, or admin. Mirrors the deletion
+// to Airtable so the live table stays consistent.
+router.delete("/initiative-dashboard/:dashboardId/finance/:entryId", async (req: AuthedRequest, res: Response) => {
+  const adminSession = lookupAdminSession(req.headers["x-admin-token"]);
+  const userSession = lookupUserSession(req.headers["x-user-token"]);
+  if (!adminSession && !userSession) { res.status(401).json({ error: "Unauthorized" }); return; }
+
+  const dashboardId = Number(req.params.dashboardId);
+  const entryId = Number(req.params.entryId);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0 || !Number.isInteger(entryId) || entryId <= 0) {
+    res.status(400).json({ error: "Invalid id" }); return;
+  }
+
+  try {
+    let actorUserId: number | null = null;
+    if (adminSession) {
+      actorUserId = adminSession.userId;
+    } else {
+      const member = await getDashboardMembership(dashboardId, userSession!.userId);
+      if (!member || (member.role !== "leader" && member.role !== "finance_lead")) {
+        res.status(403).json({ error: "Only leaders, finance leads, or admins can delete finance entries" });
+        return;
+      }
+      if (!await assertNotLocked(dashboardId, res)) return;
+      actorUserId = userSession!.userId;
+    }
+
+    const [existing] = await db.select().from(initiativeFinanceEntriesTable)
+      .where(and(eq(initiativeFinanceEntriesTable.id, entryId), eq(initiativeFinanceEntriesTable.dashboardId, dashboardId)))
+      .limit(1);
+    if (!existing) { res.status(404).json({ error: "Finance entry not found" }); return; }
+
+    await db.delete(initiativeFinanceEntriesTable)
+      .where(and(eq(initiativeFinanceEntriesTable.id, entryId), eq(initiativeFinanceEntriesTable.dashboardId, dashboardId)));
+
+    await db.insert(initiativeLogsTable).values({
+      dashboardId,
+      actorUserId,
+      action: adminSession ? "admin_finance_entry_deleted" : "finance_entry_deleted",
+      category: adminSession ? "admin" : "global",
+      detail: JSON.stringify({ entryId, itemName: existing.itemName }),
+    });
+
+    // Best-effort Airtable mirror — never block the local delete on Airtable.
+    await airtableDeleteFinanceEntry(existing.airtableRecordId);
+
+    res.json({ ok: true });
+  } catch (e) {
+    req.log.error({ err: e }, "[initiative-dashboard DELETE finance]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 // ─── Team Positions ─────────────────────────────────────────────────────────
 
 router.get("/initiative-dashboard/:dashboardId/team", async (req: AuthedRequest, res: Response) => {
@@ -2054,12 +2107,45 @@ router.post("/admin/initiative-dashboards/:dashboardId/finance-sheet/sync", requ
 
     const airtableRows = await listFinanceRows(dashboardId);
 
+    // Reconcile Airtable → DB for editable fields. For each Airtable row that
+    // matches a local entry by Entry ID and dashboard, apply any value
+    // differences back to Postgres so direct Airtable edits flow into the
+    // website. Server-managed fields (approval status, timestamps,
+    // dashboardId, createdByUserId) are never overwritten.
+    const localById = new Map(entries.map(e => [e.id, e]));
+    let pulled = 0;
+    const orphanedAirtableRows: Array<{ recordId: string; entryId: number | null }> = [];
+    for (const row of airtableRows) {
+      if (row.entryId == null) {
+        orphanedAirtableRows.push({ recordId: row.recordId, entryId: null });
+        continue;
+      }
+      const local = localById.get(row.entryId);
+      if (!local) {
+        orphanedAirtableRows.push({ recordId: row.recordId, entryId: row.entryId });
+        continue;
+      }
+      const updates = airtableRowToLocalUpdate(row);
+      const diff: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(updates)) {
+        const localVal = (local as unknown as Record<string, unknown>)[k];
+        if (v !== localVal && !(v == null && localVal == null)) diff[k] = v;
+      }
+      if (Object.keys(diff).length > 0) {
+        diff.updatedAt = new Date();
+        await db.update(initiativeFinanceEntriesTable)
+          .set(diff as Partial<typeof initiativeFinanceEntriesTable.$inferInsert>)
+          .where(eq(initiativeFinanceEntriesTable.id, local.id));
+        pulled += 1;
+      }
+    }
+
     await db.insert(initiativeLogsTable).values({
       dashboardId,
       actorUserId: req.adminUser?.userId ?? null,
       category: "admin",
       action: "admin_finance_airtable_sync",
-      detail: JSON.stringify({ pushed, failed, airtableRowCount: airtableRows.length }),
+      detail: JSON.stringify({ pushed, failed, pulled, airtableRowCount: airtableRows.length, orphaned: orphanedAirtableRows.length }),
     });
 
     res.json({
@@ -2067,7 +2153,9 @@ router.post("/admin/initiative-dashboards/:dashboardId/finance-sheet/sync", requ
       provider: "airtable",
       pushed,
       failed,
+      pulled,
       airtableRowCount: airtableRows.length,
+      orphanedAirtableRows,
       airtableRows: airtableRows.slice(0, 25),
     });
   } catch (e) {

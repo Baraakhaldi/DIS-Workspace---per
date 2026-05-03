@@ -185,6 +185,51 @@ export interface AirtableFinanceRow {
   fields: Record<string, unknown>;
 }
 
+// Maps an Airtable row's editable fields back to the local DB shape.
+// Returns null for fields that should not be touched (server-managed:
+// approvalStatus, dashboardId, createdByUserId, timestamps).
+export function airtableRowToLocalUpdate(row: AirtableFinanceRow): {
+  itemName?: string;
+  category?: string;
+  quantity?: string;
+  cost?: string;
+  total?: string;
+  paymentType?: string;
+  paymentStatus?: string;
+  paidFrom?: string | null;
+  iban?: string | null;
+  recipientName?: string | null;
+  responsiblePerson?: string | null;
+  attachmentUrl?: string | null;
+} {
+  const f = row.fields;
+  const out: Record<string, unknown> = {};
+  const setStr = (k: string, src: string) => {
+    const v = f[src];
+    if (typeof v === "string") out[k] = v;
+    else if (typeof v === "number") out[k] = String(v);
+  };
+  const setNullableStr = (k: string, src: string) => {
+    const v = f[src];
+    if (v === null || v === undefined || v === "") out[k] = null;
+    else if (typeof v === "string") out[k] = v;
+    else if (typeof v === "number") out[k] = String(v);
+  };
+  setStr("itemName", "Item");
+  setStr("category", "Category");
+  setStr("quantity", "Quantity");
+  setStr("cost", "Cost");
+  setStr("total", "Total");
+  setStr("paymentType", "Payment Type");
+  setStr("paymentStatus", "Payment Status");
+  setNullableStr("paidFrom", "Paid From");
+  setNullableStr("iban", "IBAN");
+  setNullableStr("recipientName", "Recipient Name");
+  setNullableStr("responsiblePerson", "Responsible Person");
+  setNullableStr("attachmentUrl", "Attachment URL");
+  return out;
+}
+
 export async function listFinanceRows(dashboardId?: number): Promise<AirtableFinanceRow[]> {
   if (!isAirtableConfigured()) return [];
   const all: AirtableFinanceRow[] = [];

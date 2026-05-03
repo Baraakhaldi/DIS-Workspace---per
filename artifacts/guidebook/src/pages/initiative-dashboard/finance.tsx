@@ -4,6 +4,7 @@ import {
   fetchDashboardFinance,
   createFinanceEntry,
   updateFinanceEntry,
+  deleteFinanceEntry,
   fetchBudgetSources,
   adminSetFinanceSheetUrl,
   adminSyncFinanceSheet,
@@ -252,6 +253,21 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
     e.target.value = "";
   }
 
+  async function handleDelete(entry: ApiFinanceEntry) {
+    const ok = window.confirm(ar
+      ? `هل أنت متأكد من حذف «${entry.itemName}»؟ سيُحذف من جدول Airtable أيضاً.`
+      : `Delete "${entry.itemName}"? This will also remove it from the Airtable sheet.`);
+    if (!ok) return;
+    setUpdatingId(entry.id);
+    try {
+      await deleteFinanceEntry(dashboard.id, entry.id);
+      setEntries(prev => prev.filter(e => e.id !== entry.id));
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : (ar ? "فشل الحذف" : "Delete failed"));
+    }
+    setUpdatingId(null);
+  }
+
   async function handleApprove(entry: ApiFinanceEntry) {
     setUpdatingId(entry.id);
     try {
@@ -427,8 +443,8 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
               </div>
               <div style={{ fontSize: "0.8rem", color: "var(--k-fg-muted)", lineHeight: 1.5 }}>
                 {ar
-                  ? `تم رفع ${syncResult.pushed.toLocaleString()} مدخلات إلى Airtable${syncResult.failed > 0 ? ` (${syncResult.failed} فشلت)` : ""} — ${syncResult.airtableRowCount.toLocaleString()} سجل حالياً في الجدول الحي.`
-                  : `Pushed ${syncResult.pushed.toLocaleString()} entries to Airtable${syncResult.failed > 0 ? ` (${syncResult.failed} failed)` : ""} — ${syncResult.airtableRowCount.toLocaleString()} rows currently in the live table.`}
+                  ? `تم رفع ${syncResult.pushed.toLocaleString()} مدخلات إلى Airtable${syncResult.failed > 0 ? ` (${syncResult.failed} فشلت)` : ""} وسحب ${syncResult.pulled.toLocaleString()} تعديلات من Airtable إلى الموقع — ${syncResult.airtableRowCount.toLocaleString()} سجل حالياً في الجدول الحي${syncResult.orphanedAirtableRows.length > 0 ? ` (${syncResult.orphanedAirtableRows.length} صف في Airtable لا يقابله سجل في الموقع)` : ""}.`
+                  : `Pushed ${syncResult.pushed.toLocaleString()} entries to Airtable${syncResult.failed > 0 ? ` (${syncResult.failed} failed)` : ""} and pulled ${syncResult.pulled.toLocaleString()} edits from Airtable into the website — ${syncResult.airtableRowCount.toLocaleString()} rows currently in the live table${syncResult.orphanedAirtableRows.length > 0 ? ` (${syncResult.orphanedAirtableRows.length} Airtable rows without a matching website entry)` : ""}.`}
               </div>
             </>
           )}
@@ -599,11 +615,19 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
                   <td style={{ padding: "0.7rem 0.85rem", whiteSpace: "nowrap" }}>
                     <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }}>
                       {canManage && (
-                        <button
-                          onClick={() => openEditModal(entry)}
-                          style={{ ...btnBase, padding: "0.3rem 0.6rem", background: "rgba(76,142,247,0.1)", border: "1px solid rgba(76,142,247,0.3)", color: "#4c8ef7", fontSize: "0.74rem", borderRadius: "0.4rem" }}>
-                          {ar ? "تعديل" : "Edit"}
-                        </button>
+                        <>
+                          <button
+                            onClick={() => openEditModal(entry)}
+                            style={{ ...btnBase, padding: "0.3rem 0.6rem", background: "rgba(76,142,247,0.1)", border: "1px solid rgba(76,142,247,0.3)", color: "#4c8ef7", fontSize: "0.74rem", borderRadius: "0.4rem" }}>
+                            {ar ? "تعديل" : "Edit"}
+                          </button>
+                          <button
+                            onClick={() => handleDelete(entry)}
+                            disabled={updatingId === entry.id}
+                            style={{ ...btnBase, padding: "0.3rem 0.6rem", background: "rgba(231,76,60,0.08)", border: "1px solid rgba(231,76,60,0.3)", color: "#e74c3c", fontSize: "0.74rem", borderRadius: "0.4rem", opacity: updatingId === entry.id ? 0.6 : 1 }}>
+                            {ar ? "حذف" : "Delete"}
+                          </button>
+                        </>
                       )}
                       {canApprove && entry.approvalStatus === "pending" && (
                         <>
