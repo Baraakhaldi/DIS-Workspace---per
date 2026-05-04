@@ -23,6 +23,8 @@ import {
   fetchBudgetSources,
   adminCreateBudgetSource,
   adminDeleteBudgetSource,
+  adminSyncFinanceSheet,
+  type FinanceSheetSyncResult,
 } from "@/lib/api";
 import { TRACK_PLACEHOLDER_DATA } from "./placeholder-data";
 
@@ -179,6 +181,11 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
   const [budgetSaving, setBudgetSaving] = useState(false);
   const [budgetMsg, setBudgetMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
+  // ─── Airtable sync ───
+  const [syncing, setSyncing] = useState(false);
+  const [syncResult, setSyncResult] = useState<FinanceSheetSyncResult | null>(null);
+  const [syncError, setSyncError] = useState("");
+
   // ─── Budget sources (Deanship / Sponsorship / Other) ───
   const [sources, setSources] = useState<ApiBudgetSource[]>([]);
   const [sourcesLoading, setSourcesLoading] = useState(true);
@@ -243,6 +250,18 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
   useEffect(() => { loadFinance(); loadLogs(); loadSources(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [dashboard.id]);
 
   // ─── Handlers (lifecycle + budget sources) ───
+  async function handleSyncAirtable() {
+    setSyncing(true); setSyncError(""); setSyncResult(null);
+    try {
+      const result = await adminSyncFinanceSheet(dashboard.id);
+      setSyncResult(result);
+    } catch (e) {
+      setSyncError(e instanceof Error ? e.message : (ar ? "تعذّر المزامنة" : "Sync failed"));
+    } finally {
+      setSyncing(false);
+    }
+  }
+
   async function handleLifecycleSave(next: EventLifecycleStage) {
     if (next === lifecycle) return;
     setLifecycleSaving(true);
@@ -925,6 +944,40 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
             </span>
           )}
         </div>
+      </div>
+
+      {/* Airtable Finance Sync */}
+      <div style={card}>
+        <div style={sectionTitle}>
+          <span>🔄</span>
+          {ar ? "مزامنة المالية مع Airtable" : "Sync Finance with Airtable"}
+        </div>
+        <p style={{ fontSize: "0.78rem", color: "var(--k-fg-faint)", margin: "0 0 0.85rem" }}>
+          {ar
+            ? "اضغط لمزامنة جميع بنود المالية مع جدول Airtable. يتم رفع البيانات من الموقع إلى Airtable وسحب أي تعديلات تمت على Airtable."
+            : "Push all finance entries to Airtable and pull back any edits made directly in Airtable."}
+        </p>
+        <div style={{ display: "flex", gap: "0.75rem", alignItems: "center", flexWrap: "wrap" }}>
+          <button
+            onClick={handleSyncAirtable}
+            disabled={syncing}
+            style={{ ...btnBase, padding: "0.55rem 1.2rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", color: "var(--k-teal)", fontSize: "0.82rem", opacity: syncing ? 0.6 : 1 }}
+          >
+            {syncing ? (ar ? "جاري المزامنة…" : "Syncing…") : (ar ? "🔄 مزامنة مع Airtable" : "🔄 Sync with Airtable")}
+          </button>
+          {syncError && (
+            <span style={{ fontSize: "0.78rem", color: "var(--k-c-orange)" }}>{syncError}</span>
+          )}
+        </div>
+        {syncResult && (
+          <div style={{ marginTop: "0.75rem", padding: "0.75rem 1rem", background: "rgba(39,174,96,0.08)", border: "1px solid rgba(39,174,96,0.3)", borderRadius: "0.6rem", fontSize: "0.8rem", color: "var(--k-fg-muted)", lineHeight: 1.55, position: "relative" }}>
+            <button onClick={() => setSyncResult(null)} style={{ position: "absolute", top: "0.35rem", insetInlineEnd: "0.5rem", background: "transparent", border: "none", cursor: "pointer", color: "var(--k-fg-muted)", fontSize: "0.9rem" }}>✕</button>
+            <div style={{ fontWeight: 700, color: "#27ae60", marginBottom: "0.3rem" }}>✅ {ar ? "تمت المزامنة" : "Sync complete"}</div>
+            {ar
+              ? `رُفع ${syncResult.pushed} مدخل إلى Airtable${syncResult.failed > 0 ? ` (${syncResult.failed} فشلت)` : ""} — سُحب ${syncResult.pulled} تعديل من Airtable — ${syncResult.airtableRowCount} سجل في الجدول الحي.`
+              : `Pushed ${syncResult.pushed} entries to Airtable${syncResult.failed > 0 ? ` (${syncResult.failed} failed)` : ""} — pulled ${syncResult.pulled} edits from Airtable — ${syncResult.airtableRowCount} rows in the live table.`}
+          </div>
+        )}
       </div>
 
       {/* Add official alert */}
