@@ -6,8 +6,7 @@ import {
   updateFinanceEntry,
   deleteFinanceEntry,
   fetchBudgetSources,
-  adminSyncFinanceSheet,
-  type FinanceSheetSyncResult,
+  adminSetFinanceSheetUrl,
 } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { useUpload } from "@workspace/object-storage-web";
@@ -132,10 +131,9 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
 
   const [updatingId, setUpdatingId] = useState<number | null>(null);
 
-
-  const [syncing, setSyncing] = useState(false);
-  const [syncResult, setSyncResult] = useState<FinanceSheetSyncResult | null>(null);
-  const [syncError, setSyncError] = useState("");
+  const [editingSheetUrl, setEditingSheetUrl] = useState(false);
+  const [sheetUrlInput, setSheetUrlInput] = useState(dashboard.financeSheetUrl ?? "");
+  const [sheetUrlSaving, setSheetUrlSaving] = useState(false);
 
   const canManage = canManageFinance(userRole);
   const canApprove = canApproveFinance(userRole);
@@ -291,6 +289,18 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
     setRejectSubmitting(false);
   }
 
+  async function handleSaveSheetUrl() {
+    setSheetUrlSaving(true);
+    try {
+      await adminSetFinanceSheetUrl(dashboard.id, sheetUrlInput.trim() || null);
+      setEditingSheetUrl(false);
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : (ar ? "فشل حفظ الرابط" : "Save failed"));
+    } finally {
+      setSheetUrlSaving(false);
+    }
+  }
+
   function openAddModal() {
     setEditingId(null);
     setForm(emptyForm());
@@ -303,18 +313,6 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
     setForm(fromEntry(entry));
     setFormError("");
     setShowAddModal(true);
-  }
-
-  async function handleSyncSheet() {
-    setSyncing(true); setSyncError(""); setSyncResult(null);
-    try {
-      const result = await adminSyncFinanceSheet(dashboard.id);
-      setSyncResult(result);
-    } catch (e) {
-      setSyncError(e instanceof Error ? e.message : (ar ? "تعذّر المزامنة" : "Sync failed"));
-    } finally {
-      setSyncing(false);
-    }
   }
 
   const categoryLabel = (key: string) => {
@@ -365,7 +363,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem" }}>
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem" }}>
         <div>
           <div style={{ fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.08em", color: "var(--k-teal)", textTransform: "uppercase", marginBottom: "0.25rem" }}>
             {ar ? "إدارة المالية" : "Finance Tracker"}
@@ -374,61 +372,53 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
             {ar ? "ميزانية المبادرة وبنود الصرف" : "Initiative Budget & Expenses"}
           </h2>
         </div>
-        <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap" }}>
-          {canEditSheet && (
-            <button onClick={handleSyncSheet} disabled={syncing}
-              style={{ ...btnBase, padding: "0.55rem 0.95rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", color: "var(--k-teal)", fontSize: "0.8rem", opacity: syncing ? 0.6 : 1 }}>
-              {syncing ? (ar ? "جاري المزامنة…" : "Syncing…") : (ar ? "🔄 مزامنة مع Airtable" : "🔄 Sync with Airtable")}
-            </button>
-          )}
-          {canManage && (
-            <button onClick={openAddModal}
-              style={{ ...btnBase, padding: "0.6rem 1.2rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", color: "var(--k-teal)", fontSize: "0.88rem" }}>
-              + {ar ? "إضافة بند" : "Add Entry"}
-            </button>
-          )}
-        </div>
-      </div>
-
-      {(syncResult || syncError) && (
-        <div style={{ background: syncError ? "var(--k-c-orange-bg)" : "rgba(39,174,96,0.08)", border: `1px solid ${syncError ? "var(--k-c-orange-border)" : "rgba(39,174,96,0.4)"}`, borderRadius: "0.7rem", padding: "0.85rem 1.1rem", display: "flex", flexDirection: "column", gap: "0.5rem", position: "relative" }}>
-          <button onClick={() => { setSyncResult(null); setSyncError(""); }} style={{ position: "absolute", top: "0.4rem", insetInlineEnd: "0.6rem", background: "transparent", border: "none", cursor: "pointer", color: "var(--k-fg-muted)", fontSize: "1rem" }}>✕</button>
-          {syncError ? (
-            <div style={{ fontSize: "0.85rem", color: "var(--k-c-orange)" }}>{syncError}</div>
-          ) : syncResult && (
-            <>
-              <div style={{ fontSize: "0.85rem", fontWeight: 700, color: "#27ae60" }}>
-                ✅ {ar ? "تمت المزامنة مع Airtable" : "Synced with Airtable"}
-              </div>
-              <div style={{ fontSize: "0.8rem", color: "var(--k-fg-muted)", lineHeight: 1.5 }}>
-                {ar
-                  ? `تم رفع ${syncResult.pushed.toLocaleString()} مدخلات إلى Airtable${syncResult.failed > 0 ? ` (${syncResult.failed} فشلت)` : ""} وسحب ${syncResult.pulled.toLocaleString()} تعديلات من Airtable إلى الموقع — ${syncResult.airtableRowCount.toLocaleString()} سجل حالياً في الجدول الحي${syncResult.orphanedAirtableRows.length > 0 ? ` (${syncResult.orphanedAirtableRows.length} صف في Airtable لا يقابله سجل في الموقع)` : ""}.`
-                  : `Pushed ${syncResult.pushed.toLocaleString()} entries to Airtable${syncResult.failed > 0 ? ` (${syncResult.failed} failed)` : ""} and pulled ${syncResult.pulled.toLocaleString()} edits from Airtable into the website — ${syncResult.airtableRowCount.toLocaleString()} rows currently in the live table${syncResult.orphanedAirtableRows.length > 0 ? ` (${syncResult.orphanedAirtableRows.length} Airtable rows without a matching website entry)` : ""}.`}
-              </div>
-            </>
-          )}
-        </div>
-      )}
-
-      {/* Admin hint about Airtable grouping */}
-      {canEditSheet && (
-        <div style={{ background: "rgba(76,142,247,0.08)", border: "1px solid rgba(76,142,247,0.3)", borderRadius: "0.7rem", padding: "0.7rem 1rem", display: "flex", gap: "0.6rem", alignItems: "flex-start", fontSize: "0.78rem", color: "var(--k-fg-muted)", lineHeight: 1.55 }}>
-          <span style={{ fontSize: "1rem", lineHeight: 1 }}>💡</span>
-          <div>
-            {ar
-              ? "في جدول Airtable «Initiative Finance Tracker»، اضغط على «Group» واختر «Initiative Name» لعرض كل مبادرة في كتلة قابلة للطي مستقلة."
-              : "In the Airtable 'Initiative Finance Tracker' table, click 'Group' → 'Initiative Name' to see each initiative as its own collapsible block."}
+        <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", alignItems: ar ? "flex-start" : "flex-end" }}>
+          <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap" }}>
+            {/* Open Finance Sheet button */}
+            {dashboard.financeSheetUrl ? (
+              <a href={dashboard.financeSheetUrl} target="_blank" rel="noopener noreferrer"
+                style={{ ...btnBase, padding: "0.6rem 1.2rem", background: "rgba(39,174,96,0.10)", border: "1px solid rgba(39,174,96,0.35)", color: "#27ae60", fontSize: "0.88rem", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
+                📊 {ar ? "فتح ملف المالية" : "Open Finance Sheet"}
+              </a>
+            ) : (
+              <button disabled title={ar ? "لم يتم ربط ملف مالية بعد" : "No finance sheet linked yet"}
+                style={{ ...btnBase, padding: "0.6rem 1.2rem", background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", color: "var(--k-fg-faint)", fontSize: "0.88rem", cursor: "default", opacity: 0.6 }}>
+                📊 {ar ? "فتح ملف المالية" : "Open Finance Sheet"}
+              </button>
+            )}
+            {canManage && (
+              <button onClick={openAddModal}
+                style={{ ...btnBase, padding: "0.6rem 1.2rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", color: "var(--k-teal)", fontSize: "0.88rem" }}>
+                + {ar ? "إضافة بند" : "Add Entry"}
+              </button>
+            )}
           </div>
-        </div>
-      )}
-
-      {/* Warning banner about digital + physical invoice copies */}
-      <div style={{ background: "rgba(243,156,18,0.08)", border: "1px solid rgba(243,156,18,0.35)", borderRadius: "0.7rem", padding: "0.85rem 1.1rem", display: "flex", gap: "0.7rem", alignItems: "flex-start" }}>
-        <span style={{ fontSize: "1.15rem", lineHeight: 1 }}>⚠️</span>
-        <div style={{ fontSize: "0.85rem", color: "var(--k-fg)", lineHeight: 1.55 }}>
-          {ar
-            ? "تنبيه: يجب الاحتفاظ بنسختين من كل فاتورة — نسخة رقمية يتم رفعها هنا، ونسخة ورقية تُسلَّم لقائد المبادرة في موعد أقصاه أسبوع من تاريخ الصرف."
-            : "Important: Every invoice requires two copies — a digital copy uploaded here, and a physical copy delivered to the initiative leader within one week of the expense."}
+          {/* Admin: edit sheet URL inline */}
+          {canEditSheet && (
+            editingSheetUrl ? (
+              <div style={{ display: "flex", gap: "0.4rem", alignItems: "center", flexWrap: "wrap" }}>
+                <input
+                  value={sheetUrlInput}
+                  onChange={e => setSheetUrlInput(e.target.value)}
+                  placeholder="https://docs.google.com/spreadsheets/…"
+                  style={{ padding: "0.38rem 0.65rem", border: "1px solid var(--k-border)", borderRadius: "0.45rem", background: "var(--k-bg)", color: "var(--k-fg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.8rem", width: 280, outline: "none" }}
+                />
+                <button onClick={handleSaveSheetUrl} disabled={sheetUrlSaving}
+                  style={{ ...btnBase, padding: "0.38rem 0.75rem", background: "var(--k-teal)", color: "#fff", fontSize: "0.78rem", opacity: sheetUrlSaving ? 0.7 : 1 }}>
+                  {sheetUrlSaving ? (ar ? "جاري الحفظ…" : "Saving…") : (ar ? "حفظ" : "Save")}
+                </button>
+                <button onClick={() => { setEditingSheetUrl(false); setSheetUrlInput(dashboard.financeSheetUrl ?? ""); }}
+                  style={{ ...btnBase, padding: "0.38rem 0.65rem", background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", color: "var(--k-fg-muted)", fontSize: "0.78rem" }}>
+                  {ar ? "إلغاء" : "Cancel"}
+                </button>
+              </div>
+            ) : (
+              <button onClick={() => setEditingSheetUrl(true)}
+                style={{ ...btnBase, padding: "0.3rem 0.75rem", background: "transparent", border: "1px solid var(--k-divider)", color: "var(--k-fg-muted)", fontSize: "0.75rem" }}>
+                ✏️ {ar ? "تعديل رابط ملف المالية" : "Edit Sheet URL"}
+              </button>
+            )
+          )}
         </div>
       </div>
 
@@ -508,6 +498,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
                 ar ? "مدفوع من" : "Paid From",
                 ar ? "تفاصيل الدفع" : "Payment Details",
                 ar ? "المرفق" : "Attachment",
+                ar ? "آخر تحديث" : "Updated At",
                 ar ? "حالة الموافقة" : "Approval",
                 ar ? "إجراءات" : "Actions",
               ].map(h => (
@@ -520,7 +511,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
           <tbody>
             {entries.length === 0 ? (
               <tr>
-                <td colSpan={12} style={{ padding: "2.5rem", textAlign: "center", color: "var(--k-fg-muted)", fontSize: "0.9rem" }}>
+                <td colSpan={13} style={{ padding: "2.5rem", textAlign: "center", color: "var(--k-fg-muted)", fontSize: "0.9rem" }}>
                   {ar ? "لا توجد بنود مالية بعد" : "No finance entries yet"}
                 </td>
               </tr>
@@ -572,6 +563,9 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
                         {ar ? "عرض" : "View"}
                       </a>
                     ) : <span style={{ color: "var(--k-fg-faint)", fontSize: "0.82rem" }}>—</span>}
+                  </td>
+                  <td style={{ padding: "0.7rem 0.85rem", whiteSpace: "nowrap", fontSize: "0.76rem", color: "var(--k-fg-faint)" }}>
+                    {entry.updatedAt ? new Date(entry.updatedAt).toLocaleDateString(ar ? "ar-SA" : "en-US", { month: "short", day: "numeric", year: "2-digit" }) : "—"}
                   </td>
                   <td style={{ padding: "0.7rem 0.85rem", whiteSpace: "nowrap" }}>
                     <span style={{ fontSize: "0.72rem", fontWeight: 600, padding: "0.2rem 0.55rem", borderRadius: "999px", background: ap.bg, color: ap.color }}>
@@ -631,6 +625,15 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
             <h3 style={{ margin: 0, fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800, color: "var(--k-fg)", fontSize: "1.15rem" }}>
               {editingId !== null ? (ar ? "تعديل بند مالي" : "Edit Finance Entry") : (ar ? "إضافة بند مالي" : "Add Finance Entry")}
             </h3>
+
+            <div style={{ background: "rgba(243,156,18,0.08)", border: "1px solid rgba(243,156,18,0.35)", borderRadius: "0.65rem", padding: "0.75rem 1rem", display: "flex", gap: "0.6rem", alignItems: "flex-start" }}>
+              <span style={{ fontSize: "1.05rem", lineHeight: 1 }}>⚠️</span>
+              <div style={{ fontSize: "0.82rem", color: "var(--k-fg)", lineHeight: 1.55 }}>
+                {ar
+                  ? "تنبيه: يجب الاحتفاظ بنسختين من كل فاتورة — نسخة رقمية يتم رفعها هنا، ونسخة ورقية تُسلَّم لقائد المبادرة في موعد أقصاه أسبوع من تاريخ الصرف."
+                  : "Important: Every invoice requires two copies — a digital copy uploaded here, and a physical copy delivered to the initiative leader within one week of the expense."}
+              </div>
+            </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
               <div style={{ gridColumn: "1/-1" }}>
