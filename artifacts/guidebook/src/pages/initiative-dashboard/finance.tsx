@@ -111,7 +111,7 @@ const fromEntry = (e: ApiFinanceEntry): EntryFormState => ({
   attachmentUrl: e.attachmentUrl ?? "",
 });
 
-type SortBy = "date" | "total" | "category" | "status";
+type SortBy = "date" | "amount" | "total" | "category" | "status";
 type GroupBy = "" | "category" | "paymentType" | "approvalStatus";
 
 export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
@@ -149,10 +149,12 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
   const [sheetUrlMsg, setSheetUrlMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   // Filter / group / sort
+  const [filterExpanded, setFilterExpanded] = useState(false);
   const [filterCategory, setFilterCategory] = useState("");
   const [filterPaymentType, setFilterPaymentType] = useState("");
   const [filterPaymentStatus, setFilterPaymentStatus] = useState("");
   const [filterApprovalStatus, setFilterApprovalStatus] = useState("");
+  const [filterResponsiblePerson, setFilterResponsiblePerson] = useState("");
   const [groupBy, setGroupBy] = useState<GroupBy>("");
   const [sortBy, setSortBy] = useState<SortBy>("date");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
@@ -212,6 +214,13 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
     return map;
   }, [entries]);
 
+  // Unique responsible persons for filter dropdown
+  const responsiblePersonOptions = useMemo(() => {
+    const set = new Set<string>();
+    entries.forEach(e => { if (e.responsiblePerson) set.add(e.responsiblePerson); });
+    return [...set].sort();
+  }, [entries]);
+
   // Filtered + sorted entries
   const displayEntries = useMemo(() => {
     let filtered = entries.filter(e => {
@@ -223,18 +232,20 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
         if (filterPaymentStatus === "not_paid" && isPaid) return false;
       }
       if (filterApprovalStatus && e.approvalStatus !== filterApprovalStatus) return false;
+      if (filterResponsiblePerson && e.responsiblePerson !== filterResponsiblePerson) return false;
       return true;
     });
     filtered = [...filtered].sort((a, b) => {
       let cmp = 0;
       if (sortBy === "date") cmp = (a.createdAt ?? "").localeCompare(b.createdAt ?? "");
+      else if (sortBy === "amount") cmp = (parseFloat(a.cost ?? "0") || 0) - (parseFloat(b.cost ?? "0") || 0);
       else if (sortBy === "total") cmp = (parseFloat(a.total ?? "0") || 0) - (parseFloat(b.total ?? "0") || 0);
       else if (sortBy === "category") cmp = a.category.localeCompare(b.category);
       else if (sortBy === "status") cmp = (a.approvalStatus ?? "").localeCompare(b.approvalStatus ?? "");
       return sortDir === "desc" ? -cmp : cmp;
     });
     return filtered;
-  }, [entries, filterCategory, filterPaymentType, filterPaymentStatus, filterApprovalStatus, sortBy, sortDir]);
+  }, [entries, filterCategory, filterPaymentType, filterPaymentStatus, filterApprovalStatus, filterResponsiblePerson, sortBy, sortDir]);
 
   function validateForm(f: EntryFormState): string | null {
     if (!f.itemName.trim()) return ar ? "اسم البند مطلوب" : "Item name is required";
@@ -643,7 +654,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
           </div>
         ) : (
           <>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "0.55rem", marginBottom: "0.75rem" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "0.55rem", marginBottom: "0.75rem" }}>
               {sources.map(src => {
                 const meta = SOURCE_TYPE_META[src.sourceType] ?? SOURCE_TYPE_META.other;
                 const amt = parseFloat(src.amount) || 0;
@@ -709,65 +720,92 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
         )}
       </div>
 
-      {/* ── Filter / Group / Sort Toolbar ── */}
-      <div style={{ display: "flex", gap: "0.45rem", flexWrap: "wrap", alignItems: "center", padding: "0.6rem 0.85rem", background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", borderRadius: "0.75rem" }}>
-        <span style={{ fontSize: "0.7rem", fontWeight: 700, color: "var(--k-fg-muted)", whiteSpace: "nowrap" }}>{ar ? "تصفية:" : "Filter:"}</span>
-        <select value={filterCategory} onChange={e => setFilterCategory(e.target.value)} style={selectSm}>
-          <option value="">{ar ? "جميع الفئات" : "All Categories"}</option>
-          {CATEGORY_TRACKS.map(c => <option key={c.key} value={c.key}>{ar ? c.ar : c.en}</option>)}
-        </select>
-        <select value={filterPaymentType} onChange={e => setFilterPaymentType(e.target.value)} style={selectSm}>
-          <option value="">{ar ? "نوع الدفع" : "Payment Type"}</option>
-          {(Object.keys(PAYMENT_TYPE_META) as PaymentTypeKey[]).map(k => (
-            <option key={k} value={k}>{ar ? PAYMENT_TYPE_META[k].ar : PAYMENT_TYPE_META[k].en}</option>
-          ))}
-        </select>
-        <select value={filterPaymentStatus} onChange={e => setFilterPaymentStatus(e.target.value)} style={selectSm}>
-          <option value="">{ar ? "حالة الدفع" : "Payment Status"}</option>
-          <option value="paid">{ar ? "مدفوع" : "Paid"}</option>
-          <option value="not_paid">{ar ? "غير مدفوع" : "Not Paid"}</option>
-        </select>
-        <select value={filterApprovalStatus} onChange={e => setFilterApprovalStatus(e.target.value)} style={selectSm}>
-          <option value="">{ar ? "حالة الموافقة" : "Approval"}</option>
-          <option value="pending">{ar ? "قيد المراجعة" : "Pending"}</option>
-          <option value="approved">{ar ? "مقبول" : "Approved"}</option>
-          <option value="rejected">{ar ? "مرفوض" : "Rejected"}</option>
-        </select>
+      {/* ── Filter / Group / Sort Toolbar (collapsible) ── */}
+      {(() => {
+        const hasActiveFilters = !!(filterCategory || filterPaymentType || filterPaymentStatus || filterApprovalStatus || filterResponsiblePerson);
+        return (
+          <div style={{ background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", borderRadius: "0.75rem", overflow: "hidden" }}>
+            {/* Toolbar header / toggle row */}
+            <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", padding: "0.55rem 0.85rem", cursor: "pointer" }} onClick={() => setFilterExpanded(x => !x)}>
+              <button style={{ ...btnBase, padding: "0.22rem 0.6rem", background: "none", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.72rem", borderRadius: "0.4rem" }}>
+                {filterExpanded ? (ar ? "▲ إخفاء" : "▲ Hide") : (ar ? "▼ فلترة وترتيب" : "▼ Filter & Sort")}
+              </button>
+              {hasActiveFilters && (
+                <span style={{ fontSize: "0.68rem", fontWeight: 700, padding: "0.12rem 0.5rem", borderRadius: "999px", background: "rgba(76,142,247,0.12)", color: "#4c8ef7" }}>
+                  {ar ? "فلتر نشط" : "Active filters"}
+                </span>
+              )}
+              <span style={{ marginInlineStart: "auto", fontSize: "0.72rem", color: "var(--k-fg-faint)" }}>
+                {displayEntries.length !== entries.length
+                  ? (ar ? `${displayEntries.length} من ${entries.length} بند` : `${displayEntries.length} of ${entries.length} entries`)
+                  : (ar ? `${entries.length} بند` : `${entries.length} entries`)}
+              </span>
+            </div>
 
-        <span style={{ fontSize: "0.7rem", fontWeight: 700, color: "var(--k-fg-muted)", whiteSpace: "nowrap", marginInlineStart: "0.4rem" }}>{ar ? "ترتيب:" : "Sort:"}</span>
-        <select value={sortBy} onChange={e => setSortBy(e.target.value as SortBy)} style={selectSm}>
-          <option value="date">{ar ? "التاريخ" : "Date"}</option>
-          <option value="total">{ar ? "الإجمالي" : "Total"}</option>
-          <option value="category">{ar ? "الفئة" : "Category"}</option>
-          <option value="status">{ar ? "الحالة" : "Status"}</option>
-        </select>
-        <button onClick={() => setSortDir(d => d === "asc" ? "desc" : "asc")}
-          style={{ ...btnBase, padding: "0.28rem 0.55rem", background: "var(--k-bg)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.8rem", borderRadius: "0.4rem" }}>
-          {sortDir === "asc" ? "↑" : "↓"}
-        </button>
+            {filterExpanded && (
+              <div style={{ borderTop: "1px solid var(--k-divider)", padding: "0.65rem 0.85rem", display: "flex", gap: "0.45rem", flexWrap: "wrap", alignItems: "center" }}>
+                <span style={{ fontSize: "0.7rem", fontWeight: 700, color: "var(--k-fg-muted)", whiteSpace: "nowrap" }}>{ar ? "تصفية:" : "Filter:"}</span>
+                <select value={filterCategory} onChange={e => setFilterCategory(e.target.value)} style={selectSm}>
+                  <option value="">{ar ? "جميع الفئات" : "All Categories"}</option>
+                  {CATEGORY_TRACKS.map(c => <option key={c.key} value={c.key}>{ar ? c.ar : c.en}</option>)}
+                </select>
+                <select value={filterPaymentType} onChange={e => setFilterPaymentType(e.target.value)} style={selectSm}>
+                  <option value="">{ar ? "نوع الدفع" : "Payment Type"}</option>
+                  {(Object.keys(PAYMENT_TYPE_META) as PaymentTypeKey[]).map(k => (
+                    <option key={k} value={k}>{ar ? PAYMENT_TYPE_META[k].ar : PAYMENT_TYPE_META[k].en}</option>
+                  ))}
+                </select>
+                <select value={filterPaymentStatus} onChange={e => setFilterPaymentStatus(e.target.value)} style={selectSm}>
+                  <option value="">{ar ? "حالة الدفع" : "Payment Status"}</option>
+                  <option value="paid">{ar ? "مدفوع" : "Paid"}</option>
+                  <option value="not_paid">{ar ? "غير مدفوع" : "Not Paid"}</option>
+                </select>
+                <select value={filterApprovalStatus} onChange={e => setFilterApprovalStatus(e.target.value)} style={selectSm}>
+                  <option value="">{ar ? "حالة الموافقة" : "Approval"}</option>
+                  <option value="pending">{ar ? "قيد المراجعة" : "Pending"}</option>
+                  <option value="approved">{ar ? "مقبول" : "Approved"}</option>
+                  <option value="rejected">{ar ? "مرفوض" : "Rejected"}</option>
+                </select>
+                {responsiblePersonOptions.length > 0 && (
+                  <select value={filterResponsiblePerson} onChange={e => setFilterResponsiblePerson(e.target.value)} style={selectSm}>
+                    <option value="">{ar ? "المسؤول" : "Responsible Person"}</option>
+                    {responsiblePersonOptions.map(p => <option key={p} value={p}>{p}</option>)}
+                  </select>
+                )}
 
-        <span style={{ fontSize: "0.7rem", fontWeight: 700, color: "var(--k-fg-muted)", whiteSpace: "nowrap", marginInlineStart: "0.4rem" }}>{ar ? "تجميع:" : "Group:"}</span>
-        <select value={groupBy} onChange={e => setGroupBy(e.target.value as GroupBy)} style={selectSm}>
-          <option value="">{ar ? "بلا تجميع" : "None"}</option>
-          <option value="category">{ar ? "الفئة" : "Category"}</option>
-          <option value="paymentType">{ar ? "نوع الدفع" : "Payment Type"}</option>
-          <option value="approvalStatus">{ar ? "حالة الموافقة" : "Approval"}</option>
-        </select>
+                <span style={{ fontSize: "0.7rem", fontWeight: 700, color: "var(--k-fg-muted)", whiteSpace: "nowrap", marginInlineStart: "0.4rem" }}>{ar ? "ترتيب:" : "Sort:"}</span>
+                <select value={sortBy} onChange={e => setSortBy(e.target.value as SortBy)} style={selectSm}>
+                  <option value="date">{ar ? "التاريخ" : "Date"}</option>
+                  <option value="amount">{ar ? "تكلفة الوحدة" : "Unit Amount"}</option>
+                  <option value="total">{ar ? "الإجمالي" : "Total"}</option>
+                  <option value="category">{ar ? "الفئة" : "Category"}</option>
+                  <option value="status">{ar ? "الحالة" : "Status"}</option>
+                </select>
+                <button onClick={() => setSortDir(d => d === "asc" ? "desc" : "asc")}
+                  style={{ ...btnBase, padding: "0.28rem 0.55rem", background: "var(--k-bg)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.8rem", borderRadius: "0.4rem" }}>
+                  {sortDir === "asc" ? "↑" : "↓"}
+                </button>
 
-        {(filterCategory || filterPaymentType || filterPaymentStatus || filterApprovalStatus) && (
-          <button
-            onClick={() => { setFilterCategory(""); setFilterPaymentType(""); setFilterPaymentStatus(""); setFilterApprovalStatus(""); }}
-            style={{ ...btnBase, padding: "0.28rem 0.6rem", background: "rgba(231,76,60,0.08)", border: "1px solid rgba(231,76,60,0.3)", color: "#e74c3c", fontSize: "0.72rem", borderRadius: "0.4rem" }}>
-            {ar ? "× مسح الفلاتر" : "× Clear filters"}
-          </button>
-        )}
+                <span style={{ fontSize: "0.7rem", fontWeight: 700, color: "var(--k-fg-muted)", whiteSpace: "nowrap", marginInlineStart: "0.4rem" }}>{ar ? "تجميع:" : "Group:"}</span>
+                <select value={groupBy} onChange={e => setGroupBy(e.target.value as GroupBy)} style={selectSm}>
+                  <option value="">{ar ? "بلا تجميع" : "None"}</option>
+                  <option value="category">{ar ? "الفئة" : "Category"}</option>
+                  <option value="paymentType">{ar ? "نوع الدفع" : "Payment Type"}</option>
+                  <option value="approvalStatus">{ar ? "حالة الموافقة" : "Approval"}</option>
+                </select>
 
-        <span style={{ marginInlineStart: "auto", fontSize: "0.72rem", color: "var(--k-fg-faint)" }}>
-          {displayEntries.length !== entries.length
-            ? (ar ? `${displayEntries.length} من ${entries.length} بند` : `${displayEntries.length} of ${entries.length} entries`)
-            : (ar ? `${entries.length} بند` : `${entries.length} entries`)}
-        </span>
-      </div>
+                {hasActiveFilters && (
+                  <button
+                    onClick={() => { setFilterCategory(""); setFilterPaymentType(""); setFilterPaymentStatus(""); setFilterApprovalStatus(""); setFilterResponsiblePerson(""); }}
+                    style={{ ...btnBase, padding: "0.28rem 0.6rem", background: "rgba(231,76,60,0.08)", border: "1px solid rgba(231,76,60,0.3)", color: "#e74c3c", fontSize: "0.72rem", borderRadius: "0.4rem" }}>
+                    {ar ? "× مسح الفلاتر" : "× Clear filters"}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* ── Finance Entries Table ── */}
       <div style={{ overflowX: "auto", borderRadius: "0.875rem", border: "1px solid var(--k-divider)" }}>
