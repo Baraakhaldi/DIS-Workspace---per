@@ -5,6 +5,7 @@ import type {
   ApiFinanceEntry,
   ApiInitiativeLog,
   ApiBudgetSource,
+  BudgetCategoryDistribution,
   EventLifecycleStage,
 } from "@/lib/api";
 import {
@@ -22,6 +23,8 @@ import {
   adminSetEventLifecycle,
   fetchBudgetSources,
   adminCreateBudgetSource,
+  adminApproveBudgetSource,
+  adminRejectBudgetSource,
   adminDeleteBudgetSource,
   adminSyncFinanceSheet,
   type FinanceSheetSyncResult,
@@ -39,6 +42,23 @@ const BUDGET_SOURCE_TYPES: { value: ApiBudgetSource["sourceType"]; ar: string; e
   { value: "sponsorship", ar: "راعٍ",      en: "Sponsorship", color: "#e87c3e" },
   { value: "other",       ar: "أخرى",      en: "Other",       color: "#9b59b6" },
 ];
+
+const BUDGET_DIST_CATEGORIES: { key: string; ar: string; en: string }[] = [
+  { key: "marketing",     ar: "التسويق",     en: "Marketing" },
+  { key: "operations",    ar: "العمليات",    en: "Operations" },
+  { key: "logistics",     ar: "اللوجستيات",  en: "Logistics" },
+  { key: "finance",       ar: "المالية",     en: "Finance" },
+  { key: "tech",          ar: "التقنية",     en: "Tech" },
+  { key: "event_design",  ar: "تصميم الحدث", en: "Event Design" },
+  { key: "pr",            ar: "العلاقات العامة", en: "PR" },
+  { key: "other",         ar: "أخرى",        en: "Other" },
+];
+
+const APPROVAL_STATUS_META: Record<string, { ar: string; en: string; bg: string; color: string }> = {
+  pending:  { ar: "قيد المراجعة", en: "Pending",  bg: "rgba(243,156,18,0.12)",  color: "#f39c12" },
+  approved: { ar: "معتمد",        en: "Approved", bg: "rgba(39,174,96,0.12)",   color: "#27ae60" },
+  rejected: { ar: "مرفوض",        en: "Rejected", bg: "rgba(231,76,60,0.12)",   color: "#e74c3c" },
+};
 
 interface AdminSectionProps {
   dashboard: ApiInitiativeDashboard;
@@ -196,6 +216,16 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
   const [srcMsg, setSrcMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [srcDeletingId, setSrcDeletingId] = useState<number | null>(null);
 
+  // Category distribution for the add-source form
+  const [showDistForm, setShowDistForm] = useState(false);
+  const [distAmounts, setDistAmounts] = useState<Record<string, string>>({});
+
+  // Per-source approval UI state
+  const [srcApprovingId, setSrcApprovingId] = useState<number | null>(null);
+  const [srcRejectingId, setSrcRejectingId] = useState<number | null>(null);
+  const [srcRejectReasons, setSrcRejectReasons] = useState<Record<number, string>>({});
+  const [srcShowRejectInput, setSrcShowRejectInput] = useState<Record<number, boolean>>({});
+
   // ─── Add official alert ───
   const [alertAr, setAlertAr] = useState("");
   const [alertEn, setAlertEn] = useState("");
@@ -288,12 +318,27 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
       setTimeout(() => setSrcMsg(null), 3500);
       return;
     }
+    // Build category distributions from form
+    const catDist: BudgetCategoryDistribution[] = BUDGET_DIST_CATEGORIES
+      .map(c => ({ category: c.key, amount: Number(distAmounts[c.key] || 0) }))
+      .filter(d => d.amount > 0);
+    const distTotal = catDist.reduce((s, d) => s + d.amount, 0);
+    if (catDist.length > 0 && distTotal > Number(amt) + 0.01) {
+      setSrcMsg({ type: "err", text: ar ? "مجموع التوزيع يتجاوز المبلغ الإجمالي" : "Distribution total exceeds source amount" });
+      setTimeout(() => setSrcMsg(null), 3500);
+      return;
+    }
     setSrcSaving(true);
     setSrcMsg(null);
     try {
-      const created = await adminCreateBudgetSource(dashboard.id, { sourceType: srcType, sourceName: srcName.trim(), amount: amt });
+      const created = await adminCreateBudgetSource(dashboard.id, {
+        sourceType: srcType,
+        sourceName: srcName.trim(),
+        amount: amt,
+        ...(catDist.length > 0 ? { categoryDistributions: catDist } : {}),
+      });
       setSources(prev => [created, ...prev]);
-      setSrcName(""); setSrcAmount("");
+      setSrcName(""); setSrcAmount(""); setDistAmounts({}); setShowDistForm(false);
       setSrcMsg({ type: "ok", text: ar ? "تمت إضافة المصدر" : "Source added" });
       loadLogs();
     } catch (e) {
@@ -301,6 +346,37 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
     } finally {
       setSrcSaving(false);
       setTimeout(() => setSrcMsg(null), 3500);
+    }
+  }
+
+  async function handleApproveSource(id: number) {
+    setSrcApprovingId(id);
+    try {
+      const updated = await adminApproveBudgetSource(dashboard.id, id);
+      setSources(prev => prev.map(s => s.id === id ? updated : s));
+      loadLogs();
+    } catch (e) {
+      setSrcMsg({ type: "err", text: e instanceof Error ? e.message : (ar ? "فشل الاعتماد" : "Approve failed") });
+      setTimeout(() => setSrcMsg(null), 3500);
+    } finally {
+      setSrcApprovingId(null);
+    }
+  }
+
+  async function handleRejectSource(id: number) {
+    setSrcRejectingId(id);
+    const reason = srcRejectReasons[id] ?? "";
+    try {
+      const updated = await adminRejectBudgetSource(dashboard.id, id, reason);
+      setSources(prev => prev.map(s => s.id === id ? updated : s));
+      setSrcShowRejectInput(prev => ({ ...prev, [id]: false }));
+      setSrcRejectReasons(prev => { const n = { ...prev }; delete n[id]; return n; });
+      loadLogs();
+    } catch (e) {
+      setSrcMsg({ type: "err", text: e instanceof Error ? e.message : (ar ? "فشل الرفض" : "Reject failed") });
+      setTimeout(() => setSrcMsg(null), 3500);
+    } finally {
+      setSrcRejectingId(null);
     }
   }
 
@@ -804,7 +880,7 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
         </p>
 
         {/* Add new source form */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr 1fr auto", gap: "0.55rem", alignItems: "end", marginBottom: "0.85rem" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr 1fr auto", gap: "0.55rem", alignItems: "end", marginBottom: "0.65rem" }}>
           <div>
             <label style={labelStyle}>{ar ? "نوع المصدر" : "Source Type"}</label>
             <select value={srcType} onChange={e => setSrcType(e.target.value as ApiBudgetSource["sourceType"])} style={inputStyle}>
@@ -835,6 +911,51 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
             {srcSaving ? (ar ? "جاري…" : "Saving…") : (ar ? "+ إضافة" : "+ Add")}
           </button>
         </div>
+
+        {/* Optional category distribution toggle */}
+        <button
+          onClick={() => setShowDistForm(v => !v)}
+          style={{ ...btnBase, background: "none", border: "1px dashed var(--k-divider)", color: "var(--k-fg-muted)", fontSize: "0.75rem", padding: "0.3rem 0.75rem", marginBottom: "0.65rem" }}
+        >
+          {showDistForm
+            ? (ar ? "▲ إخفاء التوزيع على الفئات" : "▲ Hide category distribution")
+            : (ar ? "▼ توزيع على الفئات (اختياري)" : "▼ Distribute by category (optional)")}
+        </button>
+
+        {showDistForm && (() => {
+          const totalDist = BUDGET_DIST_CATEGORIES.reduce((s, c) => s + (Number(distAmounts[c.key] || 0)), 0);
+          const srcAmt = Number(srcAmount || 0);
+          const overBudget = srcAmt > 0 && totalDist > srcAmt + 0.01;
+          return (
+            <div style={{ background: "var(--k-bg)", border: "1px solid var(--k-border)", borderRadius: "0.65rem", padding: "0.85rem", marginBottom: "0.75rem" }}>
+              <div style={{ fontSize: "0.74rem", fontWeight: 700, color: "var(--k-fg-muted)", marginBottom: "0.55rem" }}>
+                {ar ? "توزيع الميزانية على الفئات" : "Budget distribution by category"}
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.4rem 0.75rem" }}>
+                {BUDGET_DIST_CATEGORIES.map(cat => (
+                  <div key={cat.key} style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
+                    <label style={{ fontSize: "0.76rem", color: "var(--k-fg-muted)", flex: 1 }}>{ar ? cat.ar : cat.en}</label>
+                    <input
+                      type="number" min="0" placeholder="0"
+                      value={distAmounts[cat.key] ?? ""}
+                      onChange={e => setDistAmounts(prev => ({ ...prev, [cat.key]: e.target.value }))}
+                      style={{ ...inputStyle, width: 90, textAlign: "end" }}
+                    />
+                  </div>
+                ))}
+              </div>
+              <div style={{ marginTop: "0.55rem", display: "flex", justifyContent: "space-between", fontSize: "0.76rem" }}>
+                <span style={{ color: "var(--k-fg-muted)" }}>{ar ? "المجموع الموزَّع:" : "Distributed total:"}</span>
+                <span style={{ fontWeight: 700, color: overBudget ? "#e74c3c" : "var(--k-teal)" }}>
+                  {totalDist.toLocaleString()} {ar ? "ريال" : "SAR"}
+                  {srcAmt > 0 && ` / ${srcAmt.toLocaleString()}`}
+                  {overBudget && (ar ? " ⚠ يتجاوز المبلغ" : " ⚠ exceeds amount")}
+                </span>
+              </div>
+            </div>
+          );
+        })()}
+
         {srcMsg && (
           <div style={{ fontSize: "0.78rem", color: srcMsg.type === "ok" ? "var(--k-teal)" : "var(--k-c-orange)", marginBottom: "0.65rem" }}>
             {srcMsg.text}
@@ -851,40 +972,116 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
         ) : (
           <>
             {(() => {
-              const totalAmt = sources.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+              const approvedTotal = sources
+                .filter(s => s.approvalStatus === "approved")
+                .reduce((s, x) => s + (Number(x.amount) || 0), 0);
+              const pendingCount = sources.filter(s => s.approvalStatus === "pending").length;
               return (
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0.65rem 0.95rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", borderRadius: "0.6rem", marginBottom: "0.65rem" }}>
-                  <span style={{ fontSize: "0.8rem", fontWeight: 700, color: "var(--k-teal)" }}>
-                    {ar ? "إجمالي التمويل المعتمد" : "Total Confirmed Funding"}
-                  </span>
-                  <span style={{ fontSize: "1rem", fontWeight: 800, color: "var(--k-teal)", fontFamily: "'KFUPM Display', sans-serif" }}>
-                    {totalAmt.toLocaleString()} {ar ? "ريال" : "SAR"}
-                  </span>
+                <div style={{ padding: "0.65rem 0.95rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", borderRadius: "0.6rem", marginBottom: "0.65rem" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span style={{ fontSize: "0.8rem", fontWeight: 700, color: "var(--k-teal)" }}>
+                      {ar ? "إجمالي التمويل المعتمد" : "Total Confirmed Funding"}
+                    </span>
+                    <span style={{ fontSize: "1rem", fontWeight: 800, color: "var(--k-teal)", fontFamily: "'KFUPM Display', sans-serif" }}>
+                      {approvedTotal.toLocaleString()} {ar ? "ريال" : "SAR"}
+                    </span>
+                  </div>
+                  {pendingCount > 0 && (
+                    <div style={{ fontSize: "0.72rem", color: "#f39c12", marginTop: "0.25rem" }}>
+                      {ar ? `${pendingCount} مصدر قيد المراجعة — لا يُحتسب حتى الاعتماد` : `${pendingCount} source(s) pending — not counted until approved`}
+                    </div>
+                  )}
                 </div>
               );
             })()}
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
               {sources.map(src => {
                 const meta = BUDGET_SOURCE_TYPES.find(t => t.value === src.sourceType) ?? BUDGET_SOURCE_TYPES[2];
+                const statusMeta = APPROVAL_STATUS_META[src.approvalStatus] ?? APPROVAL_STATUS_META.pending;
+                const showRejectInput = srcShowRejectInput[src.id] ?? false;
+                const isPending = src.approvalStatus === "pending";
                 return (
-                  <div key={src.id} style={{ display: "flex", alignItems: "center", gap: "0.65rem", padding: "0.55rem 0.75rem", background: "var(--k-bg)", border: "1px solid var(--k-border)", borderRadius: "0.55rem" }}>
-                    <span style={{ fontSize: "0.7rem", fontWeight: 700, padding: "0.18rem 0.55rem", borderRadius: "999px", background: `${meta.color}22`, color: meta.color, whiteSpace: "nowrap" }}>
-                      {ar ? meta.ar : meta.en}
-                    </span>
-                    <span style={{ fontSize: "0.86rem", color: "var(--k-fg)", fontWeight: 600, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {src.sourceName}
-                    </span>
-                    <span style={{ fontSize: "0.86rem", fontWeight: 700, color: "var(--k-fg)", whiteSpace: "nowrap" }}>
-                      {Number(src.amount).toLocaleString()} {ar ? "ر" : "SAR"}
-                    </span>
-                    <button
-                      onClick={() => handleDeleteSource(src.id)}
-                      disabled={srcDeletingId === src.id}
-                      title={ar ? "حذف" : "Delete"}
-                      style={{ ...btnBase, padding: "0.25rem 0.55rem", background: "rgba(231,76,60,0.1)", border: "1px solid rgba(231,76,60,0.3)", color: "#e74c3c", fontSize: "0.75rem", opacity: srcDeletingId === src.id ? 0.5 : 1 }}
-                    >
-                      ✕
-                    </button>
+                  <div key={src.id} style={{ background: "var(--k-bg)", border: "1px solid var(--k-border)", borderRadius: "0.55rem", padding: "0.6rem 0.75rem" }}>
+                    {/* Main row */}
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
+                      <span style={{ fontSize: "0.7rem", fontWeight: 700, padding: "0.18rem 0.55rem", borderRadius: "999px", background: `${meta.color}22`, color: meta.color, whiteSpace: "nowrap" }}>
+                        {ar ? meta.ar : meta.en}
+                      </span>
+                      <span style={{ fontSize: "0.86rem", color: "var(--k-fg)", fontWeight: 600, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 80 }}>
+                        {src.sourceName}
+                      </span>
+                      <span style={{ fontSize: "0.86rem", fontWeight: 700, color: "var(--k-fg)", whiteSpace: "nowrap" }}>
+                        {Number(src.amount).toLocaleString()} {ar ? "ر" : "SAR"}
+                      </span>
+                      {/* Approval status badge */}
+                      <span style={{ fontSize: "0.7rem", fontWeight: 700, padding: "0.18rem 0.6rem", borderRadius: "999px", background: statusMeta.bg, color: statusMeta.color, whiteSpace: "nowrap" }}>
+                        {ar ? statusMeta.ar : statusMeta.en}
+                      </span>
+                      {/* Approve / Reject buttons for pending */}
+                      {isPending && (
+                        <>
+                          <button
+                            onClick={() => handleApproveSource(src.id)}
+                            disabled={srcApprovingId === src.id || srcRejectingId === src.id}
+                            style={{ ...btnBase, padding: "0.22rem 0.6rem", background: "rgba(39,174,96,0.12)", border: "1px solid rgba(39,174,96,0.35)", color: "#27ae60", fontSize: "0.72rem", opacity: srcApprovingId === src.id ? 0.6 : 1 }}
+                          >
+                            {srcApprovingId === src.id ? "…" : (ar ? "اعتماد" : "Approve")}
+                          </button>
+                          <button
+                            onClick={() => setSrcShowRejectInput(prev => ({ ...prev, [src.id]: !showRejectInput }))}
+                            disabled={srcRejectingId === src.id}
+                            style={{ ...btnBase, padding: "0.22rem 0.6rem", background: "rgba(231,76,60,0.1)", border: "1px solid rgba(231,76,60,0.3)", color: "#e74c3c", fontSize: "0.72rem" }}
+                          >
+                            {ar ? "رفض" : "Reject"}
+                          </button>
+                        </>
+                      )}
+                      <button
+                        onClick={() => handleDeleteSource(src.id)}
+                        disabled={srcDeletingId === src.id}
+                        title={ar ? "حذف" : "Delete"}
+                        style={{ ...btnBase, padding: "0.22rem 0.5rem", background: "rgba(100,100,100,0.08)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.72rem", opacity: srcDeletingId === src.id ? 0.5 : 1 }}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                    {/* Rejection reason (for rejected sources) */}
+                    {src.approvalStatus === "rejected" && src.rejectionReason && (
+                      <div style={{ fontSize: "0.72rem", color: "#e74c3c", marginTop: "0.3rem", paddingTop: "0.3rem", borderTop: "1px solid var(--k-divider)" }}>
+                        {ar ? `سبب الرفض: ${src.rejectionReason}` : `Rejection reason: ${src.rejectionReason}`}
+                      </div>
+                    )}
+                    {/* Category distribution preview */}
+                    {src.categoryDistributions && src.categoryDistributions.length > 0 && (
+                      <div style={{ marginTop: "0.35rem", paddingTop: "0.35rem", borderTop: "1px solid var(--k-divider)", display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+                        {src.categoryDistributions.map(d => {
+                          const cat = BUDGET_DIST_CATEGORIES.find(c => c.key === d.category);
+                          return (
+                            <span key={d.category} style={{ fontSize: "0.68rem", color: "var(--k-fg-muted)", background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", borderRadius: "0.35rem", padding: "0.1rem 0.45rem" }}>
+                              {ar ? (cat?.ar ?? d.category) : (cat?.en ?? d.category)}: {Number(d.amount).toLocaleString()}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {/* Reject reason input (inline) */}
+                    {showRejectInput && (
+                      <div style={{ marginTop: "0.45rem", display: "flex", gap: "0.45rem", alignItems: "center" }}>
+                        <input
+                          style={{ ...inputStyle, flex: 1, fontSize: "0.78rem" }}
+                          placeholder={ar ? "سبب الرفض (اختياري)" : "Rejection reason (optional)"}
+                          value={srcRejectReasons[src.id] ?? ""}
+                          onChange={e => setSrcRejectReasons(prev => ({ ...prev, [src.id]: e.target.value }))}
+                        />
+                        <button
+                          onClick={() => handleRejectSource(src.id)}
+                          disabled={srcRejectingId === src.id}
+                          style={{ ...btnBase, padding: "0.35rem 0.85rem", background: "#e74c3c", border: "none", color: "#fff", fontSize: "0.76rem", opacity: srcRejectingId === src.id ? 0.6 : 1 }}
+                        >
+                          {srcRejectingId === src.id ? "…" : (ar ? "تأكيد الرفض" : "Confirm Reject")}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })}
