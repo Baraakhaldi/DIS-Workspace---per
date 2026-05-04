@@ -925,7 +925,7 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
         {showDistForm && (() => {
           const totalDist = BUDGET_DIST_CATEGORIES.reduce((s, c) => s + (Number(distAmounts[c.key] || 0)), 0);
           const srcAmt = Number(srcAmount || 0);
-          const overBudget = srcAmt > 0 && totalDist > srcAmt + 0.01;
+          const overBudget = totalDist > 0 && (srcAmt === 0 || totalDist > srcAmt + 0.01);
           return (
             <div style={{ background: "var(--k-bg)", border: "1px solid var(--k-border)", borderRadius: "0.65rem", padding: "0.85rem", marginBottom: "0.75rem" }}>
               <div style={{ fontSize: "0.74rem", fontWeight: 700, color: "var(--k-fg-muted)", marginBottom: "0.55rem" }}>
