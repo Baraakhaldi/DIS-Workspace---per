@@ -7,6 +7,8 @@ import {
   deleteFinanceEntry,
   fetchBudgetSources,
   adminSetFinanceSheetUrl,
+  adminApproveBudgetSource,
+  adminRejectBudgetSource,
 } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { useUpload } from "@workspace/object-storage-web";
@@ -19,20 +21,20 @@ const SOURCE_TYPE_META: Record<string, { ar: string; en: string; color: string }
 };
 
 const CATEGORY_TRACKS = [
-  { key: "marketing", ar: "التسويق", en: "Marketing" },
-  { key: "operations", ar: "العمليات", en: "Operations" },
-  { key: "logistics", ar: "اللوجستيات", en: "Logistics" },
-  { key: "finance", ar: "المالية", en: "Finance" },
-  { key: "public_relations", ar: "العلاقات العامة", en: "Public Relations" },
-  { key: "tech", ar: "التقنية", en: "Tech" },
-  { key: "event_design", ar: "تصميم الفعاليات", en: "Event Design" },
-  { key: "sponsorship", ar: "الرعاية", en: "Sponsorship" },
-  { key: "ticketing", ar: "التذاكر", en: "Ticketing" },
-  { key: "volunteer_management", ar: "إدارة المتطوعين", en: "Volunteer Management" },
-  { key: "media", ar: "الإعلام", en: "Media" },
-  { key: "content", ar: "المحتوى", en: "Content" },
-  { key: "partnerships", ar: "الشراكات", en: "Partnerships" },
-  { key: "other", ar: "أخرى", en: "Other" },
+  { key: "marketing",           ar: "التسويق",            en: "Marketing" },
+  { key: "operations",          ar: "العمليات",            en: "Operations" },
+  { key: "logistics",           ar: "اللوجستيات",          en: "Logistics" },
+  { key: "finance",             ar: "المالية",             en: "Finance" },
+  { key: "public_relations",    ar: "العلاقات العامة",     en: "Public Relations" },
+  { key: "tech",                ar: "التقنية",             en: "Tech" },
+  { key: "event_design",        ar: "تصميم الفعاليات",    en: "Event Design" },
+  { key: "sponsorship",         ar: "الرعاية",             en: "Sponsorship" },
+  { key: "ticketing",           ar: "التذاكر",             en: "Ticketing" },
+  { key: "volunteer_management",ar: "إدارة المتطوعين",    en: "Volunteer Management" },
+  { key: "media",               ar: "الإعلام",             en: "Media" },
+  { key: "content",             ar: "المحتوى",             en: "Content" },
+  { key: "partnerships",        ar: "الشراكات",            en: "Partnerships" },
+  { key: "other",               ar: "أخرى",               en: "Other" },
 ];
 
 type PaymentTypeKey = "university" | "custody" | "direct";
@@ -109,6 +111,9 @@ const fromEntry = (e: ApiFinanceEntry): EntryFormState => ({
   attachmentUrl: e.attachmentUrl ?? "",
 });
 
+type SortBy = "date" | "total" | "category" | "status";
+type GroupBy = "" | "category" | "paymentType" | "approvalStatus";
+
 export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
   const { lang } = useLanguage();
   const ar = lang === "ar";
@@ -131,11 +136,26 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
 
   const [updatingId, setUpdatingId] = useState<number | null>(null);
 
+  // Budget summary expand/collapse
+  const [budgetExpanded, setBudgetExpanded] = useState(false);
+
+  // Source approve/reject
+  const [sourceUpdatingId, setSourceUpdatingId] = useState<number | null>(null);
+
   // Finance sheet URL editing (admin only)
   const [editingSheetUrl, setEditingSheetUrl] = useState(false);
   const [sheetUrlInput, setSheetUrlInput] = useState(dashboard.financeSheetUrl ?? "");
   const [sheetUrlSaving, setSheetUrlSaving] = useState(false);
   const [sheetUrlMsg, setSheetUrlMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  // Filter / group / sort
+  const [filterCategory, setFilterCategory] = useState("");
+  const [filterPaymentType, setFilterPaymentType] = useState("");
+  const [filterPaymentStatus, setFilterPaymentStatus] = useState("");
+  const [filterApprovalStatus, setFilterApprovalStatus] = useState("");
+  const [groupBy, setGroupBy] = useState<GroupBy>("");
+  const [sortBy, setSortBy] = useState<SortBy>("date");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
 
   const canManage = canManageFinance(userRole);
   const canApprove = canApproveFinance(userRole);
@@ -148,7 +168,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
   useEffect(() => {
     Promise.all([
       fetchDashboardFinance(dashboard.id).then(setEntries),
-      fetchBudgetSources(dashboard.id).then(setSources).catch(() => { /* sources optional */ }),
+      fetchBudgetSources(dashboard.id).then(setSources).catch(() => {}),
     ])
       .catch(() => setError(ar ? "تعذّر تحميل بيانات الميزانية" : "Failed to load finance data"))
       .finally(() => setLoading(false));
@@ -169,6 +189,53 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
     return Number.isFinite(q) && Number.isFinite(c) ? q * c : 0;
   }, [form.quantity, form.cost]);
 
+  // Per-category budget from approved sources' categoryDistributions
+  const categoryBudgets = useMemo(() => {
+    const map: Record<string, number> = {};
+    sources.filter(s => s.approvalStatus === "approved").forEach(src => {
+      if (src.categoryDistributions) {
+        src.categoryDistributions.forEach(d => {
+          map[d.category] = (map[d.category] ?? 0) + d.amount;
+        });
+      }
+    });
+    return map;
+  }, [sources]);
+
+  // Per-category spending from finance entries
+  const categorySpending = useMemo(() => {
+    const map: Record<string, number> = {};
+    entries.forEach(e => {
+      const t = parseFloat(e.total ?? "0") || (parseFloat(e.cost ?? "0") * parseFloat(e.quantity ?? "0")) || parseFloat(e.estimatedCost) || 0;
+      map[e.category] = (map[e.category] ?? 0) + t;
+    });
+    return map;
+  }, [entries]);
+
+  // Filtered + sorted entries
+  const displayEntries = useMemo(() => {
+    let filtered = entries.filter(e => {
+      if (filterCategory && e.category !== filterCategory) return false;
+      if (filterPaymentType && e.paymentType !== filterPaymentType) return false;
+      if (filterPaymentStatus) {
+        const isPaid = e.paymentStatus === "paid" || e.paid;
+        if (filterPaymentStatus === "paid" && !isPaid) return false;
+        if (filterPaymentStatus === "not_paid" && isPaid) return false;
+      }
+      if (filterApprovalStatus && e.approvalStatus !== filterApprovalStatus) return false;
+      return true;
+    });
+    filtered = [...filtered].sort((a, b) => {
+      let cmp = 0;
+      if (sortBy === "date") cmp = (a.createdAt ?? "").localeCompare(b.createdAt ?? "");
+      else if (sortBy === "total") cmp = (parseFloat(a.total ?? "0") || 0) - (parseFloat(b.total ?? "0") || 0);
+      else if (sortBy === "category") cmp = a.category.localeCompare(b.category);
+      else if (sortBy === "status") cmp = (a.approvalStatus ?? "").localeCompare(b.approvalStatus ?? "");
+      return sortDir === "desc" ? -cmp : cmp;
+    });
+    return filtered;
+  }, [entries, filterCategory, filterPaymentType, filterPaymentStatus, filterApprovalStatus, sortBy, sortDir]);
+
   function validateForm(f: EntryFormState): string | null {
     if (!f.itemName.trim()) return ar ? "اسم البند مطلوب" : "Item name is required";
     if (!f.category) return ar ? "الفئة/المسار مطلوب" : "Category is required";
@@ -183,12 +250,8 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
         if (!f.responsiblePerson.trim()) return ar ? "اسم الشخص المسؤول مطلوب" : "Responsible person is required";
       }
       if (!f.attachmentUrl.trim()) return ar
-        ? (f.paidFrom === "university"
-            ? "يجب رفع نموذج الإذن الموقّع"
-            : f.paidFrom === "custody" ? "يجب رفع إيصال العهدة" : "يجب رفع الفاتورة")
-        : (f.paidFrom === "university"
-            ? "Authorization form upload is required"
-            : f.paidFrom === "custody" ? "Custody slip upload is required" : "Invoice upload is required");
+        ? (f.paidFrom === "university" ? "يجب رفع نموذج الإذن الموقّع" : f.paidFrom === "custody" ? "يجب رفع إيصال العهدة" : "يجب رفع الفاتورة")
+        : (f.paidFrom === "university" ? "Authorization form upload is required" : f.paidFrom === "custody" ? "Custody slip upload is required" : "Invoice upload is required");
     }
     return null;
   }
@@ -244,9 +307,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
     if (!file) return;
     setFormError("");
     const result = await uploadFile(file);
-    if (result?.objectPath) {
-      setForm(f => ({ ...f, attachmentUrl: result.objectPath }));
-    }
+    if (result?.objectPath) setForm(f => ({ ...f, attachmentUrl: result.objectPath }));
     e.target.value = "";
   }
 
@@ -268,8 +329,8 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
 
   async function handleDelete(entry: ApiFinanceEntry) {
     const ok = window.confirm(ar
-      ? `هل أنت متأكد من حذف «${entry.itemName}»؟ سيُحذف من جدول Airtable أيضاً.`
-      : `Delete "${entry.itemName}"? This will also remove it from the Airtable sheet.`);
+      ? `هل أنت متأكد من حذف «${entry.itemName}»؟`
+      : `Delete "${entry.itemName}"?`);
     if (!ok) return;
     setUpdatingId(entry.id);
     try {
@@ -310,6 +371,29 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
     setRejectSubmitting(false);
   }
 
+  async function handleApproveSource(src: ApiBudgetSource) {
+    setSourceUpdatingId(src.id);
+    try {
+      const updated = await adminApproveBudgetSource(dashboard.id, src.id);
+      setSources(prev => prev.map(s => s.id === src.id ? updated : s));
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : (ar ? "فشل الاعتماد" : "Approve failed"));
+    }
+    setSourceUpdatingId(null);
+  }
+
+  async function handleRejectSource(src: ApiBudgetSource) {
+    const reason = window.prompt(ar ? "سبب الرفض (اختياري):" : "Rejection reason (optional):") ?? "";
+    setSourceUpdatingId(src.id);
+    try {
+      const updated = await adminRejectBudgetSource(dashboard.id, src.id, reason || undefined);
+      setSources(prev => prev.map(s => s.id === src.id ? updated : s));
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : (ar ? "فشل الرفض" : "Reject failed"));
+    }
+    setSourceUpdatingId(null);
+  }
+
   function openAddModal() {
     setEditingId(null);
     setForm(emptyForm());
@@ -328,6 +412,24 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
     const t = CATEGORY_TRACKS.find(c => c.key === key);
     return t ? (ar ? t.ar : t.en) : key;
   };
+
+  const paymentTypeLabel = (key: string) => {
+    const m = PAYMENT_TYPE_META[key as PaymentTypeKey];
+    return m ? (ar ? m.ar : m.en) : key;
+  };
+
+  const approvalLabel = (key: string) => {
+    const a = APPROVAL_STATUS[key];
+    return a ? (ar ? a.ar : a.en) : key;
+  };
+
+  function formatDate(iso: string | undefined | null): string {
+    if (!iso) return "—";
+    try {
+      const d = new Date(iso);
+      return d.toLocaleDateString(ar ? "ar-SA" : "en-US", { month: "short", day: "numeric", year: "2-digit" });
+    } catch { return "—"; }
+  }
 
   const btnBase: React.CSSProperties = {
     fontFamily: "'IBM Plex Sans Arabic', sans-serif",
@@ -351,6 +453,18 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
     boxSizing: "border-box",
   };
 
+  const selectSm: React.CSSProperties = {
+    padding: "0.3rem 0.55rem",
+    border: "1px solid var(--k-border)",
+    borderRadius: "0.4rem",
+    background: "var(--k-bg)",
+    color: "var(--k-fg)",
+    fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+    fontSize: "0.75rem",
+    outline: "none",
+    cursor: "pointer",
+  };
+
   if (loading) return (
     <div style={{ padding: "3rem 0", textAlign: "center", color: "var(--k-fg-muted)", fontFamily: "'IBM Plex Sans Arabic', sans-serif" }}>
       {ar ? "جاري تحميل بيانات المالية…" : "Loading finance data…"}
@@ -364,14 +478,33 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
   );
 
   const statCards = [
-    { label: ar ? "إجمالي الميزانية" : "Total Budget", value: totalBudget > 0 ? `${totalBudget.toLocaleString()} ${ar ? "ريال" : "SAR"}` : "—", color: "#4c8ef7" },
-    { label: ar ? "إجمالي البنود" : "Total Items", value: `${totalEstimated.toLocaleString()} ${ar ? "ريال" : "SAR"}`, color: "var(--k-teal)" },
-    { label: ar ? "المدفوع فعليًا" : "Paid So Far", value: `${totalSpent.toLocaleString()} ${ar ? "ريال" : "SAR"}`, color: "#f39c12" },
-    { label: ar ? "المتبقي" : "Remaining", value: totalBudget > 0 ? `${remaining.toLocaleString()} ${ar ? "ريال" : "SAR"}` : "—", color: remaining >= 0 ? "#27ae60" : "#e74c3c" },
+    { label: ar ? "إجمالي الميزانية" : "Total Budget",  value: totalBudget > 0 ? `${totalBudget.toLocaleString()} ${ar ? "ر" : "SAR"}` : "—", color: "#4c8ef7" },
+    { label: ar ? "إجمالي البنود"   : "Total Items",    value: `${totalEstimated.toLocaleString()} ${ar ? "ر" : "SAR"}`,                         color: "var(--k-teal)" },
+    { label: ar ? "المدفوع فعليًا"  : "Paid So Far",    value: `${totalSpent.toLocaleString()} ${ar ? "ر" : "SAR"}`,                              color: "#f39c12" },
+    { label: ar ? "المتبقي"         : "Remaining",      value: totalBudget > 0 ? `${remaining.toLocaleString()} ${ar ? "ر" : "SAR"}` : "—",       color: remaining >= 0 ? "#27ae60" : "#e74c3c" },
   ];
+
+  // Derive group key and label for a given entry
+  const getGroupKey = (e: ApiFinanceEntry): string => {
+    if (groupBy === "category") return e.category;
+    if (groupBy === "paymentType") return e.paymentType;
+    if (groupBy === "approvalStatus") return e.approvalStatus ?? "pending";
+    return "";
+  };
+  const getGroupLabel = (key: string): string => {
+    if (groupBy === "category") return categoryLabel(key);
+    if (groupBy === "paymentType") return paymentTypeLabel(key);
+    if (groupBy === "approvalStatus") return approvalLabel(key);
+    return key;
+  };
+
+  // Table column count (for colSpan)
+  const COL_COUNT = 13; // Actions + Item + Category + Qty + Cost + Total + PayType + PayStatus + PaidFrom + Details + Attachment + Approval + UpdatedAt
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif" }}>
+
+      {/* ── Header ── */}
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem" }}>
         <div>
           <div style={{ fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.08em", color: "var(--k-teal)", textTransform: "uppercase", marginBottom: "0.25rem" }}>
@@ -383,12 +516,8 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
         </div>
         <div style={{ display: "flex", flexDirection: "column", alignItems: ar ? "flex-start" : "flex-end", gap: "0.5rem" }}>
           <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap" }}>
-            {/* Open Finance Sheet button */}
             {dashboard.financeSheetUrl ? (
-              <a
-                href={dashboard.financeSheetUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+              <a href={dashboard.financeSheetUrl} target="_blank" rel="noopener noreferrer"
                 style={{ ...btnBase, padding: "0.6rem 1.2rem", background: "rgba(39,174,96,0.1)", border: "1px solid rgba(39,174,96,0.35)", color: "#27ae60", fontSize: "0.88rem", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
                 📊 {ar ? "فتح ملف المالية" : "Open Finance Sheet"}
               </a>
@@ -404,7 +533,6 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
               </button>
             )}
           </div>
-          {/* Admin: Edit Sheet URL inline */}
           {canEditSheet && (
             <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem", alignItems: "flex-end" }}>
               {editingSheetUrl ? (
@@ -440,16 +568,62 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "0.85rem" }}>
-        {statCards.map(card => (
-          <div key={card.label} style={{ background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", borderRadius: "0.875rem", padding: "1rem 1.25rem" }}>
-            <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-fg-faint)", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: "0.4rem" }}>{card.label}</div>
-            <div style={{ fontSize: "1.3rem", fontWeight: 800, color: card.color, fontFamily: "'KFUPM Display', sans-serif" }}>{card.value}</div>
+      {/* ── Collapsible Budget Summary ── */}
+      <div style={{ background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", borderRadius: "0.875rem", overflow: "hidden" }}>
+        <button
+          onClick={() => setBudgetExpanded(x => !x)}
+          style={{ width: "100%", background: "none", border: "none", padding: "0.9rem 1.25rem", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif" }}>
+          <div style={{ display: "flex", gap: "2rem", flexWrap: "wrap", alignItems: "center" }}>
+            {statCards.map(card => (
+              <div key={card.label} style={{ display: "flex", flexDirection: "column", gap: "0.1rem", textAlign: ar ? "right" : "left" }}>
+                <span style={{ fontSize: "0.68rem", fontWeight: 700, color: "var(--k-fg-faint)", textTransform: "uppercase", letterSpacing: "0.05em" }}>{card.label}</span>
+                <span style={{ fontSize: "1.05rem", fontWeight: 800, color: card.color, fontFamily: "'KFUPM Display', sans-serif" }}>{card.value}</span>
+              </div>
+            ))}
           </div>
-        ))}
+          <span style={{ color: "var(--k-fg-muted)", fontSize: "0.85rem", flexShrink: 0 }}>
+            {budgetExpanded ? (ar ? "▲ إخفاء التفاصيل" : "▲ Hide") : (ar ? "▼ تفصيل الفئات" : "▼ Category breakdown")}
+          </span>
+        </button>
+
+        {budgetExpanded && (
+          <div style={{ borderTop: "1px solid var(--k-divider)", padding: "0.85rem 1.25rem 1rem" }}>
+            {Object.keys(categoryBudgets).length === 0 ? (
+              <p style={{ fontSize: "0.82rem", color: "var(--k-fg-faint)", margin: 0 }}>
+                {ar
+                  ? "لم يُحدَّد توزيع الميزانية على الفئات بعد — أضف توزيع المصادر من قسم الإدارة."
+                  : "No per-category budget defined yet — add category distributions in the Admin section."}
+              </p>
+            ) : (
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.82rem" }}>
+                <thead>
+                  <tr style={{ borderBottom: "1px solid var(--k-divider)" }}>
+                    {[ar ? "الفئة" : "Category", ar ? "الميزانية" : "Budget", ar ? "المنصرف" : "Spent", ar ? "المتبقي" : "Remaining"].map(h => (
+                      <th key={h} style={{ padding: "0.4rem 0.6rem", color: "var(--k-fg-muted)", fontWeight: 600, textAlign: ar ? "right" : "left", fontSize: "0.75rem" }}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(categoryBudgets).map(([cat, budget]) => {
+                    const spent = categorySpending[cat] ?? 0;
+                    const rem = budget - spent;
+                    return (
+                      <tr key={cat} style={{ borderBottom: "1px solid var(--k-divider)" }}>
+                        <td style={{ padding: "0.45rem 0.6rem", color: "var(--k-fg)", fontWeight: 600 }}>{categoryLabel(cat)}</td>
+                        <td style={{ padding: "0.45rem 0.6rem", color: "var(--k-fg-muted)" }}>{budget.toLocaleString()} {ar ? "ر" : "SAR"}</td>
+                        <td style={{ padding: "0.45rem 0.6rem", color: spent > 0 ? "#f39c12" : "var(--k-fg-faint)" }}>{spent.toLocaleString()} {ar ? "ر" : "SAR"}</td>
+                        <td style={{ padding: "0.45rem 0.6rem", fontWeight: 700, color: rem < 0 ? "#e74c3c" : "#27ae60" }}>{rem.toLocaleString()} {ar ? "ر" : "SAR"}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* Budget Sources Breakdown */}
+      {/* ── Funding Sources (2-col compact grid) ── */}
       <div style={{ background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", borderRadius: "0.875rem", padding: "1rem 1.25rem" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem", marginBottom: "0.85rem" }}>
           <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--k-fg-muted)", display: "flex", alignItems: "center", gap: "0.4rem" }}>
@@ -460,61 +634,148 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
             {ar ? "تُدار بواسطة الإدارة" : "Managed by Admin"}
           </span>
         </div>
+
         {sources.length === 0 ? (
           <div style={{ fontSize: "0.84rem", color: "var(--k-fg-faint)", padding: "0.85rem 0", textAlign: "center", border: "1px dashed var(--k-divider)", borderRadius: "0.6rem" }}>
             {ar
               ? "لم تُسجَّل أي مصادر تمويل حتى الآن. سيتم عرضها هنا فور إضافتها من قبل الإدارة."
-              : "No funding sources have been registered yet. They will appear here once added by the admin."}
+              : "No funding sources registered yet. They will appear here once added by the admin."}
           </div>
         ) : (
           <>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "0.6rem", marginBottom: "0.75rem" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "0.55rem", marginBottom: "0.75rem" }}>
               {sources.map(src => {
                 const meta = SOURCE_TYPE_META[src.sourceType] ?? SOURCE_TYPE_META.other;
                 const amt = parseFloat(src.amount) || 0;
+                const ap = APPROVAL_STATUS[src.approvalStatus ?? "pending"] ?? APPROVAL_STATUS.pending;
+                const isPending = src.approvalStatus === "pending";
                 return (
-                  <div key={src.id} style={{ background: "var(--k-bg)", border: `1px solid ${meta.color}40`, borderRadius: "0.65rem", padding: "0.7rem 0.85rem" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", marginBottom: "0.35rem" }}>
-                      <span style={{ fontSize: "0.66rem", fontWeight: 700, padding: "0.12rem 0.5rem", borderRadius: "999px", background: `${meta.color}22`, color: meta.color }}>
+                  <div key={src.id} style={{ background: "var(--k-bg)", border: `1px solid ${meta.color}40`, borderRadius: "0.65rem", padding: "0.65rem 0.85rem", display: "flex", flexDirection: "column", gap: "0.3rem" }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.4rem", flexWrap: "wrap" }}>
+                      <span style={{ fontSize: "0.64rem", fontWeight: 700, padding: "0.1rem 0.48rem", borderRadius: "999px", background: `${meta.color}22`, color: meta.color }}>
                         {ar ? meta.ar : meta.en}
                       </span>
+                      <span style={{ fontSize: "0.64rem", fontWeight: 700, padding: "0.1rem 0.48rem", borderRadius: "999px", background: ap.bg, color: ap.color }}>
+                        {ar ? ap.ar : ap.en}
+                      </span>
                     </div>
-                    <div style={{ fontSize: "0.84rem", fontWeight: 600, color: "var(--k-fg)", marginBottom: "0.25rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <div style={{ fontSize: "0.84rem", fontWeight: 600, color: "var(--k-fg)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={src.sourceName}>
                       {src.sourceName}
                     </div>
-                    <div style={{ fontSize: "1rem", fontWeight: 800, color: meta.color, fontFamily: "'KFUPM Display', sans-serif" }}>
+                    <div style={{ fontSize: "0.95rem", fontWeight: 800, color: meta.color, fontFamily: "'KFUPM Display', sans-serif" }}>
                       {amt.toLocaleString()} {ar ? "ريال" : "SAR"}
                     </div>
+                    {src.rejectionReason && (
+                      <div style={{ fontSize: "0.7rem", color: "#e74c3c", marginTop: "0.1rem" }} title={src.rejectionReason}>
+                        {src.rejectionReason}
+                      </div>
+                    )}
+                    {canApprove && isPending && (
+                      <div style={{ display: "flex", gap: "0.35rem", marginTop: "0.25rem" }}>
+                        <button
+                          onClick={() => handleApproveSource(src)}
+                          disabled={sourceUpdatingId === src.id}
+                          style={{ ...btnBase, flex: 1, padding: "0.28rem 0.5rem", background: "rgba(39,174,96,0.1)", border: "1px solid rgba(39,174,96,0.35)", color: "#27ae60", fontSize: "0.72rem", borderRadius: "0.4rem", opacity: sourceUpdatingId === src.id ? 0.6 : 1 }}>
+                          {ar ? "قبول" : "Approve"}
+                        </button>
+                        <button
+                          onClick={() => handleRejectSource(src)}
+                          disabled={sourceUpdatingId === src.id}
+                          style={{ ...btnBase, flex: 1, padding: "0.28rem 0.5rem", background: "rgba(231,76,60,0.08)", border: "1px solid rgba(231,76,60,0.3)", color: "#e74c3c", fontSize: "0.72rem", borderRadius: "0.4rem", opacity: sourceUpdatingId === src.id ? 0.6 : 1 }}>
+                          {ar ? "رفض" : "Reject"}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })}
             </div>
-            <div style={{ padding: "0.6rem 0.95rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", borderRadius: "0.55rem" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--k-teal)" }}>
-                  {ar ? "إجمالي التمويل المعتمد" : "Total Confirmed Funding"}
-                </span>
-                <span style={{ fontSize: "1.05rem", fontWeight: 800, color: "var(--k-teal)", fontFamily: "'KFUPM Display', sans-serif" }}>
-                  {sourcesTotal.toLocaleString()} {ar ? "ريال" : "SAR"}
-                </span>
-              </div>
+
+            {/* Totals row */}
+            <div style={{ display: "flex", gap: "1rem", alignItems: "center", fontSize: "0.8rem", color: "var(--k-fg-muted)", flexWrap: "wrap" }}>
+              <span>
+                {ar ? "إجمالي المعتمد:" : "Confirmed total:"}{" "}
+                <strong style={{ color: "#27ae60" }}>{sourcesTotal.toLocaleString()} {ar ? "ريال" : "SAR"}</strong>
+              </span>
               {sourcesPendingCount > 0 && (
-                <div style={{ fontSize: "0.72rem", color: "#f39c12", marginTop: "0.25rem" }}>
+                <span style={{ color: "#f39c12" }}>
                   {ar
-                    ? `${sourcesPendingCount} مصدر قيد المراجعة — لا يُحتسب في الإجمالي حتى الاعتماد`
-                    : `${sourcesPendingCount} source(s) pending approval — not counted until approved`}
-                </div>
+                    ? `${sourcesPendingCount} مصدر قيد المراجعة — لا يُحتسب حتى الاعتماد`
+                    : `${sourcesPendingCount} source(s) pending — not counted until approved`}
+                </span>
               )}
             </div>
           </>
         )}
       </div>
 
+      {/* ── Filter / Group / Sort Toolbar ── */}
+      <div style={{ display: "flex", gap: "0.45rem", flexWrap: "wrap", alignItems: "center", padding: "0.6rem 0.85rem", background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", borderRadius: "0.75rem" }}>
+        <span style={{ fontSize: "0.7rem", fontWeight: 700, color: "var(--k-fg-muted)", whiteSpace: "nowrap" }}>{ar ? "تصفية:" : "Filter:"}</span>
+        <select value={filterCategory} onChange={e => setFilterCategory(e.target.value)} style={selectSm}>
+          <option value="">{ar ? "جميع الفئات" : "All Categories"}</option>
+          {CATEGORY_TRACKS.map(c => <option key={c.key} value={c.key}>{ar ? c.ar : c.en}</option>)}
+        </select>
+        <select value={filterPaymentType} onChange={e => setFilterPaymentType(e.target.value)} style={selectSm}>
+          <option value="">{ar ? "نوع الدفع" : "Payment Type"}</option>
+          {(Object.keys(PAYMENT_TYPE_META) as PaymentTypeKey[]).map(k => (
+            <option key={k} value={k}>{ar ? PAYMENT_TYPE_META[k].ar : PAYMENT_TYPE_META[k].en}</option>
+          ))}
+        </select>
+        <select value={filterPaymentStatus} onChange={e => setFilterPaymentStatus(e.target.value)} style={selectSm}>
+          <option value="">{ar ? "حالة الدفع" : "Payment Status"}</option>
+          <option value="paid">{ar ? "مدفوع" : "Paid"}</option>
+          <option value="not_paid">{ar ? "غير مدفوع" : "Not Paid"}</option>
+        </select>
+        <select value={filterApprovalStatus} onChange={e => setFilterApprovalStatus(e.target.value)} style={selectSm}>
+          <option value="">{ar ? "حالة الموافقة" : "Approval"}</option>
+          <option value="pending">{ar ? "قيد المراجعة" : "Pending"}</option>
+          <option value="approved">{ar ? "مقبول" : "Approved"}</option>
+          <option value="rejected">{ar ? "مرفوض" : "Rejected"}</option>
+        </select>
+
+        <span style={{ fontSize: "0.7rem", fontWeight: 700, color: "var(--k-fg-muted)", whiteSpace: "nowrap", marginInlineStart: "0.4rem" }}>{ar ? "ترتيب:" : "Sort:"}</span>
+        <select value={sortBy} onChange={e => setSortBy(e.target.value as SortBy)} style={selectSm}>
+          <option value="date">{ar ? "التاريخ" : "Date"}</option>
+          <option value="total">{ar ? "الإجمالي" : "Total"}</option>
+          <option value="category">{ar ? "الفئة" : "Category"}</option>
+          <option value="status">{ar ? "الحالة" : "Status"}</option>
+        </select>
+        <button onClick={() => setSortDir(d => d === "asc" ? "desc" : "asc")}
+          style={{ ...btnBase, padding: "0.28rem 0.55rem", background: "var(--k-bg)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.8rem", borderRadius: "0.4rem" }}>
+          {sortDir === "asc" ? "↑" : "↓"}
+        </button>
+
+        <span style={{ fontSize: "0.7rem", fontWeight: 700, color: "var(--k-fg-muted)", whiteSpace: "nowrap", marginInlineStart: "0.4rem" }}>{ar ? "تجميع:" : "Group:"}</span>
+        <select value={groupBy} onChange={e => setGroupBy(e.target.value as GroupBy)} style={selectSm}>
+          <option value="">{ar ? "بلا تجميع" : "None"}</option>
+          <option value="category">{ar ? "الفئة" : "Category"}</option>
+          <option value="paymentType">{ar ? "نوع الدفع" : "Payment Type"}</option>
+          <option value="approvalStatus">{ar ? "حالة الموافقة" : "Approval"}</option>
+        </select>
+
+        {(filterCategory || filterPaymentType || filterPaymentStatus || filterApprovalStatus) && (
+          <button
+            onClick={() => { setFilterCategory(""); setFilterPaymentType(""); setFilterPaymentStatus(""); setFilterApprovalStatus(""); }}
+            style={{ ...btnBase, padding: "0.28rem 0.6rem", background: "rgba(231,76,60,0.08)", border: "1px solid rgba(231,76,60,0.3)", color: "#e74c3c", fontSize: "0.72rem", borderRadius: "0.4rem" }}>
+            {ar ? "× مسح الفلاتر" : "× Clear filters"}
+          </button>
+        )}
+
+        <span style={{ marginInlineStart: "auto", fontSize: "0.72rem", color: "var(--k-fg-faint)" }}>
+          {displayEntries.length !== entries.length
+            ? (ar ? `${displayEntries.length} من ${entries.length} بند` : `${displayEntries.length} of ${entries.length} entries`)
+            : (ar ? `${entries.length} بند` : `${entries.length} entries`)}
+        </span>
+      </div>
+
+      {/* ── Finance Entries Table ── */}
       <div style={{ overflowX: "auto", borderRadius: "0.875rem", border: "1px solid var(--k-divider)" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 1100 }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 1200 }}>
           <thead>
             <tr style={{ background: "var(--k-bg-2)", borderBottom: "1px solid var(--k-divider)" }}>
               {[
+                ar ? "إجراءات" : "Actions",
                 ar ? "اسم البند" : "Item",
                 ar ? "الفئة" : "Category",
                 ar ? "الكمية" : "Qty",
@@ -526,122 +787,141 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
                 ar ? "تفاصيل الدفع" : "Payment Details",
                 ar ? "المرفق" : "Attachment",
                 ar ? "حالة الموافقة" : "Approval",
-                ar ? "إجراءات" : "Actions",
+                ar ? "آخر تحديث" : "Updated At",
               ].map(h => (
-                <th key={h} style={{ padding: "0.65rem 0.85rem", fontSize: "0.7rem", fontWeight: 700, color: "var(--k-fg-muted)", textAlign: ar ? "right" : "left", whiteSpace: "nowrap", letterSpacing: "0.04em", textTransform: "uppercase" }}>
+                <th key={h} style={{ padding: "0.65rem 0.85rem", fontSize: "0.68rem", fontWeight: 700, color: "var(--k-fg-muted)", textAlign: ar ? "right" : "left", whiteSpace: "nowrap", letterSpacing: "0.04em", textTransform: "uppercase" }}>
                   {h}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {entries.length === 0 ? (
+            {displayEntries.length === 0 ? (
               <tr>
-                <td colSpan={12} style={{ padding: "2.5rem", textAlign: "center", color: "var(--k-fg-muted)", fontSize: "0.9rem" }}>
-                  {ar ? "لا توجد بنود مالية بعد" : "No finance entries yet"}
+                <td colSpan={COL_COUNT} style={{ padding: "2.5rem", textAlign: "center", color: "var(--k-fg-muted)", fontSize: "0.9rem" }}>
+                  {entries.length === 0
+                    ? (ar ? "لا توجد بنود مالية بعد" : "No finance entries yet")
+                    : (ar ? "لا توجد نتائج مطابقة للفلاتر المحددة" : "No entries match the current filters")}
                 </td>
               </tr>
-            ) : entries.map((entry, idx) => {
-              const ptKey = (PAYMENT_TYPE_META[entry.paymentType as PaymentTypeKey] ? entry.paymentType : "direct") as PaymentTypeKey;
-              const pt = PAYMENT_TYPE_META[ptKey];
-              const ap = APPROVAL_STATUS[entry.approvalStatus] ?? APPROVAL_STATUS.pending;
-              const isPaid = entry.paymentStatus === "paid" || entry.paid;
-              const totalDisplay = parseFloat(entry.total ?? "0") || (parseFloat(entry.cost ?? "0") * parseFloat(entry.quantity ?? "0")) || parseFloat(entry.estimatedCost) || 0;
-              const costDisplay = parseFloat(entry.cost ?? "0") || parseFloat(entry.estimatedCost) || 0;
-              const paidFromMeta = entry.paidFrom ? PAYMENT_TYPE_META[entry.paidFrom as PaymentTypeKey] : null;
-              return (
-                <tr key={entry.id} style={{ borderBottom: "1px solid var(--k-divider)", background: idx % 2 === 0 ? "transparent" : "rgba(255,255,255,0.015)" }}>
-                  <td style={{ padding: "0.7rem 0.85rem", fontSize: "0.88rem", color: "var(--k-fg)", fontWeight: 600, maxWidth: 180 }}>{entry.itemName}</td>
-                  <td style={{ padding: "0.7rem 0.85rem", fontSize: "0.82rem", color: "var(--k-fg-muted)", whiteSpace: "nowrap" }}>{categoryLabel(entry.category)}</td>
-                  <td style={{ padding: "0.7rem 0.85rem", fontSize: "0.82rem", color: "var(--k-fg-muted)", whiteSpace: "nowrap" }}>{entry.quantity}</td>
-                  <td style={{ padding: "0.7rem 0.85rem", fontSize: "0.85rem", color: "var(--k-fg)", whiteSpace: "nowrap" }}>{costDisplay.toLocaleString()} {ar ? "ر" : "SAR"}</td>
-                  <td style={{ padding: "0.7rem 0.85rem", fontSize: "0.88rem", color: "var(--k-fg)", whiteSpace: "nowrap", fontWeight: 700 }}>{totalDisplay.toLocaleString()} {ar ? "ر" : "SAR"}</td>
-                  <td style={{ padding: "0.7rem 0.85rem", whiteSpace: "nowrap" }}>
-                    <span style={{ fontSize: "0.72rem", fontWeight: 600, padding: "0.2rem 0.55rem", borderRadius: "999px", background: pt.bg, color: pt.color }}>
-                      {ar ? pt.ar : pt.en}
-                    </span>
-                  </td>
-                  <td style={{ padding: "0.7rem 0.85rem", whiteSpace: "nowrap" }}>
-                    <span style={{ fontSize: "0.78rem", fontWeight: 600, color: isPaid ? "#27ae60" : "#e74c3c" }}>
-                      {isPaid ? (ar ? "✅ مدفوع" : "✅ Paid") : (ar ? "❌ غير مدفوع" : "❌ Not Paid")}
-                    </span>
-                  </td>
-                  <td style={{ padding: "0.7rem 0.85rem", whiteSpace: "nowrap" }}>
-                    {paidFromMeta ? (
-                      <span style={{ fontSize: "0.72rem", fontWeight: 600, padding: "0.18rem 0.5rem", borderRadius: "999px", background: paidFromMeta.bg, color: paidFromMeta.color }}>
-                        {ar ? paidFromMeta.ar : paidFromMeta.en}
-                      </span>
-                    ) : <span style={{ color: "var(--k-fg-faint)", fontSize: "0.78rem" }}>—</span>}
-                  </td>
-                  <td style={{ padding: "0.7rem 0.85rem", fontSize: "0.78rem", color: "var(--k-fg-muted)", maxWidth: 200 }}>
-                    {entry.paidFrom === "university" ? (
-                      <div style={{ display: "flex", flexDirection: "column", gap: "0.15rem" }}>
-                        {entry.recipientName && <span><strong>{ar ? "المستفيد:" : "Recipient:"}</strong> {entry.recipientName}</span>}
-                        {entry.iban && <span style={{ fontFamily: "monospace", fontSize: "0.72rem" }}>{entry.iban}</span>}
-                      </div>
-                    ) : entry.responsiblePerson ? (
-                      <span><strong>{ar ? "المسؤول:" : "Responsible:"}</strong> {entry.responsiblePerson}</span>
-                    ) : "—"}
-                  </td>
-                  <td style={{ padding: "0.7rem 0.85rem", whiteSpace: "nowrap" }}>
-                    {entry.attachmentUrl ? (
-                      <a href={entry.attachmentUrl} target="_blank" rel="noopener noreferrer" style={{ color: "var(--k-teal)", fontSize: "0.82rem" }}>
-                        {ar ? "عرض" : "View"}
-                      </a>
-                    ) : <span style={{ color: "var(--k-fg-faint)", fontSize: "0.82rem" }}>—</span>}
-                  </td>
-                  <td style={{ padding: "0.7rem 0.85rem", whiteSpace: "nowrap" }}>
-                    <span style={{ fontSize: "0.72rem", fontWeight: 600, padding: "0.2rem 0.55rem", borderRadius: "999px", background: ap.bg, color: ap.color }}>
-                      {ar ? ap.ar : ap.en}
-                    </span>
-                    {entry.rejectionReason && (
-                      <div title={entry.rejectionReason} style={{ fontSize: "0.7rem", color: "#e74c3c", marginTop: "0.25rem", maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {entry.rejectionReason}
-                      </div>
+            ) : (() => {
+              let lastGroupKey = "";
+              return displayEntries.map((entry, idx) => {
+                const ptKey = (PAYMENT_TYPE_META[entry.paymentType as PaymentTypeKey] ? entry.paymentType : "direct") as PaymentTypeKey;
+                const pt = PAYMENT_TYPE_META[ptKey];
+                const ap = APPROVAL_STATUS[entry.approvalStatus] ?? APPROVAL_STATUS.pending;
+                const isPaid = entry.paymentStatus === "paid" || entry.paid;
+                const totalDisplay = parseFloat(entry.total ?? "0") || (parseFloat(entry.cost ?? "0") * parseFloat(entry.quantity ?? "0")) || parseFloat(entry.estimatedCost) || 0;
+                const costDisplay = parseFloat(entry.cost ?? "0") || parseFloat(entry.estimatedCost) || 0;
+                const paidFromMeta = entry.paidFrom ? PAYMENT_TYPE_META[entry.paidFrom as PaymentTypeKey] : null;
+
+                const curGroupKey = getGroupKey(entry);
+                const showGroupHeader = groupBy !== "" && curGroupKey !== lastGroupKey;
+                if (showGroupHeader) lastGroupKey = curGroupKey;
+
+                return (
+                  <React.Fragment key={entry.id}>
+                    {showGroupHeader && (
+                      <tr>
+                        <td colSpan={COL_COUNT} style={{ padding: "0.5rem 0.85rem", background: "var(--k-bg-2)", borderBottom: "1px solid var(--k-divider)", borderTop: idx > 0 ? "2px solid var(--k-divider)" : undefined }}>
+                          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-teal)", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                            {getGroupLabel(curGroupKey)}
+                          </span>
+                        </td>
+                      </tr>
                     )}
-                  </td>
-                  <td style={{ padding: "0.7rem 0.85rem", whiteSpace: "nowrap" }}>
-                    <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }}>
-                      {canManage && (
-                        <>
-                          <button
-                            onClick={() => openEditModal(entry)}
-                            style={{ ...btnBase, padding: "0.3rem 0.6rem", background: "rgba(76,142,247,0.1)", border: "1px solid rgba(76,142,247,0.3)", color: "#4c8ef7", fontSize: "0.74rem", borderRadius: "0.4rem" }}>
-                            {ar ? "تعديل" : "Edit"}
-                          </button>
-                          <button
-                            onClick={() => handleDelete(entry)}
-                            disabled={updatingId === entry.id}
-                            style={{ ...btnBase, padding: "0.3rem 0.6rem", background: "rgba(231,76,60,0.08)", border: "1px solid rgba(231,76,60,0.3)", color: "#e74c3c", fontSize: "0.74rem", borderRadius: "0.4rem", opacity: updatingId === entry.id ? 0.6 : 1 }}>
-                            {ar ? "حذف" : "Delete"}
-                          </button>
-                        </>
-                      )}
-                      {canApprove && entry.approvalStatus === "pending" && (
-                        <>
-                          <button
-                            onClick={() => handleApprove(entry)}
-                            disabled={updatingId === entry.id}
-                            style={{ ...btnBase, padding: "0.3rem 0.6rem", background: "rgba(39,174,96,0.12)", border: "1px solid rgba(39,174,96,0.35)", color: "#27ae60", fontSize: "0.74rem", borderRadius: "0.4rem", opacity: updatingId === entry.id ? 0.6 : 1 }}>
-                            {ar ? "قبول" : "Approve"}
-                          </button>
-                          <button
-                            onClick={() => handleRejectOpen(entry)}
-                            disabled={updatingId === entry.id}
-                            style={{ ...btnBase, padding: "0.3rem 0.6rem", background: "rgba(231,76,60,0.1)", border: "1px solid rgba(231,76,60,0.3)", color: "#e74c3c", fontSize: "0.74rem", borderRadius: "0.4rem", opacity: updatingId === entry.id ? 0.6 : 1 }}>
-                            {ar ? "رفض" : "Reject"}
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
+                    <tr style={{ borderBottom: "1px solid var(--k-divider)", background: idx % 2 === 0 ? "transparent" : "rgba(255,255,255,0.015)" }}>
+                      {/* Actions — first column */}
+                      <td style={{ padding: "0.6rem 0.75rem", whiteSpace: "nowrap" }}>
+                        <div style={{ display: "flex", gap: "0.3rem", flexWrap: "wrap" }}>
+                          {canManage && (
+                            <>
+                              <button onClick={() => openEditModal(entry)}
+                                style={{ ...btnBase, padding: "0.28rem 0.55rem", background: "rgba(76,142,247,0.1)", border: "1px solid rgba(76,142,247,0.3)", color: "#4c8ef7", fontSize: "0.72rem", borderRadius: "0.4rem" }}>
+                                {ar ? "تعديل" : "Edit"}
+                              </button>
+                              <button onClick={() => handleDelete(entry)} disabled={updatingId === entry.id}
+                                style={{ ...btnBase, padding: "0.28rem 0.55rem", background: "rgba(231,76,60,0.08)", border: "1px solid rgba(231,76,60,0.3)", color: "#e74c3c", fontSize: "0.72rem", borderRadius: "0.4rem", opacity: updatingId === entry.id ? 0.6 : 1 }}>
+                                {ar ? "حذف" : "Del"}
+                              </button>
+                            </>
+                          )}
+                          {canApprove && entry.approvalStatus === "pending" && (
+                            <>
+                              <button onClick={() => handleApprove(entry)} disabled={updatingId === entry.id}
+                                style={{ ...btnBase, padding: "0.28rem 0.55rem", background: "rgba(39,174,96,0.12)", border: "1px solid rgba(39,174,96,0.35)", color: "#27ae60", fontSize: "0.72rem", borderRadius: "0.4rem", opacity: updatingId === entry.id ? 0.6 : 1 }}>
+                                {ar ? "✓" : "✓"}
+                              </button>
+                              <button onClick={() => handleRejectOpen(entry)} disabled={updatingId === entry.id}
+                                style={{ ...btnBase, padding: "0.28rem 0.55rem", background: "rgba(231,76,60,0.1)", border: "1px solid rgba(231,76,60,0.3)", color: "#e74c3c", fontSize: "0.72rem", borderRadius: "0.4rem", opacity: updatingId === entry.id ? 0.6 : 1 }}>
+                                {ar ? "✗" : "✗"}
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                      <td style={{ padding: "0.7rem 0.85rem", fontSize: "0.88rem", color: "var(--k-fg)", fontWeight: 600, maxWidth: 160 }}>{entry.itemName}</td>
+                      <td style={{ padding: "0.7rem 0.85rem", fontSize: "0.82rem", color: "var(--k-fg-muted)", whiteSpace: "nowrap" }}>{categoryLabel(entry.category)}</td>
+                      <td style={{ padding: "0.7rem 0.85rem", fontSize: "0.82rem", color: "var(--k-fg-muted)", whiteSpace: "nowrap" }}>{entry.quantity}</td>
+                      <td style={{ padding: "0.7rem 0.85rem", fontSize: "0.85rem", color: "var(--k-fg)", whiteSpace: "nowrap" }}>{costDisplay.toLocaleString()} {ar ? "ر" : "SAR"}</td>
+                      <td style={{ padding: "0.7rem 0.85rem", fontSize: "0.88rem", color: "var(--k-fg)", whiteSpace: "nowrap", fontWeight: 700 }}>{totalDisplay.toLocaleString()} {ar ? "ر" : "SAR"}</td>
+                      <td style={{ padding: "0.7rem 0.85rem", whiteSpace: "nowrap" }}>
+                        <span style={{ fontSize: "0.7rem", fontWeight: 600, padding: "0.18rem 0.5rem", borderRadius: "999px", background: pt.bg, color: pt.color }}>
+                          {ar ? pt.ar : pt.en}
+                        </span>
+                      </td>
+                      <td style={{ padding: "0.7rem 0.85rem", whiteSpace: "nowrap" }}>
+                        <span style={{ fontSize: "0.78rem", fontWeight: 600, color: isPaid ? "#27ae60" : "#e74c3c" }}>
+                          {isPaid ? (ar ? "✅ مدفوع" : "✅ Paid") : (ar ? "❌ غير مدفوع" : "❌ Not Paid")}
+                        </span>
+                      </td>
+                      <td style={{ padding: "0.7rem 0.85rem", whiteSpace: "nowrap" }}>
+                        {paidFromMeta ? (
+                          <span style={{ fontSize: "0.7rem", fontWeight: 600, padding: "0.18rem 0.5rem", borderRadius: "999px", background: paidFromMeta.bg, color: paidFromMeta.color }}>
+                            {ar ? paidFromMeta.ar : paidFromMeta.en}
+                          </span>
+                        ) : <span style={{ color: "var(--k-fg-faint)", fontSize: "0.78rem" }}>—</span>}
+                      </td>
+                      <td style={{ padding: "0.7rem 0.85rem", fontSize: "0.78rem", color: "var(--k-fg-muted)", maxWidth: 180 }}>
+                        {entry.paidFrom === "university" ? (
+                          <div style={{ display: "flex", flexDirection: "column", gap: "0.15rem" }}>
+                            {entry.recipientName && <span><strong>{ar ? "المستفيد:" : "Recipient:"}</strong> {entry.recipientName}</span>}
+                            {entry.iban && <span style={{ fontFamily: "monospace", fontSize: "0.7rem" }}>{entry.iban}</span>}
+                          </div>
+                        ) : entry.responsiblePerson ? (
+                          <span><strong>{ar ? "المسؤول:" : "Resp:"}</strong> {entry.responsiblePerson}</span>
+                        ) : "—"}
+                      </td>
+                      <td style={{ padding: "0.7rem 0.85rem", whiteSpace: "nowrap" }}>
+                        {entry.attachmentUrl ? (
+                          <a href={entry.attachmentUrl} target="_blank" rel="noopener noreferrer" style={{ color: "var(--k-teal)", fontSize: "0.82rem" }}>
+                            {ar ? "عرض" : "View"}
+                          </a>
+                        ) : <span style={{ color: "var(--k-fg-faint)", fontSize: "0.82rem" }}>—</span>}
+                      </td>
+                      <td style={{ padding: "0.7rem 0.85rem", whiteSpace: "nowrap" }}>
+                        <span style={{ fontSize: "0.7rem", fontWeight: 600, padding: "0.18rem 0.5rem", borderRadius: "999px", background: ap.bg, color: ap.color }}>
+                          {ar ? ap.ar : ap.en}
+                        </span>
+                        {entry.rejectionReason && (
+                          <div title={entry.rejectionReason} style={{ fontSize: "0.68rem", color: "#e74c3c", marginTop: "0.2rem", maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {entry.rejectionReason}
+                          </div>
+                        )}
+                      </td>
+                      <td style={{ padding: "0.7rem 0.85rem", whiteSpace: "nowrap", fontSize: "0.75rem", color: "var(--k-fg-faint)" }}>
+                        {formatDate(entry.updatedAt)}
+                      </td>
+                    </tr>
+                  </React.Fragment>
+                );
+              });
+            })()}
           </tbody>
         </table>
       </div>
 
+      {/* ── Add / Edit Modal ── */}
       {showAddModal && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: "1rem" }} onClick={() => setShowAddModal(false)}>
           <div style={{ background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", borderRadius: "1.25rem", padding: "1.75rem", width: "100%", maxWidth: 640, display: "flex", flexDirection: "column", gap: "1rem", maxHeight: "92vh", overflowY: "auto" }} onClick={e => e.stopPropagation()}>
@@ -688,7 +968,6 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
               </div>
             </div>
 
-            {/* Payment Type — radios with explanations */}
             <div>
               <label style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--k-fg-muted)", display: "block", marginBottom: "0.5rem" }}>{ar ? "نوع الدفع *" : "Payment Type *"}</label>
               <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
@@ -708,7 +987,6 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
               </div>
             </div>
 
-            {/* Payment Status */}
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
               <div>
                 <label style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--k-fg-muted)", display: "block", marginBottom: "0.35rem" }}>{ar ? "حالة الدفع" : "Payment Status"}</label>
@@ -734,7 +1012,6 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
               )}
             </div>
 
-            {/* Conditional Paid-From fields */}
             {form.paymentStatus === "paid" && (
               <div style={{ background: "var(--k-bg)", border: "1px solid var(--k-divider)", borderRadius: "0.6rem", padding: "0.85rem 1rem", display: "flex", flexDirection: "column", gap: "0.65rem" }}>
                 {form.paidFrom === "university" ? (
@@ -788,6 +1065,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
         </div>
       )}
 
+      {/* ── Reject Entry Modal ── */}
       {showRejectModal && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: "1rem" }} onClick={() => setShowRejectModal(false)}>
           <div style={{ background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", borderRadius: "1.25rem", padding: "1.75rem", width: "100%", maxWidth: 440, display: "flex", flexDirection: "column", gap: "1.1rem" }} onClick={e => e.stopPropagation()}>
