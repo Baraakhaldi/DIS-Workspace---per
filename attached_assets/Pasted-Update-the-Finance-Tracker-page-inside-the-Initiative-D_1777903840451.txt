@@ -1,0 +1,41 @@
+Update the Finance Tracker page inside the Initiative Dashboard.
+
+Context:
+This is specifically for the Initiative Dashboard → Finance Tracker page.
+
+Current issue:
+There are two elements currently visible at the top of the Finance Tracker page:
+1. The blue Airtable instruction alert:
+   "In the Airtable 'Initiative Finance Tracker' table, click 'Group' → 'Initiative Name'..."
+2. The "Sync with Airtable" button
+
+Required changes:
+
+1. Remove the Airtable instruction alert completely from the Finance Tracker page.
+- It should not appear to normal users.
+- It should not appear in the main Finance Tracker page UI.
+- This instruction is not needed in the user-facing finance page.
+
+2. Remove the "Sync with Airtable" button from the Finance Tracker page.
+- It should not be visible in the normal Finance Tracker page.
+- If Airtable sync controls are needed, they should only exist inside the Admin Section, specifically under Budget and Expense / Finance-related admin controls.
+- Do not expose Airtable sync as a main visible action in the Finance Tracker page.
+
+3. Keep the "+ Add Entry" button on the Finance Tracker page.
+
+4. Move the invoice warning message into the Add Entry flow.
+Current warning:
+"Important: Every invoice requires two copies — a digital copy uploaded here, and a physical copy delivered to the initiative leader within one week of the expense."
+
+Required behavior:
+- Do not show this warning permanently on the Finance Tracker page.
+- When the user clicks "+ Add Entry", show this warning inside the Add Entry card.
+- The warning should appear before or near the attachment/payment proof section.
+- The warning should remind the user that both digital and physical invoice copies are required.
+
+Expected result:
+- Finance Tracker main page becomes cleaner.
+- Airtable instruction alert is removed.
+- "Sync with Airtable" button is removed from the main Finance Tracker page and moved to admin section under finance/budget controls.
+- Invoice copy warning appears only when adding a new finance entry.
+
