@@ -136,8 +136,14 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
 
   const [updatingId, setUpdatingId] = useState<number | null>(null);
 
+  // Local finance sheet URL state (kept in sync after save so header updates without parent re-fetch)
+  const [localSheetUrl, setLocalSheetUrl] = useState<string | null>(dashboard.financeSheetUrl ?? null);
+
   // Budget summary expand/collapse
   const [budgetExpanded, setBudgetExpanded] = useState(false);
+
+  // Responsive source grid: 2-col on desktop, 1-col on mobile
+  const [isMobile, setIsMobile] = useState(typeof window !== "undefined" ? window.innerWidth < 640 : false);
 
   // Source approve/reject
   const [sourceUpdatingId, setSourceUpdatingId] = useState<number | null>(null);
@@ -166,6 +172,12 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
   const { uploadFile, isUploading } = useUpload({
     onError: (err) => setFormError(err.message),
   });
+
+  useEffect(() => {
+    const handler = () => setIsMobile(window.innerWidth < 640);
+    window.addEventListener("resize", handler);
+    return () => window.removeEventListener("resize", handler);
+  }, []);
 
   useEffect(() => {
     Promise.all([
@@ -328,6 +340,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
     try {
       const urlVal = sheetUrlInput.trim() || null;
       await adminSetFinanceSheetUrl(dashboard.id, urlVal);
+      setLocalSheetUrl(urlVal);
       setEditingSheetUrl(false);
       setSheetUrlMsg({ type: "ok", text: ar ? "تم حفظ رابط الملف" : "Sheet URL saved" });
     } catch (e) {
@@ -527,15 +540,16 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
         </div>
         <div style={{ display: "flex", flexDirection: "column", alignItems: ar ? "flex-start" : "flex-end", gap: "0.5rem" }}>
           <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap" }}>
-            {dashboard.financeSheetUrl ? (
-              <a href={dashboard.financeSheetUrl} target="_blank" rel="noopener noreferrer"
+            {localSheetUrl ? (
+              <a href={localSheetUrl} target="_blank" rel="noopener noreferrer"
                 style={{ ...btnBase, padding: "0.6rem 1.2rem", background: "rgba(39,174,96,0.1)", border: "1px solid rgba(39,174,96,0.35)", color: "#27ae60", fontSize: "0.88rem", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
                 📊 {ar ? "فتح ملف المالية" : "Open Finance Sheet"}
               </a>
             ) : (
-              <span style={{ fontSize: "0.78rem", color: "var(--k-fg-faint)", alignSelf: "center", padding: "0 0.25rem" }}>
-                {ar ? "لم يُربط ملف المالية بعد" : "No finance sheet linked yet"}
-              </span>
+              <button disabled title={ar ? "لم يُربط ملف المالية بعد — يمكن للمشرف الإداري إضافة الرابط" : "No finance sheet linked yet — an admin can add the link"}
+                style={{ ...btnBase, padding: "0.6rem 1.2rem", background: "var(--k-bg-2)", border: "1px dashed var(--k-divider)", color: "var(--k-fg-faint)", fontSize: "0.88rem", cursor: "not-allowed", opacity: 0.65, display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
+                📊 {ar ? "فتح ملف المالية" : "Open Finance Sheet"}
+              </button>
             )}
             {canManage && (
               <button onClick={openAddModal}
@@ -564,7 +578,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
                   </button>
                 </div>
               ) : (
-                <button onClick={() => { setSheetUrlInput(dashboard.financeSheetUrl ?? ""); setEditingSheetUrl(true); }}
+                <button onClick={() => { setSheetUrlInput(localSheetUrl ?? ""); setEditingSheetUrl(true); }}
                   style={{ ...btnBase, padding: "0.32rem 0.75rem", background: "none", border: "1px dashed var(--k-divider)", color: "var(--k-fg-muted)", fontSize: "0.74rem" }}>
                   ✏️ {ar ? "تعديل رابط ملف المالية" : "Edit Sheet URL"}
                 </button>
@@ -654,7 +668,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
           </div>
         ) : (
           <>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "0.55rem", marginBottom: "0.75rem" }}>
+            <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(2, 1fr)", gap: "0.55rem", marginBottom: "0.75rem" }}>
               {sources.map(src => {
                 const meta = SOURCE_TYPE_META[src.sourceType] ?? SOURCE_TYPE_META.other;
                 const amt = parseFloat(src.amount) || 0;
