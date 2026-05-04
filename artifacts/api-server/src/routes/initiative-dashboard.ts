@@ -1859,17 +1859,30 @@ router.post("/admin/initiative-dashboards/:dashboardId/budget-sources", requireR
   if (!amt || isNaN(Number(amt)) || Number(amt) < 0) { res.status(400).json({ error: "amount must be a non-negative number" }); return; }
 
   // Validate category distributions if provided
+  const ALLOWED_DIST_CATEGORIES = new Set(["marketing","operations","logistics","finance","tech","event_design","pr","other"]);
   let catDistJson: string | null = null;
   if (Array.isArray(categoryDistributions) && categoryDistributions.length > 0) {
-    const totalDist = categoryDistributions.reduce((s: number, d: unknown) => {
+    const normalized: Array<{ category: string; amount: number }> = [];
+    for (const d of categoryDistributions) {
       const item = d as Record<string, unknown>;
-      return s + (Number(item.amount) || 0);
-    }, 0);
+      const cat = typeof item.category === "string" ? item.category.trim() : "";
+      const itemAmt = Number(item.amount);
+      if (!ALLOWED_DIST_CATEGORIES.has(cat)) {
+        res.status(400).json({ error: `Invalid category key "${cat}". Allowed: ${[...ALLOWED_DIST_CATEGORIES].join(", ")}` });
+        return;
+      }
+      if (!Number.isFinite(itemAmt) || itemAmt < 0) {
+        res.status(400).json({ error: `Distribution amount for "${cat}" must be a non-negative number` });
+        return;
+      }
+      normalized.push({ category: cat, amount: itemAmt });
+    }
+    const totalDist = normalized.reduce((s, d) => s + d.amount, 0);
     if (totalDist > Number(amt) + 0.01) {
       res.status(400).json({ error: "Category distribution total exceeds source amount" });
       return;
     }
-    catDistJson = JSON.stringify(categoryDistributions);
+    catDistJson = JSON.stringify(normalized);
   }
 
   try {
