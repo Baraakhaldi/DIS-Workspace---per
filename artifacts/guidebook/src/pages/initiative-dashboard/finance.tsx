@@ -6,10 +6,11 @@ import {
   updateFinanceEntry,
   deleteFinanceEntry,
   fetchBudgetSources,
+  adminSetFinanceSheetUrl,
 } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { useUpload } from "@workspace/object-storage-web";
-import { canManageFinance, canApproveFinance } from "./permissions";
+import { canManageFinance, canApproveFinance, canEditFinanceSheet } from "./permissions";
 
 const SOURCE_TYPE_META: Record<string, { ar: string; en: string; color: string }> = {
   deanship:    { ar: "العمادة",   en: "Deanship",    color: "#27ae60" },
@@ -130,8 +131,15 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
 
   const [updatingId, setUpdatingId] = useState<number | null>(null);
 
+  // Finance sheet URL editing (admin only)
+  const [editingSheetUrl, setEditingSheetUrl] = useState(false);
+  const [sheetUrlInput, setSheetUrlInput] = useState(dashboard.financeSheetUrl ?? "");
+  const [sheetUrlSaving, setSheetUrlSaving] = useState(false);
+  const [sheetUrlMsg, setSheetUrlMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
   const canManage = canManageFinance(userRole);
   const canApprove = canApproveFinance(userRole);
+  const canEditSheet = canEditFinanceSheet(userRole);
 
   const { uploadFile, isUploading } = useUpload({
     onError: (err) => setFormError(err.message),
@@ -146,7 +154,10 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
       .finally(() => setLoading(false));
   }, [dashboard.id]);
 
-  const sourcesTotal = sources.reduce((sum, s) => sum + (parseFloat(s.amount) || 0), 0);
+  const sourcesTotal = sources
+    .filter(s => s.approvalStatus === "approved")
+    .reduce((sum, s) => sum + (parseFloat(s.amount) || 0), 0);
+  const sourcesPendingCount = sources.filter(s => s.approvalStatus === "pending").length;
   const initiativeBudget = parseFloat(dashboard.initiativeBudget ?? "0") || 0;
   const totalBudget = sourcesTotal > 0 ? sourcesTotal : initiativeBudget;
   const totalEstimated = entries.reduce((sum, e) => sum + (parseFloat(e.total ?? "0") || (parseFloat(e.cost ?? "0") * parseFloat(e.quantity ?? "0")) || parseFloat(e.estimatedCost) || 0), 0);
@@ -237,6 +248,22 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
       setForm(f => ({ ...f, attachmentUrl: result.objectPath }));
     }
     e.target.value = "";
+  }
+
+  async function handleSetSheetUrl() {
+    setSheetUrlSaving(true);
+    setSheetUrlMsg(null);
+    try {
+      const urlVal = sheetUrlInput.trim() || null;
+      await adminSetFinanceSheetUrl(dashboard.id, urlVal);
+      setEditingSheetUrl(false);
+      setSheetUrlMsg({ type: "ok", text: ar ? "تم حفظ رابط الملف" : "Sheet URL saved" });
+    } catch (e) {
+      setSheetUrlMsg({ type: "err", text: e instanceof Error ? e.message : (ar ? "فشل الحفظ" : "Save failed") });
+    } finally {
+      setSheetUrlSaving(false);
+      setTimeout(() => setSheetUrlMsg(null), 4000);
+    }
   }
 
   async function handleDelete(entry: ApiFinanceEntry) {
@@ -345,7 +372,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem", fontFamily: "'IBM Plex Sans Arabic', sans-serif" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem" }}>
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem" }}>
         <div>
           <div style={{ fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.08em", color: "var(--k-teal)", textTransform: "uppercase", marginBottom: "0.25rem" }}>
             {ar ? "إدارة المالية" : "Finance Tracker"}
@@ -354,12 +381,61 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
             {ar ? "ميزانية المبادرة وبنود الصرف" : "Initiative Budget & Expenses"}
           </h2>
         </div>
-        <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap" }}>
-          {canManage && (
-            <button onClick={openAddModal}
-              style={{ ...btnBase, padding: "0.6rem 1.2rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", color: "var(--k-teal)", fontSize: "0.88rem" }}>
-              + {ar ? "إضافة بند" : "Add Entry"}
-            </button>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: ar ? "flex-start" : "flex-end", gap: "0.5rem" }}>
+          <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap" }}>
+            {/* Open Finance Sheet button */}
+            {dashboard.financeSheetUrl ? (
+              <a
+                href={dashboard.financeSheetUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ ...btnBase, padding: "0.6rem 1.2rem", background: "rgba(39,174,96,0.1)", border: "1px solid rgba(39,174,96,0.35)", color: "#27ae60", fontSize: "0.88rem", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
+                📊 {ar ? "فتح ملف المالية" : "Open Finance Sheet"}
+              </a>
+            ) : (
+              <span style={{ fontSize: "0.78rem", color: "var(--k-fg-faint)", alignSelf: "center", padding: "0 0.25rem" }}>
+                {ar ? "لم يُربط ملف المالية بعد" : "No finance sheet linked yet"}
+              </span>
+            )}
+            {canManage && (
+              <button onClick={openAddModal}
+                style={{ ...btnBase, padding: "0.6rem 1.2rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", color: "var(--k-teal)", fontSize: "0.88rem" }}>
+                + {ar ? "إضافة بند" : "Add Entry"}
+              </button>
+            )}
+          </div>
+          {/* Admin: Edit Sheet URL inline */}
+          {canEditSheet && (
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem", alignItems: "flex-end" }}>
+              {editingSheetUrl ? (
+                <div style={{ display: "flex", gap: "0.4rem", alignItems: "center" }}>
+                  <input
+                    value={sheetUrlInput}
+                    onChange={e => setSheetUrlInput(e.target.value)}
+                    placeholder="https://docs.google.com/spreadsheets/…"
+                    style={{ ...input, width: 280, fontSize: "0.8rem", padding: "0.4rem 0.65rem" }}
+                  />
+                  <button onClick={handleSetSheetUrl} disabled={sheetUrlSaving}
+                    style={{ ...btnBase, padding: "0.4rem 0.8rem", background: "var(--k-teal)", color: "#fff", border: "none", fontSize: "0.78rem", opacity: sheetUrlSaving ? 0.65 : 1 }}>
+                    {sheetUrlSaving ? "…" : (ar ? "حفظ" : "Save")}
+                  </button>
+                  <button onClick={() => setEditingSheetUrl(false)}
+                    style={{ ...btnBase, padding: "0.4rem 0.7rem", background: "var(--k-bg)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.78rem" }}>
+                    {ar ? "إلغاء" : "Cancel"}
+                  </button>
+                </div>
+              ) : (
+                <button onClick={() => { setSheetUrlInput(dashboard.financeSheetUrl ?? ""); setEditingSheetUrl(true); }}
+                  style={{ ...btnBase, padding: "0.32rem 0.75rem", background: "none", border: "1px dashed var(--k-divider)", color: "var(--k-fg-muted)", fontSize: "0.74rem" }}>
+                  ✏️ {ar ? "تعديل رابط ملف المالية" : "Edit Sheet URL"}
+                </button>
+              )}
+              {sheetUrlMsg && (
+                <span style={{ fontSize: "0.73rem", color: sheetUrlMsg.type === "ok" ? "var(--k-teal)" : "#e74c3c" }}>
+                  {sheetUrlMsg.text}
+                </span>
+              )}
+            </div>
           )}
         </div>
       </div>
@@ -413,13 +489,22 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
                 );
               })}
             </div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0.6rem 0.95rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", borderRadius: "0.55rem" }}>
-              <span style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--k-teal)" }}>
-                {ar ? "إجمالي التمويل المعتمد" : "Total Confirmed Funding"}
-              </span>
-              <span style={{ fontSize: "1.05rem", fontWeight: 800, color: "var(--k-teal)", fontFamily: "'KFUPM Display', sans-serif" }}>
-                {sourcesTotal.toLocaleString()} {ar ? "ريال" : "SAR"}
-              </span>
+            <div style={{ padding: "0.6rem 0.95rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", borderRadius: "0.55rem" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--k-teal)" }}>
+                  {ar ? "إجمالي التمويل المعتمد" : "Total Confirmed Funding"}
+                </span>
+                <span style={{ fontSize: "1.05rem", fontWeight: 800, color: "var(--k-teal)", fontFamily: "'KFUPM Display', sans-serif" }}>
+                  {sourcesTotal.toLocaleString()} {ar ? "ريال" : "SAR"}
+                </span>
+              </div>
+              {sourcesPendingCount > 0 && (
+                <div style={{ fontSize: "0.72rem", color: "#f39c12", marginTop: "0.25rem" }}>
+                  {ar
+                    ? `${sourcesPendingCount} مصدر قيد المراجعة — لا يُحتسب في الإجمالي حتى الاعتماد`
+                    : `${sourcesPendingCount} source(s) pending approval — not counted until approved`}
+                </div>
+              )}
             </div>
           </>
         )}

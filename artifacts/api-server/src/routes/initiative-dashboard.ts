@@ -1850,13 +1850,27 @@ router.get("/initiative-dashboard/:dashboardId/budget-sources", async (req: Auth
 
 router.post("/admin/initiative-dashboards/:dashboardId/budget-sources", requireRole("super_admin", "admin"), async (req, res) => {
   const dashboardId = Number(req.params.dashboardId);
-  const { sourceType, sourceName, amount } = (req.body ?? {}) as Record<string, unknown>;
+  const { sourceType, sourceName, amount, categoryDistributions } = (req.body ?? {}) as Record<string, unknown>;
 
   const type = typeof sourceType === "string" && ["deanship", "sponsorship", "other"].includes(sourceType) ? sourceType : "other";
   const name = typeof sourceName === "string" ? sourceName.trim() : "";
   const amt = typeof amount === "string" ? amount.trim() : (typeof amount === "number" ? String(amount) : "");
   if (!name) { res.status(400).json({ error: "sourceName required" }); return; }
   if (!amt || isNaN(Number(amt)) || Number(amt) < 0) { res.status(400).json({ error: "amount must be a non-negative number" }); return; }
+
+  // Validate category distributions if provided
+  let catDistJson: string | null = null;
+  if (Array.isArray(categoryDistributions) && categoryDistributions.length > 0) {
+    const totalDist = categoryDistributions.reduce((s: number, d: unknown) => {
+      const item = d as Record<string, unknown>;
+      return s + (Number(item.amount) || 0);
+    }, 0);
+    if (totalDist > Number(amt) + 0.01) {
+      res.status(400).json({ error: "Category distribution total exceeds source amount" });
+      return;
+    }
+    catDistJson = JSON.stringify(categoryDistributions);
+  }
 
   try {
     const dashRows = await db.select({ id: initiativeDashboardsTable.id })
@@ -1869,6 +1883,7 @@ router.post("/admin/initiative-dashboards/:dashboardId/budget-sources", requireR
       sourceType: type,
       sourceName: name,
       amount: amt,
+      categoryDistributions: catDistJson,
       addedByAdminId: req.adminUser?.userId ?? null,
     }).returning();
 
@@ -1883,6 +1898,55 @@ router.post("/admin/initiative-dashboards/:dashboardId/budget-sources", requireR
     res.json({ ...inserted, createdAt: inserted.createdAt.toISOString() });
   } catch (e) {
     req.log.error({ err: e }, "[POST budget-source]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.patch("/admin/initiative-dashboards/:dashboardId/budget-sources/:sourceId/approve", requireRole("super_admin", "admin"), async (req, res) => {
+  const dashboardId = Number(req.params.dashboardId);
+  const sourceId = Number(req.params.sourceId);
+  try {
+    const [updated] = await db.update(initiativeBudgetSourcesTable)
+      .set({ approvalStatus: "approved", rejectionReason: null })
+      .where(and(eq(initiativeBudgetSourcesTable.id, sourceId), eq(initiativeBudgetSourcesTable.dashboardId, dashboardId)))
+      .returning();
+    if (!updated) { res.status(404).json({ error: "Budget source not found" }); return; }
+    await db.insert(initiativeLogsTable).values({
+      dashboardId,
+      actorUserId: req.adminUser?.userId ?? null,
+      action: "admin_budget_source_approved",
+      category: "admin",
+      detail: JSON.stringify({ sourceId, sourceName: updated.sourceName }),
+    });
+    res.json({ ...updated, createdAt: updated.createdAt.toISOString() });
+  } catch (e) {
+    req.log.error({ err: e }, "[PATCH budget-source/approve]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.patch("/admin/initiative-dashboards/:dashboardId/budget-sources/:sourceId/reject", requireRole("super_admin", "admin"), async (req, res) => {
+  const dashboardId = Number(req.params.dashboardId);
+  const sourceId = Number(req.params.sourceId);
+  const reason = typeof (req.body as Record<string, unknown>)?.reason === "string"
+    ? ((req.body as Record<string, unknown>).reason as string).trim()
+    : null;
+  try {
+    const [updated] = await db.update(initiativeBudgetSourcesTable)
+      .set({ approvalStatus: "rejected", rejectionReason: reason || null })
+      .where(and(eq(initiativeBudgetSourcesTable.id, sourceId), eq(initiativeBudgetSourcesTable.dashboardId, dashboardId)))
+      .returning();
+    if (!updated) { res.status(404).json({ error: "Budget source not found" }); return; }
+    await db.insert(initiativeLogsTable).values({
+      dashboardId,
+      actorUserId: req.adminUser?.userId ?? null,
+      action: "admin_budget_source_rejected",
+      category: "admin",
+      detail: JSON.stringify({ sourceId, sourceName: updated.sourceName, reason }),
+    });
+    res.json({ ...updated, createdAt: updated.createdAt.toISOString() });
+  } catch (e) {
+    req.log.error({ err: e }, "[PATCH budget-source/reject]");
     res.status(500).json({ error: "Internal server error" });
   }
 });
