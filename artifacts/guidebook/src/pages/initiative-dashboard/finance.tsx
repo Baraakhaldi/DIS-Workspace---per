@@ -248,6 +248,17 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
       return true;
     });
     filtered = [...filtered].sort((a, b) => {
+      // When grouping is active, sort primarily by the group key so rows cluster into contiguous blocks.
+      if (groupBy !== "") {
+        const gkA = a.category ?? "";
+        const gkB = b.category ?? "";
+        let gCmp = 0;
+        if (groupBy === "category") gCmp = a.category.localeCompare(b.category);
+        else if (groupBy === "paymentType") gCmp = (a.paymentType ?? "").localeCompare(b.paymentType ?? "");
+        else if (groupBy === "approvalStatus") gCmp = (a.approvalStatus ?? "").localeCompare(b.approvalStatus ?? "");
+        void gkA; void gkB;
+        if (gCmp !== 0) return gCmp;
+      }
       let cmp = 0;
       if (sortBy === "date") cmp = (a.createdAt ?? "").localeCompare(b.createdAt ?? "");
       else if (sortBy === "amount") cmp = (parseFloat(a.cost ?? "0") || 0) - (parseFloat(b.cost ?? "0") || 0);
@@ -695,7 +706,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
                         {src.rejectionReason}
                       </div>
                     )}
-                    {canApprove && isPending && (
+                    {canEditSheet && isPending && (
                       <div style={{ display: "flex", gap: "0.35rem", marginTop: "0.25rem" }}>
                         <button
                           onClick={() => handleApproveSource(src)}
