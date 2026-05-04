@@ -564,14 +564,16 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
               {editingId !== null ? (ar ? "تعديل بند مالي" : "Edit Finance Entry") : (ar ? "إضافة بند مالي" : "Add Finance Entry")}
             </h3>
 
-            <div style={{ background: "rgba(243,156,18,0.08)", border: "1px solid rgba(243,156,18,0.35)", borderRadius: "0.65rem", padding: "0.75rem 1rem", display: "flex", gap: "0.6rem", alignItems: "flex-start" }}>
-              <span style={{ fontSize: "1.05rem", lineHeight: 1 }}>⚠️</span>
-              <div style={{ fontSize: "0.82rem", color: "var(--k-fg)", lineHeight: 1.55 }}>
-                {ar
-                  ? "تنبيه: يجب الاحتفاظ بنسختين من كل فاتورة — نسخة رقمية يتم رفعها هنا، ونسخة ورقية تُسلَّم لقائد المبادرة في موعد أقصاه أسبوع من تاريخ الصرف."
-                  : "Important: Every invoice requires two copies — a digital copy uploaded here, and a physical copy delivered to the initiative leader within one week of the expense."}
+            {editingId === null && (
+              <div style={{ background: "rgba(243,156,18,0.08)", border: "1px solid rgba(243,156,18,0.35)", borderRadius: "0.65rem", padding: "0.75rem 1rem", display: "flex", gap: "0.6rem", alignItems: "flex-start" }}>
+                <span style={{ fontSize: "1.05rem", lineHeight: 1 }}>⚠️</span>
+                <div style={{ fontSize: "0.82rem", color: "var(--k-fg)", lineHeight: 1.55 }}>
+                  {ar
+                    ? "تنبيه: يجب الاحتفاظ بنسختين من كل فاتورة — نسخة رقمية يتم رفعها هنا، ونسخة ورقية تُسلَّم لقائد المبادرة في موعد أقصاه أسبوع من تاريخ الصرف."
+                    : "Important: Every invoice requires two copies — a digital copy uploaded here, and a physical copy delivered to the initiative leader within one week of the expense."}
+                </div>
               </div>
-            </div>
+            )}
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
               <div style={{ gridColumn: "1/-1" }}>
