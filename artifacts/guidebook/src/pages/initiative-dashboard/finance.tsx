@@ -511,7 +511,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
 
   const statCards = [
     { label: ar ? "إجمالي الميزانية" : "Total Budget",  value: totalBudget > 0 ? `${totalBudget.toLocaleString()} ${ar ? "ر" : "SAR"}` : "—", color: "#4c8ef7" },
-    { label: ar ? "إجمالي التكاليف" : "Total Estimated", value: `${totalEstimated.toLocaleString()} ${ar ? "ر" : "SAR"}`,                         color: "var(--k-teal)" },
+    { label: ar ? "عدد البنود"       : "Total Items",     value: `${entries.length}`,                                                               color: "var(--k-teal)" },
     { label: ar ? "المدفوع فعليًا"  : "Paid So Far",    value: `${totalSpent.toLocaleString()} ${ar ? "ر" : "SAR"}`,                              color: "#f39c12" },
     { label: ar ? "المتبقي"         : "Remaining",      value: totalBudget > 0 ? `${remaining.toLocaleString()} ${ar ? "ر" : "SAR"}` : "—",       color: remaining >= 0 ? "#27ae60" : "#e74c3c" },
   ];
@@ -703,7 +703,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
                         {src.rejectionReason}
                       </div>
                     )}
-                    {canEditSheet && isPending && (
+                    {canApprove && isPending && (
                       <div style={{ display: "flex", gap: "0.35rem", marginTop: "0.25rem" }}>
                         <button
                           onClick={() => handleApproveSource(src)}
