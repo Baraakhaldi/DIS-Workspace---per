@@ -397,6 +397,18 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
   }
 
   async function handleSaveDist() {
+    // Frontend over-allocation guard
+    const draftAlloc = Object.values(distDraft).reduce((s, v) => s + (parseFloat(v) || 0), 0);
+    if (draftAlloc > sourcesTotal + 0.01) {
+      setDistMsg({
+        type: "err",
+        text: ar
+          ? `إجمالي التوزيع (${draftAlloc.toLocaleString()} ر) يتجاوز التمويل المؤكد (${sourcesTotal.toLocaleString()} ر). يرجى تعديل القيم.`
+          : `Total allocation (${draftAlloc.toLocaleString()} SAR) exceeds confirmed funding (${sourcesTotal.toLocaleString()} SAR). Adjust values.`,
+      });
+      setTimeout(() => setDistMsg(null), 5000);
+      return;
+    }
     setDistSaving(true);
     setDistMsg(null);
     try {
@@ -412,7 +424,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
       setDistMsg({ type: "err", text: e instanceof Error ? e.message : (ar ? "فشل الحفظ" : "Save failed") });
     } finally {
       setDistSaving(false);
-      setTimeout(() => setDistMsg(null), 3500);
+      setTimeout(() => setDistMsg(null), 4000);
     }
   }
 
@@ -602,7 +614,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
         </div>
       </div>
 
-      {/* ── Collapsible Budget Summary ── */}
+      {/* ── Collapsible Budget Summary (stats only) ── */}
       <div style={{ background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", borderRadius: "0.875rem", overflow: "hidden" }}>
         <button
           onClick={() => setBudgetExpanded(x => !x)}
@@ -616,106 +628,19 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
             ))}
           </div>
           <span style={{ color: "var(--k-fg-muted)", fontSize: "0.85rem", flexShrink: 0 }}>
-            {budgetExpanded ? (ar ? "▲ إخفاء التفاصيل" : "▲ Hide") : (ar ? "▼ تفصيل الفئات" : "▼ Category breakdown")}
+            {budgetExpanded ? (ar ? "▲ إخفاء" : "▲ Hide") : (ar ? "▼ تفاصيل" : "▼ Details")}
           </span>
         </button>
-
         {budgetExpanded && (
-          <div style={{ borderTop: "1px solid var(--k-divider)", padding: "0.85rem 1.25rem 1rem" }}>
-            {distributions.length === 0 ? (
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem" }}>
-                <p style={{ fontSize: "0.82rem", color: "var(--k-fg-faint)", margin: 0 }}>
-                  {ar
-                    ? "لم يُحدَّد توزيع الميزانية على الفئات بعد — يمكن للإدارة تحديده أدناه."
-                    : "No per-category budget allocation defined yet — admin can set it below."}
-                </p>
-                {canEditSheet && !editingDist && (
-                  <button onClick={() => { setDistDraft({}); setEditingDist(true); }}
-                    style={{ ...btnBase, padding: "0.32rem 0.75rem", background: "none", border: "1px dashed var(--k-divider)", color: "var(--k-fg-muted)", fontSize: "0.74rem" }}>
-                    ✏️ {ar ? "تحديد التوزيع" : "Set allocation"}
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.55rem" }}>
-                  <span style={{ fontSize: "0.73rem", fontWeight: 700, color: "var(--k-fg-muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                    {ar ? "التوزيع على الفئات (بنود معتمدة فقط)" : "Category allocation (approved entries only)"}
-                  </span>
-                  {canEditSheet && !editingDist && (
-                    <button onClick={() => {
-                      const draft: Record<string, string> = {};
-                      distributions.forEach(d => { draft[d.category] = d.amount; });
-                      setDistDraft(draft); setEditingDist(true);
-                    }}
-                      style={{ ...btnBase, padding: "0.22rem 0.6rem", background: "none", border: "1px dashed var(--k-divider)", color: "var(--k-fg-muted)", fontSize: "0.7rem" }}>
-                      ✏️ {ar ? "تعديل" : "Edit"}
-                    </button>
-                  )}
+          <div style={{ borderTop: "1px solid var(--k-divider)", padding: "0.75rem 1.25rem" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: "0.5rem" }}>
+              {statCards.map(card => (
+                <div key={card.label + "_detail"} style={{ background: "var(--k-bg)", borderRadius: "0.5rem", padding: "0.5rem 0.75rem" }}>
+                  <div style={{ fontSize: "0.7rem", color: "var(--k-fg-faint)" }}>{card.label}</div>
+                  <div style={{ fontSize: "0.95rem", fontWeight: 700, color: card.color }}>{card.value}</div>
                 </div>
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.82rem" }}>
-                  <thead>
-                    <tr style={{ borderBottom: "1px solid var(--k-divider)" }}>
-                      {[ar ? "الفئة" : "Category", ar ? "الميزانية" : "Budget", ar ? "المنصرف (معتمد)" : "Spent (approved)", ar ? "المتبقي" : "Remaining"].map(h => (
-                        <th key={h} style={{ padding: "0.4rem 0.6rem", color: "var(--k-fg-muted)", fontWeight: 600, textAlign: ar ? "right" : "left", fontSize: "0.75rem" }}>{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {Object.entries(categoryBudgets).map(([cat, budget]) => {
-                      const spent = categorySpending[cat] ?? 0;
-                      const rem = budget - spent;
-                      return (
-                        <tr key={cat} style={{ borderBottom: "1px solid var(--k-divider)" }}>
-                          <td style={{ padding: "0.45rem 0.6rem", color: "var(--k-fg)", fontWeight: 600 }}>{categoryLabel(cat)}</td>
-                          <td style={{ padding: "0.45rem 0.6rem", color: "var(--k-fg-muted)" }}>{budget.toLocaleString()} {ar ? "ر" : "SAR"}</td>
-                          <td style={{ padding: "0.45rem 0.6rem", color: spent > 0 ? "#f39c12" : "var(--k-fg-faint)" }}>{spent.toLocaleString()} {ar ? "ر" : "SAR"}</td>
-                          <td style={{ padding: "0.45rem 0.6rem", fontWeight: 700, color: rem < 0 ? "#e74c3c" : "#27ae60" }}>{rem.toLocaleString()} {ar ? "ر" : "SAR"}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {/* Admin allocation editor */}
-            {editingDist && canEditSheet && (
-              <div style={{ marginTop: "0.85rem", background: "var(--k-bg)", border: "1px solid var(--k-border)", borderRadius: "0.65rem", padding: "0.85rem 1rem" }}>
-                <div style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--k-fg-muted)", marginBottom: "0.55rem" }}>
-                  {ar ? "تحديد ميزانية كل فئة (أدخل 0 أو اتركه فارغاً لاستبعاد الفئة)" : "Set budget per category (enter 0 or leave blank to exclude)"}
-                </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: "0.4rem 0.75rem" }}>
-                  {CATEGORY_TRACKS.map(cat => (
-                    <div key={cat.key} style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
-                      <label style={{ fontSize: "0.76rem", color: "var(--k-fg-muted)", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {ar ? cat.ar : cat.en}
-                      </label>
-                      <input
-                        type="number" min="0" placeholder="0"
-                        value={distDraft[cat.key] ?? ""}
-                        onChange={e => setDistDraft(prev => ({ ...prev, [cat.key]: e.target.value }))}
-                        style={{ ...input, width: 90, textAlign: "end", padding: "0.3rem 0.5rem", fontSize: "0.8rem" }}
-                      />
-                    </div>
-                  ))}
-                </div>
-                <div style={{ display: "flex", gap: "0.6rem", alignItems: "center", marginTop: "0.75rem" }}>
-                  <button onClick={handleSaveDist} disabled={distSaving}
-                    style={{ ...btnBase, padding: "0.45rem 1.1rem", background: "var(--k-teal)", color: "#fff", border: "none", fontSize: "0.8rem", opacity: distSaving ? 0.7 : 1 }}>
-                    {distSaving ? (ar ? "جاري الحفظ…" : "Saving…") : (ar ? "حفظ" : "Save")}
-                  </button>
-                  <button onClick={() => setEditingDist(false)}
-                    style={{ ...btnBase, padding: "0.45rem 0.9rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.8rem" }}>
-                    {ar ? "إلغاء" : "Cancel"}
-                  </button>
-                  {distMsg && <span style={{ fontSize: "0.76rem", color: distMsg.type === "ok" ? "var(--k-teal)" : "#e74c3c" }}>{distMsg.text}</span>}
-                </div>
-              </div>
-            )}
-            {distMsg && !editingDist && (
-              <div style={{ marginTop: "0.5rem", fontSize: "0.76rem", color: distMsg.type === "ok" ? "var(--k-teal)" : "#e74c3c" }}>{distMsg.text}</div>
-            )}
+              ))}
+            </div>
           </div>
         )}
       </div>
@@ -842,6 +767,145 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
           </>
         )}
       </div>
+
+      {/* ── Budget Distribution / توزيع الميزانية ── */}
+      {(() => {
+        const totalAllocated = distributions.reduce((s, d) => s + (parseFloat(d.amount) || 0), 0);
+        const unallocated = sourcesTotal - totalAllocated;
+        const isOverAllocated = totalAllocated > sourcesTotal + 0.01;
+        const draftAllocated = editingDist ? Object.values(distDraft).reduce((s, v) => s + (parseFloat(v) || 0), 0) : totalAllocated;
+        const draftOver = editingDist && draftAllocated > sourcesTotal + 0.01;
+        return (
+          <div style={{ background: "var(--k-bg-2)", border: `1px solid ${isOverAllocated ? "rgba(231,76,60,0.4)" : "var(--k-divider)"}`, borderRadius: "0.875rem", padding: "1rem 1.25rem" }}>
+            {/* Section header */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem", marginBottom: "0.85rem" }}>
+              <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--k-fg-muted)", display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                <span>📊</span>
+                {ar ? "توزيع الميزانية" : "Budget Distribution"}
+              </div>
+              {canEditSheet && !editingDist && (
+                <button
+                  onClick={() => {
+                    const draft: Record<string, string> = {};
+                    distributions.forEach(d => { draft[d.category] = d.amount; });
+                    setDistDraft(draft); setEditingDist(true);
+                  }}
+                  style={{ ...btnBase, padding: "0.28rem 0.7rem", background: "none", border: "1px dashed var(--k-divider)", color: "var(--k-fg-muted)", fontSize: "0.74rem" }}>
+                  ✏️ {distributions.length === 0 ? (ar ? "تحديد التوزيع" : "Set allocation") : (ar ? "تعديل التوزيع" : "Edit allocation")}
+                </button>
+              )}
+            </div>
+
+            {/* Global allocation indicators */}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "0.5rem", marginBottom: "0.85rem" }}>
+              {[
+                { label: ar ? "التمويل المؤكد" : "Confirmed Funding", value: sourcesTotal, color: "#27ae60" },
+                { label: ar ? "إجمالي التوزيع" : "Total Allocated", value: editingDist ? draftAllocated : totalAllocated, color: isOverAllocated || draftOver ? "#e74c3c" : "#4c8ef7" },
+                { label: ar ? "غير موزّع" : "Unallocated", value: editingDist ? Math.max(0, sourcesTotal - draftAllocated) : Math.max(0, unallocated), color: (isOverAllocated || draftOver) ? "#e74c3c" : "#f39c12" },
+              ].map(s => (
+                <div key={s.label} style={{ background: "var(--k-bg)", borderRadius: "0.5rem", padding: "0.5rem 0.7rem" }}>
+                  <div style={{ fontSize: "0.68rem", color: "var(--k-fg-faint)", marginBottom: "0.15rem" }}>{s.label}</div>
+                  <div style={{ fontSize: "0.95rem", fontWeight: 800, color: s.color, fontFamily: "'KFUPM Display', sans-serif" }}>
+                    {s.value.toLocaleString()} <span style={{ fontSize: "0.7rem", fontWeight: 400 }}>{ar ? "ريال" : "SAR"}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Over-allocation warning */}
+            {(isOverAllocated || draftOver) && (
+              <div style={{ background: "rgba(231,76,60,0.08)", border: "1px solid rgba(231,76,60,0.3)", borderRadius: "0.5rem", padding: "0.45rem 0.75rem", fontSize: "0.78rem", color: "#e74c3c", marginBottom: "0.75rem" }}>
+                ⚠ {ar
+                  ? `التوزيع (${(editingDist ? draftAllocated : totalAllocated).toLocaleString()} ر) يتجاوز التمويل المؤكد (${sourcesTotal.toLocaleString()} ر). يرجى تعديل القيم.`
+                  : `Allocation (${(editingDist ? draftAllocated : totalAllocated).toLocaleString()} SAR) exceeds confirmed funding (${sourcesTotal.toLocaleString()} SAR). Please adjust.`}
+              </div>
+            )}
+
+            {/* Under-allocation hint (when something is set but not fully allocated) */}
+            {!isOverAllocated && !draftOver && sourcesTotal > 0 && distributions.length > 0 && !editingDist && unallocated > 0.01 && (
+              <div style={{ fontSize: "0.75rem", color: "var(--k-fg-faint)", marginBottom: "0.55rem", fontStyle: "italic" }}>
+                {ar
+                  ? `${unallocated.toLocaleString()} ريال لم يُوزَّع بعد — يمكن تخصيصه لفئات إضافية.`
+                  : `${unallocated.toLocaleString()} SAR not yet allocated — it can be assigned to additional categories.`}
+              </div>
+            )}
+
+            {/* Distribution table (view mode) */}
+            {!editingDist && (
+              distributions.length === 0 ? (
+                <div style={{ fontSize: "0.84rem", color: "var(--k-fg-faint)", padding: "0.85rem 0", textAlign: "center", border: "1px dashed var(--k-divider)", borderRadius: "0.6rem" }}>
+                  {ar
+                    ? "لم يُحدَّد توزيع الميزانية على الفئات بعد."
+                    : "No per-category budget allocation has been set yet."}
+                  {canEditSheet && <div style={{ marginTop: "0.3rem", fontSize: "0.76rem" }}>{ar ? "يمكن للإدارة تحديده بالضغط على «تحديد التوزيع» أعلاه." : "Admin can set it using the button above."}</div>}
+                </div>
+              ) : (
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.82rem" }}>
+                  <thead>
+                    <tr style={{ borderBottom: "1px solid var(--k-divider)" }}>
+                      {[ar ? "الفئة" : "Category", ar ? "الميزانية" : "Budget", ar ? "المنصرف (معتمد)" : "Spent (approved)", ar ? "المتبقي" : "Remaining"].map(h => (
+                        <th key={h} style={{ padding: "0.4rem 0.6rem", color: "var(--k-fg-muted)", fontWeight: 600, textAlign: ar ? "right" : "left", fontSize: "0.75rem" }}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Object.entries(categoryBudgets).map(([cat, budget]) => {
+                      const spent = categorySpending[cat] ?? 0;
+                      const rem = budget - spent;
+                      return (
+                        <tr key={cat} style={{ borderBottom: "1px solid var(--k-divider)" }}>
+                          <td style={{ padding: "0.45rem 0.6rem", color: "var(--k-fg)", fontWeight: 600 }}>{categoryLabel(cat)}</td>
+                          <td style={{ padding: "0.45rem 0.6rem", color: "var(--k-fg-muted)" }}>{budget.toLocaleString()} {ar ? "ر" : "SAR"}</td>
+                          <td style={{ padding: "0.45rem 0.6rem", color: spent > 0 ? "#f39c12" : "var(--k-fg-faint)" }}>{spent.toLocaleString()} {ar ? "ر" : "SAR"}</td>
+                          <td style={{ padding: "0.45rem 0.6rem", fontWeight: 700, color: rem < 0 ? "#e74c3c" : "#27ae60" }}>{rem.toLocaleString()} {ar ? "ر" : "SAR"}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )
+            )}
+
+            {/* Admin allocation editor (edit mode) */}
+            {editingDist && canEditSheet && (
+              <div style={{ background: "var(--k-bg)", border: "1px solid var(--k-border)", borderRadius: "0.65rem", padding: "0.85rem 1rem" }}>
+                <div style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--k-fg-muted)", marginBottom: "0.55rem" }}>
+                  {ar ? "حدد ميزانية كل فئة (اتركه فارغاً أو 0 لاستبعاد الفئة)" : "Set budget per category (leave blank or 0 to exclude)"}
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: "0.4rem 0.75rem" }}>
+                  {CATEGORY_TRACKS.map(cat => (
+                    <div key={cat.key} style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
+                      <label style={{ fontSize: "0.76rem", color: "var(--k-fg-muted)", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {ar ? cat.ar : cat.en}
+                      </label>
+                      <input
+                        type="number" min="0" placeholder="0"
+                        value={distDraft[cat.key] ?? ""}
+                        onChange={e => setDistDraft(prev => ({ ...prev, [cat.key]: e.target.value }))}
+                        style={{ ...input, width: 90, textAlign: "end", padding: "0.3rem 0.5rem", fontSize: "0.8rem" }}
+                      />
+                    </div>
+                  ))}
+                </div>
+                <div style={{ display: "flex", gap: "0.6rem", alignItems: "center", marginTop: "0.75rem", flexWrap: "wrap" }}>
+                  <button onClick={handleSaveDist} disabled={distSaving || draftOver}
+                    style={{ ...btnBase, padding: "0.45rem 1.1rem", background: "var(--k-teal)", color: "#fff", border: "none", fontSize: "0.8rem", opacity: (distSaving || draftOver) ? 0.55 : 1 }}>
+                    {distSaving ? (ar ? "جاري الحفظ…" : "Saving…") : (ar ? "حفظ" : "Save")}
+                  </button>
+                  <button onClick={() => setEditingDist(false)}
+                    style={{ ...btnBase, padding: "0.45rem 0.9rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.8rem" }}>
+                    {ar ? "إلغاء" : "Cancel"}
+                  </button>
+                  {distMsg && <span style={{ fontSize: "0.76rem", color: distMsg.type === "ok" ? "var(--k-teal)" : "#e74c3c", flex: "1 1 100%" }}>{distMsg.text}</span>}
+                </div>
+              </div>
+            )}
+            {distMsg && !editingDist && (
+              <div style={{ marginTop: "0.5rem", fontSize: "0.76rem", color: distMsg.type === "ok" ? "var(--k-teal)" : "#e74c3c" }}>{distMsg.text}</div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* ── Filter / Group / Sort Toolbar (collapsible) ── */}
       {(() => {

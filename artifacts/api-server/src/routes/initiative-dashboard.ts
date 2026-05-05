@@ -1851,40 +1851,13 @@ router.get("/initiative-dashboard/:dashboardId/budget-sources", async (req: Auth
 
 router.post("/admin/initiative-dashboards/:dashboardId/budget-sources", requireRole("super_admin", "admin"), async (req, res) => {
   const dashboardId = Number(req.params.dashboardId);
-  const { sourceType, sourceName, amount, categoryDistributions } = (req.body ?? {}) as Record<string, unknown>;
+  const { sourceType, sourceName, amount } = (req.body ?? {}) as Record<string, unknown>;
 
   const type = typeof sourceType === "string" && ["deanship", "sponsorship", "other"].includes(sourceType) ? sourceType : "other";
   const name = typeof sourceName === "string" ? sourceName.trim() : "";
   const amt = typeof amount === "string" ? amount.trim() : (typeof amount === "number" ? String(amount) : "");
   if (!name) { res.status(400).json({ error: "sourceName required" }); return; }
   if (!amt || isNaN(Number(amt)) || Number(amt) < 0) { res.status(400).json({ error: "amount must be a non-negative number" }); return; }
-
-  // Validate category distributions if provided
-  const ALLOWED_DIST_CATEGORIES = new Set(["marketing","operations","logistics","finance","tech","event_design","pr","other"]);
-  let catDistJson: string | null = null;
-  if (Array.isArray(categoryDistributions) && categoryDistributions.length > 0) {
-    const normalized: Array<{ category: string; amount: number }> = [];
-    for (const d of categoryDistributions) {
-      const item = d as Record<string, unknown>;
-      const cat = typeof item.category === "string" ? item.category.trim() : "";
-      const itemAmt = Number(item.amount);
-      if (!ALLOWED_DIST_CATEGORIES.has(cat)) {
-        res.status(400).json({ error: `Invalid category key "${cat}". Allowed: ${[...ALLOWED_DIST_CATEGORIES].join(", ")}` });
-        return;
-      }
-      if (!Number.isFinite(itemAmt) || itemAmt < 0) {
-        res.status(400).json({ error: `Distribution amount for "${cat}" must be a non-negative number` });
-        return;
-      }
-      normalized.push({ category: cat, amount: itemAmt });
-    }
-    const totalDist = normalized.reduce((s, d) => s + d.amount, 0);
-    if (totalDist > Number(amt) + 0.01) {
-      res.status(400).json({ error: "Category distribution total exceeds source amount" });
-      return;
-    }
-    catDistJson = JSON.stringify(normalized);
-  }
 
   try {
     const dashRows = await db.select({ id: initiativeDashboardsTable.id })
@@ -1898,7 +1871,6 @@ router.post("/admin/initiative-dashboards/:dashboardId/budget-sources", requireR
       sourceName: name,
       amount: amt,
       approvalStatus: "approved",
-      categoryDistributions: catDistJson,
       addedByAdminId: req.adminUser?.userId ?? null,
     }).returning();
 
@@ -1960,6 +1932,22 @@ router.put("/admin/initiative-dashboards/:dashboardId/budget-distributions", req
   try {
     const dashRows = await db.select({ id: initiativeDashboardsTable.id }).from(initiativeDashboardsTable).where(eq(initiativeDashboardsTable.id, dashboardId)).limit(1);
     if (!dashRows[0]) { res.status(404).json({ error: "Dashboard not found" }); return; }
+
+    // Validate total allocation does not exceed confirmed funding
+    const sourceRows = await db.select({ amount: initiativeBudgetSourcesTable.amount })
+      .from(initiativeBudgetSourcesTable)
+      .where(eq(initiativeBudgetSourcesTable.dashboardId, dashboardId));
+    const confirmedTotal = sourceRows.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+    const allocTotal = normalized.reduce((s, n) => s + (parseFloat(n.amount) || 0), 0);
+    if (allocTotal > confirmedTotal + 0.01) {
+      res.status(400).json({
+        error: `Total allocation (${allocTotal.toLocaleString()} SAR) exceeds confirmed funding (${confirmedTotal.toLocaleString()} SAR). Reduce allocations or add more funding sources.`,
+        code: "OVER_ALLOCATED",
+        allocated: allocTotal,
+        confirmed: confirmedTotal,
+      });
+      return;
+    }
 
     await db.delete(initiativeBudgetDistributionsTable).where(eq(initiativeBudgetDistributionsTable.dashboardId, dashboardId));
     let inserted: typeof initiativeBudgetDistributionsTable.$inferSelect[] = [];
