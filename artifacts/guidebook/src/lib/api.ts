@@ -1031,8 +1031,6 @@ export interface ApiBudgetSource {
   sourceType: "deanship" | "sponsorship" | "other";
   sourceName: string;
   amount: string;
-  approvalStatus: string;
-  rejectionReason: string | null;
   categoryDistributions: BudgetCategoryDistribution[] | null;
   addedByAdminId: number | null;
   createdAt: string;
@@ -1071,27 +1069,16 @@ export async function adminCreateBudgetSource(
   };
 }
 
-export async function adminApproveBudgetSource(dashboardId: number, sourceId: number): Promise<ApiBudgetSource> {
+export async function adminUpdateBudgetSource(
+  dashboardId: number,
+  sourceId: number,
+  payload: Partial<{ sourceType: ApiBudgetSource["sourceType"]; sourceName: string; amount: string }>,
+): Promise<ApiBudgetSource> {
   const raw = await json<Omit<ApiBudgetSource, "categoryDistributions"> & { categoryDistributions: string | null }>(
-    await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/budget-sources/${sourceId}/approve`, {
+    await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/budget-sources/${sourceId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
-    }),
-  );
-  return {
-    ...raw,
-    categoryDistributions: raw.categoryDistributions
-      ? (() => { try { return JSON.parse(raw.categoryDistributions as string) as BudgetCategoryDistribution[]; } catch { return null; } })()
-      : null,
-  };
-}
-
-export async function adminRejectBudgetSource(dashboardId: number, sourceId: number, reason?: string): Promise<ApiBudgetSource> {
-  const raw = await json<Omit<ApiBudgetSource, "categoryDistributions"> & { categoryDistributions: string | null }>(
-    await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/budget-sources/${sourceId}/reject`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
-      body: JSON.stringify({ reason: reason ?? "" }),
+      body: JSON.stringify(payload),
     }),
   );
   return {
