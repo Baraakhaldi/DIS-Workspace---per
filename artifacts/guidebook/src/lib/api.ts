@@ -1020,53 +1020,35 @@ export async function adminSetEventLifecycle(dashboardId: number, lifecycle: Eve
 
 // ─── Budget Sources ───────────────────────────────────────────────────────────
 
-export interface BudgetCategoryDistribution {
-  category: string;
-  amount: number;
-}
-
 export interface ApiBudgetSource {
   id: number;
   dashboardId: number;
   sourceType: "deanship" | "sponsorship" | "other";
   sourceName: string;
   amount: string;
-  categoryDistributions: BudgetCategoryDistribution[] | null;
   addedByAdminId: number | null;
   createdAt: string;
 }
 
 export async function fetchBudgetSources(dashboardId: number): Promise<ApiBudgetSource[]> {
-  const raw = await json<Array<Omit<ApiBudgetSource, "categoryDistributions"> & { categoryDistributions: string | null }>>(
+  return json<ApiBudgetSource[]>(
     await fetch(`${BASE}/initiative-dashboard/${dashboardId}/budget-sources`, {
       headers: { "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
     }),
   );
-  return raw.map(s => ({
-    ...s,
-    categoryDistributions: s.categoryDistributions
-      ? (() => { try { return JSON.parse(s.categoryDistributions as string) as BudgetCategoryDistribution[]; } catch { return null; } })()
-      : null,
-  }));
 }
 
 export async function adminCreateBudgetSource(
   dashboardId: number,
-  payload: { sourceType: ApiBudgetSource["sourceType"]; sourceName: string; amount: string; categoryDistributions?: BudgetCategoryDistribution[] },
+  payload: { sourceType: ApiBudgetSource["sourceType"]; sourceName: string; amount: string },
 ): Promise<ApiBudgetSource> {
-  const raw = await json<Omit<ApiBudgetSource, "categoryDistributions"> & { categoryDistributions: string | null }>(
+  return json<ApiBudgetSource>(
     await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/budget-sources`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
       body: JSON.stringify(payload),
     }),
   );
-  return {
-    ...raw,
-    categoryDistributions: raw.categoryDistributions
-      ? (() => { try { return JSON.parse(raw.categoryDistributions as string) as BudgetCategoryDistribution[]; } catch { return null; } })()
-      : null,
-  };
 }
 
 export async function adminUpdateBudgetSource(
@@ -1074,19 +1056,13 @@ export async function adminUpdateBudgetSource(
   sourceId: number,
   payload: Partial<{ sourceType: ApiBudgetSource["sourceType"]; sourceName: string; amount: string }>,
 ): Promise<ApiBudgetSource> {
-  const raw = await json<Omit<ApiBudgetSource, "categoryDistributions"> & { categoryDistributions: string | null }>(
+  return json<ApiBudgetSource>(
     await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/budget-sources/${sourceId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
       body: JSON.stringify(payload),
     }),
   );
-  return {
-    ...raw,
-    categoryDistributions: raw.categoryDistributions
-      ? (() => { try { return JSON.parse(raw.categoryDistributions as string) as BudgetCategoryDistribution[]; } catch { return null; } })()
-      : null,
-  };
 }
 
 export async function adminDeleteBudgetSource(dashboardId: number, sourceId: number): Promise<void> {
