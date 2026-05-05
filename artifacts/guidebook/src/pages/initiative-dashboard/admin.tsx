@@ -22,6 +22,7 @@ import {
   adminSetEventLifecycle,
   fetchBudgetSources,
   adminCreateBudgetSource,
+  adminUpdateBudgetSource,
   adminDeleteBudgetSource,
   adminSyncFinanceSheet,
   type FinanceSheetSyncResult,
@@ -196,6 +197,9 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
   const [srcSaving, setSrcSaving] = useState(false);
   const [srcMsg, setSrcMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [srcDeletingId, setSrcDeletingId] = useState<number | null>(null);
+  const [srcEditingId, setSrcEditingId] = useState<number | null>(null);
+  const [srcEditDraft, setSrcEditDraft] = useState<{ sourceType: ApiBudgetSource["sourceType"]; sourceName: string; amount: string }>({ sourceType: "deanship", sourceName: "", amount: "" });
+  const [srcEditSaving, setSrcEditSaving] = useState(false);
 
 
   // ─── Add official alert ───
@@ -321,6 +325,34 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
       setTimeout(() => setSrcMsg(null), 3500);
     } finally {
       setSrcDeletingId(null);
+    }
+  }
+
+  function startEditSource(src: ApiBudgetSource) {
+    setSrcEditingId(src.id);
+    setSrcEditDraft({ sourceType: src.sourceType, sourceName: src.sourceName, amount: src.amount });
+  }
+
+  async function handleSaveEditSource() {
+    if (!srcEditingId) return;
+    const amt = srcEditDraft.amount.trim();
+    if (!srcEditDraft.sourceName.trim() || !amt || isNaN(Number(amt)) || Number(amt) < 0) {
+      setSrcMsg({ type: "err", text: ar ? "تحقق من الاسم والمبلغ" : "Check name and amount" });
+      setTimeout(() => setSrcMsg(null), 3500);
+      return;
+    }
+    setSrcEditSaving(true);
+    try {
+      const updated = await adminUpdateBudgetSource(dashboard.id, srcEditingId, srcEditDraft);
+      setSources(prev => prev.map(s => s.id === srcEditingId ? updated : s));
+      setSrcEditingId(null);
+      setSrcMsg({ type: "ok", text: ar ? "تم التحديث" : "Updated" });
+      loadLogs();
+    } catch (e) {
+      setSrcMsg({ type: "err", text: e instanceof Error ? e.message : (ar ? "فشل التحديث" : "Update failed") });
+    } finally {
+      setSrcEditSaving(false);
+      setTimeout(() => setSrcMsg(null), 3500);
     }
   }
 
@@ -875,27 +907,72 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
             <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
               {sources.map(src => {
                 const meta = BUDGET_SOURCE_TYPES.find(t => t.value === src.sourceType) ?? BUDGET_SOURCE_TYPES[2];
+                const isEditing = srcEditingId === src.id;
                 return (
                   <div key={src.id} style={{ background: "var(--k-bg)", border: "1px solid var(--k-border)", borderRadius: "0.55rem", padding: "0.6rem 0.75rem" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
-                      <span style={{ fontSize: "0.7rem", fontWeight: 700, padding: "0.18rem 0.55rem", borderRadius: "999px", background: `${meta.color}22`, color: meta.color, whiteSpace: "nowrap" }}>
-                        {ar ? meta.ar : meta.en}
-                      </span>
-                      <span style={{ fontSize: "0.86rem", color: "var(--k-fg)", fontWeight: 600, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 80 }}>
-                        {src.sourceName}
-                      </span>
-                      <span style={{ fontSize: "0.86rem", fontWeight: 700, color: "var(--k-fg)", whiteSpace: "nowrap" }}>
-                        {Number(src.amount).toLocaleString()} {ar ? "ر" : "SAR"}
-                      </span>
-                      <button
-                        onClick={() => handleDeleteSource(src.id)}
-                        disabled={srcDeletingId === src.id}
-                        title={ar ? "حذف" : "Delete"}
-                        style={{ ...btnBase, padding: "0.22rem 0.5rem", background: "rgba(100,100,100,0.08)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.72rem", opacity: srcDeletingId === src.id ? 0.5 : 1 }}
-                      >
-                        ✕
-                      </button>
-                    </div>
+                    {isEditing ? (
+                      <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem" }}>
+                        <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr 1fr", gap: "0.45rem" }}>
+                          <select
+                            value={srcEditDraft.sourceType}
+                            onChange={e => setSrcEditDraft(d => ({ ...d, sourceType: e.target.value as ApiBudgetSource["sourceType"] }))}
+                            style={inputStyle}
+                          >
+                            {BUDGET_SOURCE_TYPES.map(t => <option key={t.value} value={t.value}>{ar ? t.ar : t.en}</option>)}
+                          </select>
+                          <input
+                            value={srcEditDraft.sourceName}
+                            onChange={e => setSrcEditDraft(d => ({ ...d, sourceName: e.target.value }))}
+                            style={inputStyle}
+                            placeholder={ar ? "اسم المصدر" : "Source name"}
+                          />
+                          <input
+                            type="number" min="0"
+                            value={srcEditDraft.amount}
+                            onChange={e => setSrcEditDraft(d => ({ ...d, amount: e.target.value }))}
+                            style={inputStyle}
+                            placeholder="0"
+                          />
+                        </div>
+                        <div style={{ display: "flex", gap: "0.45rem" }}>
+                          <button onClick={handleSaveEditSource} disabled={srcEditSaving}
+                            style={{ ...btnBase, padding: "0.32rem 0.85rem", background: "var(--k-teal)", border: "none", color: "#fff", fontSize: "0.78rem", opacity: srcEditSaving ? 0.7 : 1 }}>
+                            {srcEditSaving ? "…" : (ar ? "حفظ" : "Save")}
+                          </button>
+                          <button onClick={() => setSrcEditingId(null)}
+                            style={{ ...btnBase, padding: "0.32rem 0.7rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.78rem" }}>
+                            {ar ? "إلغاء" : "Cancel"}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
+                        <span style={{ fontSize: "0.7rem", fontWeight: 700, padding: "0.18rem 0.55rem", borderRadius: "999px", background: `${meta.color}22`, color: meta.color, whiteSpace: "nowrap" }}>
+                          {ar ? meta.ar : meta.en}
+                        </span>
+                        <span style={{ fontSize: "0.86rem", color: "var(--k-fg)", fontWeight: 600, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 80 }}>
+                          {src.sourceName}
+                        </span>
+                        <span style={{ fontSize: "0.86rem", fontWeight: 700, color: "var(--k-fg)", whiteSpace: "nowrap" }}>
+                          {Number(src.amount).toLocaleString()} {ar ? "ر" : "SAR"}
+                        </span>
+                        <button
+                          onClick={() => startEditSource(src)}
+                          title={ar ? "تعديل" : "Edit"}
+                          style={{ ...btnBase, padding: "0.22rem 0.5rem", background: "rgba(76,142,247,0.08)", border: "1px solid rgba(76,142,247,0.3)", color: "#4c8ef7", fontSize: "0.72rem" }}
+                        >
+                          ✎
+                        </button>
+                        <button
+                          onClick={() => handleDeleteSource(src.id)}
+                          disabled={srcDeletingId === src.id}
+                          title={ar ? "حذف" : "Delete"}
+                          style={{ ...btnBase, padding: "0.22rem 0.5rem", background: "rgba(100,100,100,0.08)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.72rem", opacity: srcDeletingId === src.id ? 0.5 : 1 }}
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })}

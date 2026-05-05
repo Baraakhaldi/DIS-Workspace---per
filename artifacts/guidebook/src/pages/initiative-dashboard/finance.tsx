@@ -720,16 +720,18 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
         )}
       </div>
 
-      {/* ── Expense Approvals Panel (canApprove roles only, shown when pending entries exist) ── */}
-      {canApprove && pendingEntries.length > 0 && (
-        <div style={{ background: "rgba(243,156,18,0.07)", border: "1px solid rgba(243,156,18,0.35)", borderRadius: "0.875rem", padding: "1rem 1.25rem" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.85rem", flexWrap: "wrap" }}>
-            <span style={{ fontSize: "1rem" }}>⏳</span>
-            <span style={{ fontSize: "0.82rem", fontWeight: 700, color: "#f39c12" }}>
-              {ar ? "بنود مالية بانتظار الموافقة" : "Expense Entries Awaiting Approval"}
+      {/* ── Expense Approvals Panel (canApprove roles only, always shown) ── */}
+      {canApprove && (
+        <div style={{ background: pendingEntries.length > 0 ? "rgba(243,156,18,0.07)" : "var(--k-bg-2)", border: `1px solid ${pendingEntries.length > 0 ? "rgba(243,156,18,0.35)" : "var(--k-divider)"}`, borderRadius: "0.875rem", padding: "1rem 1.25rem" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: pendingEntries.length > 0 ? "0.85rem" : 0, flexWrap: "wrap" }}>
+            <span style={{ fontSize: "1rem" }}>{pendingEntries.length > 0 ? "⏳" : "✅"}</span>
+            <span style={{ fontSize: "0.82rem", fontWeight: 700, color: pendingEntries.length > 0 ? "#f39c12" : "var(--k-teal)" }}>
+              {ar ? "الموافقة على بنود المالية" : "Expense Entry Approvals"}
             </span>
-            <span style={{ fontSize: "0.72rem", fontWeight: 700, padding: "0.12rem 0.5rem", borderRadius: "999px", background: "rgba(243,156,18,0.15)", color: "#f39c12" }}>
-              {pendingEntries.length}
+            <span style={{ fontSize: "0.72rem", fontWeight: 700, padding: "0.12rem 0.5rem", borderRadius: "999px", background: pendingEntries.length > 0 ? "rgba(243,156,18,0.15)" : "rgba(39,174,96,0.12)", color: pendingEntries.length > 0 ? "#f39c12" : "var(--k-teal)" }}>
+              {pendingEntries.length > 0
+                ? (ar ? `${pendingEntries.length} بانتظار الموافقة` : `${pendingEntries.length} pending`)
+                : (ar ? "لا توجد بنود معلّقة" : "None pending")}
             </span>
             {approvalMsg && (
               <span style={{ marginInlineStart: "auto", fontSize: "0.76rem", color: approvalMsg.type === "ok" ? "#27ae60" : "#e74c3c" }}>{approvalMsg.text}</span>

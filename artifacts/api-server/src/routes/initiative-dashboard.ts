@@ -1945,7 +1945,7 @@ router.put("/admin/initiative-dashboards/:dashboardId/budget-distributions", req
   const distributions = body.distributions;
   if (!Array.isArray(distributions)) { res.status(400).json({ error: "distributions array required" }); return; }
 
-  const ALLOWED = new Set(["marketing","operations","logistics","finance","tech","event_design","pr","other"]);
+  const ALLOWED = new Set(["marketing","operations","logistics","finance","public_relations","tech","event_design","sponsorship","ticketing","volunteer_management","media","content","partnerships","other"]);
   const normalized: Array<{ category: string; amount: string; note: string | null }> = [];
   for (const item of distributions) {
     const d = item as Record<string, unknown>;
@@ -2057,51 +2057,35 @@ router.patch("/initiative-dashboard/:dashboardId/finance/:entryId/reject", async
   }
 });
 
-router.patch("/admin/initiative-dashboards/:dashboardId/budget-sources/:sourceId/approve", requireRole("super_admin", "admin"), async (req, res) => {
+router.patch("/admin/initiative-dashboards/:dashboardId/budget-sources/:sourceId", requireRole("super_admin", "admin"), async (req, res) => {
   const dashboardId = Number(req.params.dashboardId);
   const sourceId = Number(req.params.sourceId);
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const ALLOWED_TYPES = new Set(["deanship", "sponsorship", "other"]);
+  const updates: Record<string, unknown> = {};
+  if (typeof body.sourceType === "string" && ALLOWED_TYPES.has(body.sourceType)) updates.sourceType = body.sourceType;
+  if (typeof body.sourceName === "string" && body.sourceName.trim()) updates.sourceName = body.sourceName.trim();
+  if (typeof body.amount === "string" || typeof body.amount === "number") {
+    const amt = String(body.amount).trim();
+    if (!isNaN(Number(amt)) && Number(amt) >= 0) updates.amount = amt;
+  }
+  if (Object.keys(updates).length === 0) { res.status(400).json({ error: "No valid fields to update" }); return; }
   try {
     const [updated] = await db.update(initiativeBudgetSourcesTable)
-      .set({ approvalStatus: "approved", rejectionReason: null })
+      .set(updates as Partial<typeof initiativeBudgetSourcesTable.$inferInsert>)
       .where(and(eq(initiativeBudgetSourcesTable.id, sourceId), eq(initiativeBudgetSourcesTable.dashboardId, dashboardId)))
       .returning();
     if (!updated) { res.status(404).json({ error: "Budget source not found" }); return; }
     await db.insert(initiativeLogsTable).values({
       dashboardId,
       actorUserId: req.adminUser?.userId ?? null,
-      action: "admin_budget_source_approved",
+      action: "admin_budget_source_updated",
       category: "admin",
       detail: JSON.stringify({ sourceId, sourceName: updated.sourceName }),
     });
     res.json({ ...updated, createdAt: updated.createdAt.toISOString() });
   } catch (e) {
-    req.log.error({ err: e }, "[PATCH budget-source/approve]");
-    res.status(500).json({ error: "Internal server error" });
-  }
-});
-
-router.patch("/admin/initiative-dashboards/:dashboardId/budget-sources/:sourceId/reject", requireRole("super_admin", "admin"), async (req, res) => {
-  const dashboardId = Number(req.params.dashboardId);
-  const sourceId = Number(req.params.sourceId);
-  const reason = typeof (req.body as Record<string, unknown>)?.reason === "string"
-    ? ((req.body as Record<string, unknown>).reason as string).trim()
-    : null;
-  try {
-    const [updated] = await db.update(initiativeBudgetSourcesTable)
-      .set({ approvalStatus: "rejected", rejectionReason: reason || null })
-      .where(and(eq(initiativeBudgetSourcesTable.id, sourceId), eq(initiativeBudgetSourcesTable.dashboardId, dashboardId)))
-      .returning();
-    if (!updated) { res.status(404).json({ error: "Budget source not found" }); return; }
-    await db.insert(initiativeLogsTable).values({
-      dashboardId,
-      actorUserId: req.adminUser?.userId ?? null,
-      action: "admin_budget_source_rejected",
-      category: "admin",
-      detail: JSON.stringify({ sourceId, sourceName: updated.sourceName, reason }),
-    });
-    res.json({ ...updated, createdAt: updated.createdAt.toISOString() });
-  } catch (e) {
-    req.log.error({ err: e }, "[PATCH budget-source/reject]");
+    req.log.error({ err: e }, "[PATCH budget-source]");
     res.status(500).json({ error: "Internal server error" });
   }
 });
