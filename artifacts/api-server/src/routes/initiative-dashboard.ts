@@ -1898,8 +1898,19 @@ router.get("/initiative-dashboard/:dashboardId/budget-distributions", async (req
     if (!adminSession) {
       const userSession = lookupUserSession(req.headers["x-user-token"]);
       if (!userSession) { res.status(401).json({ error: "Unauthorized" }); return; }
+      // Allow dashboard members OR the initiative submitter (same pattern as budget-sources)
       const member = await getDashboardMembership(dashboardId, userSession.userId);
-      if (!member) { res.status(403).json({ error: "Forbidden" }); return; }
+      if (!member) {
+        // Check if user is submitter of the underlying initiative
+        const dashRow = await db.select({ initiativeId: initiativeDashboardsTable.initiativeId })
+          .from(initiativeDashboardsTable).where(eq(initiativeDashboardsTable.id, dashboardId)).limit(1);
+        if (!dashRow[0]) { res.status(404).json({ error: "Dashboard not found" }); return; }
+        const init = await db.select({ userId: initiativesTable.userId })
+          .from(initiativesTable).where(eq(initiativesTable.id, dashRow[0].initiativeId)).limit(1);
+        if (!init[0] || init[0].userId !== userSession.userId) {
+          res.status(403).json({ error: "Forbidden" }); return;
+        }
+      }
     }
     const rows = await db.select().from(initiativeBudgetDistributionsTable)
       .where(eq(initiativeBudgetDistributionsTable.dashboardId, dashboardId))
@@ -1968,6 +1979,93 @@ router.put("/admin/initiative-dashboards/:dashboardId/budget-distributions", req
     res.json(inserted.map(r => ({ ...r, createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt.toISOString() })));
   } catch (e) {
     req.log.error({ err: e }, "[PUT budget-distributions]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// ─── Budget Distribution CRUD (individual rows) ──────────────────────────────
+
+const DIST_ALLOWED = new Set(["marketing","operations","logistics","finance","public_relations","tech","event_design","sponsorship","ticketing","volunteer_management","media","content","partnerships","other"]);
+
+function parseDistBody(body: Record<string, unknown>): { category: string; amount: string; note: string | null } | { error: string } {
+  const cat = typeof body.category === "string" ? body.category.trim() : "";
+  const amt = typeof body.amount === "string" ? body.amount.trim() : (typeof body.amount === "number" ? String(body.amount) : "");
+  const note = typeof body.note === "string" ? body.note.trim() || null : null;
+  if (!DIST_ALLOWED.has(cat)) return { error: `Invalid category "${cat}"` };
+  if (!amt || isNaN(Number(amt)) || Number(amt) < 0) return { error: "amount must be a non-negative number" };
+  return { category: cat, amount: amt, note };
+}
+
+async function checkDistOverAlloc(dashboardId: number, excludeId: number | null, addAmount: number, db2: typeof db): Promise<{ error: string; code: string; allocated: number; confirmed: number } | null> {
+  const sourceRows = await db2.select({ amount: initiativeBudgetSourcesTable.amount })
+    .from(initiativeBudgetSourcesTable).where(eq(initiativeBudgetSourcesTable.dashboardId, dashboardId));
+  const confirmedTotal = sourceRows.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+  const existingRows = await db2.select({ id: initiativeBudgetDistributionsTable.id, amount: initiativeBudgetDistributionsTable.amount })
+    .from(initiativeBudgetDistributionsTable).where(eq(initiativeBudgetDistributionsTable.dashboardId, dashboardId));
+  const existingTotal = existingRows.filter(r => r.id !== excludeId).reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+  const allocTotal = existingTotal + addAmount;
+  if (allocTotal > confirmedTotal + 0.01) {
+    return { error: `Total allocation (${allocTotal.toLocaleString()} SAR) exceeds confirmed funding (${confirmedTotal.toLocaleString()} SAR).`, code: "OVER_ALLOCATED", allocated: allocTotal, confirmed: confirmedTotal };
+  }
+  return null;
+}
+
+router.post("/admin/initiative-dashboards/:dashboardId/budget-distributions", requireRole("super_admin", "admin"), async (req, res) => {
+  const dashboardId = Number(req.params.dashboardId);
+  const parsed = parseDistBody((req.body ?? {}) as Record<string, unknown>);
+  if ("error" in parsed) { res.status(400).json({ error: parsed.error }); return; }
+  try {
+    const dashRows = await db.select({ id: initiativeDashboardsTable.id }).from(initiativeDashboardsTable).where(eq(initiativeDashboardsTable.id, dashboardId)).limit(1);
+    if (!dashRows[0]) { res.status(404).json({ error: "Dashboard not found" }); return; }
+    const overErr = await checkDistOverAlloc(dashboardId, null, parseFloat(parsed.amount), db);
+    if (overErr) { res.status(400).json(overErr); return; }
+    const [inserted] = await db.insert(initiativeBudgetDistributionsTable).values({
+      dashboardId, category: parsed.category, amount: parsed.amount, note: parsed.note, setByAdminId: req.adminUser?.userId ?? null,
+    }).returning();
+    await db.insert(initiativeLogsTable).values({ dashboardId, actorUserId: req.adminUser?.userId ?? null, action: "admin_budget_distribution_added", category: "admin", detail: JSON.stringify({ category: parsed.category, amount: parsed.amount }) });
+    res.status(201).json({ ...inserted, createdAt: inserted.createdAt.toISOString(), updatedAt: inserted.updatedAt.toISOString() });
+  } catch (e) {
+    req.log.error({ err: e }, "[POST budget-distribution]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.patch("/admin/initiative-dashboards/:dashboardId/budget-distributions/:distId", requireRole("super_admin", "admin"), async (req, res) => {
+  const dashboardId = Number(req.params.dashboardId);
+  const distId = Number(req.params.distId);
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const amt = typeof body.amount === "string" ? body.amount.trim() : (typeof body.amount === "number" ? String(body.amount) : null);
+  const note = typeof body.note === "string" ? body.note.trim() || null : undefined;
+  if (amt !== null && (isNaN(Number(amt)) || Number(amt) < 0)) { res.status(400).json({ error: "amount must be non-negative" }); return; }
+  try {
+    const existing = await db.select().from(initiativeBudgetDistributionsTable).where(and(eq(initiativeBudgetDistributionsTable.id, distId), eq(initiativeBudgetDistributionsTable.dashboardId, dashboardId))).limit(1);
+    if (!existing[0]) { res.status(404).json({ error: "Distribution row not found" }); return; }
+    const newAmount = amt !== null ? parseFloat(amt) : parseFloat(existing[0].amount);
+    const overErr = await checkDistOverAlloc(dashboardId, distId, newAmount, db);
+    if (overErr) { res.status(400).json(overErr); return; }
+    const updates: Record<string, unknown> = { updatedAt: new Date() };
+    if (amt !== null) updates.amount = amt;
+    if (note !== undefined) updates.note = note;
+    const [updated] = await db.update(initiativeBudgetDistributionsTable).set(updates).where(eq(initiativeBudgetDistributionsTable.id, distId)).returning();
+    res.json({ ...updated, createdAt: updated.createdAt.toISOString(), updatedAt: updated.updatedAt.toISOString() });
+  } catch (e) {
+    req.log.error({ err: e }, "[PATCH budget-distribution]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.delete("/admin/initiative-dashboards/:dashboardId/budget-distributions/:distId", requireRole("super_admin", "admin"), async (req, res) => {
+  const dashboardId = Number(req.params.dashboardId);
+  const distId = Number(req.params.distId);
+  try {
+    const [deleted] = await db.delete(initiativeBudgetDistributionsTable)
+      .where(and(eq(initiativeBudgetDistributionsTable.id, distId), eq(initiativeBudgetDistributionsTable.dashboardId, dashboardId)))
+      .returning();
+    if (!deleted) { res.status(404).json({ error: "Distribution row not found" }); return; }
+    await db.insert(initiativeLogsTable).values({ dashboardId, actorUserId: req.adminUser?.userId ?? null, action: "admin_budget_distribution_deleted", category: "admin", detail: JSON.stringify({ category: deleted.category }) });
+    res.json({ ok: true });
+  } catch (e) {
+    req.log.error({ err: e }, "[DELETE budget-distribution]");
     res.status(500).json({ error: "Internal server error" });
   }
 });
