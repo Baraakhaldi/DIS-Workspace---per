@@ -1,16 +1,20 @@
 import React, { useEffect, useMemo, useState } from "react";
-import type { ApiInitiativeDashboard, ApiFinanceEntry, ApiBudgetSource } from "@/lib/api";
+import type { ApiInitiativeDashboard, ApiFinanceEntry, ApiBudgetSource, ApiBudgetDistribution } from "@/lib/api";
 import {
   fetchDashboardFinance,
   createFinanceEntry,
   updateFinanceEntry,
   deleteFinanceEntry,
   fetchBudgetSources,
+  fetchBudgetDistributions,
+  adminSetBudgetDistributions,
   adminSetFinanceSheetUrl,
+  approveFinanceEntry,
+  rejectFinanceEntry,
 } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { useUpload } from "@workspace/object-storage-web";
-import { canManageFinance, canEditFinanceSheet } from "./permissions";
+import { canManageFinance, canApproveFinance, canEditFinanceSheet } from "./permissions";
 
 const SOURCE_TYPE_META: Record<string, { ar: string; en: string; color: string }> = {
   deanship:    { ar: "العمادة",   en: "Deanship",    color: "#27ae60" },
@@ -118,8 +122,22 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
 
   const [entries, setEntries] = useState<ApiFinanceEntry[]>([]);
   const [sources, setSources] = useState<ApiBudgetSource[]>([]);
+  const [distributions, setDistributions] = useState<ApiBudgetDistribution[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  // Expense Approvals panel state
+  const [approvingId, setApprovingId] = useState<number | null>(null);
+  const [rejectingId, setRejectingId] = useState<number | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const [showRejectInput, setShowRejectInput] = useState<number | null>(null);
+  const [approvalMsg, setApprovalMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  // Budget distributions edit state (admin only)
+  const [editingDist, setEditingDist] = useState(false);
+  const [distDraft, setDistDraft] = useState<Record<string, string>>({});
+  const [distSaving, setDistSaving] = useState(false);
+  const [distMsg, setDistMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -156,6 +174,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
 
   const canManage = canManageFinance(userRole);
+  const canApprove = canApproveFinance(userRole);
   const canEditSheet = canEditFinanceSheet(userRole);
 
   const { uploadFile, isUploading } = useUpload({
@@ -172,6 +191,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
     Promise.all([
       fetchDashboardFinance(dashboard.id).then(setEntries),
       fetchBudgetSources(dashboard.id).then(setSources).catch(() => {}),
+      fetchBudgetDistributions(dashboard.id).then(setDistributions).catch(() => {}),
     ])
       .catch(() => setError(ar ? "تعذّر تحميل بيانات الميزانية" : "Failed to load finance data"))
       .finally(() => setLoading(false));
@@ -180,8 +200,10 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
   const sourcesTotal = sources.reduce((sum, s) => sum + (parseFloat(s.amount) || 0), 0);
   const initiativeBudget = parseFloat(dashboard.initiativeBudget ?? "0") || 0;
   const totalBudget = sourcesTotal > 0 ? sourcesTotal : initiativeBudget;
-  const totalEstimated = entries.reduce((sum, e) => sum + (parseFloat(e.total ?? "0") || (parseFloat(e.cost ?? "0") * parseFloat(e.quantity ?? "0")) || parseFloat(e.estimatedCost) || 0), 0);
-  const totalSpent = entries.filter(e => e.paymentStatus === "paid" || e.paid).reduce((sum, e) => sum + (parseFloat(e.total ?? "0") || parseFloat(e.estimatedCost) || 0), 0);
+  const approvedEntries = entries.filter(e => (e.approvalStatus ?? "pending") === "approved");
+  const pendingEntries = entries.filter(e => (e.approvalStatus ?? "pending") === "pending");
+  const totalEstimated = approvedEntries.reduce((sum, e) => sum + (parseFloat(e.total ?? "0") || (parseFloat(e.cost ?? "0") * parseFloat(e.quantity ?? "0")) || parseFloat(e.estimatedCost) || 0), 0);
+  const totalSpent = approvedEntries.filter(e => e.paymentStatus === "paid" || e.paid).reduce((sum, e) => sum + (parseFloat(e.total ?? "0") || parseFloat(e.estimatedCost) || 0), 0);
   const remaining = totalBudget > 0 ? totalBudget - totalEstimated : 0;
 
   const liveTotal = useMemo(() => {
@@ -189,28 +211,24 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
     return Number.isFinite(q) && Number.isFinite(c) ? q * c : 0;
   }, [form.quantity, form.cost]);
 
-  // Per-category budget from sources' categoryDistributions
+  // Per-category budget from dedicated distributions table (admin-set)
   const categoryBudgets = useMemo(() => {
     const map: Record<string, number> = {};
-    sources.forEach(src => {
-      if (src.categoryDistributions) {
-        src.categoryDistributions.forEach(d => {
-          map[d.category] = (map[d.category] ?? 0) + d.amount;
-        });
-      }
+    distributions.forEach(d => {
+      map[d.category] = (map[d.category] ?? 0) + (parseFloat(d.amount) || 0);
     });
     return map;
-  }, [sources]);
+  }, [distributions]);
 
-  // Per-category spending from finance entries
+  // Per-category spending from APPROVED finance entries only
   const categorySpending = useMemo(() => {
     const map: Record<string, number> = {};
-    entries.forEach(e => {
+    approvedEntries.forEach(e => {
       const t = parseFloat(e.total ?? "0") || (parseFloat(e.cost ?? "0") * parseFloat(e.quantity ?? "0")) || parseFloat(e.estimatedCost) || 0;
       map[e.category] = (map[e.category] ?? 0) + t;
     });
     return map;
-  }, [entries]);
+  }, [approvedEntries]);
 
   // Unique responsible persons for filter dropdown
   const responsiblePersonOptions = useMemo(() => {
@@ -345,6 +363,59 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
     }
   }
 
+  async function handleApproveEntry(entry: ApiFinanceEntry) {
+    setApprovingId(entry.id);
+    setApprovalMsg(null);
+    try {
+      const updated = await approveFinanceEntry(dashboard.id, entry.id);
+      setEntries(prev => prev.map(e => e.id === entry.id ? updated : e));
+      setApprovalMsg({ type: "ok", text: ar ? "تمت الموافقة على البند" : "Entry approved" });
+    } catch (e) {
+      setApprovalMsg({ type: "err", text: e instanceof Error ? e.message : (ar ? "فشلت الموافقة" : "Approval failed") });
+    } finally {
+      setApprovingId(null);
+      setTimeout(() => setApprovalMsg(null), 3500);
+    }
+  }
+
+  async function handleRejectEntry(entry: ApiFinanceEntry) {
+    if (!rejectReason.trim()) return;
+    setRejectingId(entry.id);
+    setApprovalMsg(null);
+    try {
+      const updated = await rejectFinanceEntry(dashboard.id, entry.id, rejectReason.trim());
+      setEntries(prev => prev.map(e => e.id === entry.id ? updated : e));
+      setShowRejectInput(null);
+      setRejectReason("");
+      setApprovalMsg({ type: "ok", text: ar ? "تم رفض البند" : "Entry rejected" });
+    } catch (e) {
+      setApprovalMsg({ type: "err", text: e instanceof Error ? e.message : (ar ? "فشل الرفض" : "Rejection failed") });
+    } finally {
+      setRejectingId(null);
+      setTimeout(() => setApprovalMsg(null), 3500);
+    }
+  }
+
+  async function handleSaveDist() {
+    setDistSaving(true);
+    setDistMsg(null);
+    try {
+      const payload = Object.entries(distDraft)
+        .filter(([, v]) => v.trim() !== "" && Number(v) > 0)
+        .map(([category, amount]) => ({ category, amount }));
+      const saved = await adminSetBudgetDistributions(dashboard.id, payload);
+      setDistributions(saved);
+      setEditingDist(false);
+      setDistDraft({});
+      setDistMsg({ type: "ok", text: ar ? "تم حفظ التوزيع" : "Distribution saved" });
+    } catch (e) {
+      setDistMsg({ type: "err", text: e instanceof Error ? e.message : (ar ? "فشل الحفظ" : "Save failed") });
+    } finally {
+      setDistSaving(false);
+      setTimeout(() => setDistMsg(null), 3500);
+    }
+  }
+
   async function handleDelete(entry: ApiFinanceEntry) {
     const ok = window.confirm(ar
       ? `هل أنت متأكد من حذف «${entry.itemName}»؟`
@@ -440,10 +511,10 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
   );
 
   const statCards = [
-    { label: ar ? "إجمالي الميزانية" : "Total Budget",  value: totalBudget > 0 ? `${totalBudget.toLocaleString()} ${ar ? "ر" : "SAR"}` : "—", color: "#4c8ef7" },
-    { label: ar ? "عدد البنود"       : "Total Items",     value: `${entries.length}`,                                                               color: "var(--k-teal)" },
-    { label: ar ? "المدفوع فعليًا"  : "Paid So Far",    value: `${totalSpent.toLocaleString()} ${ar ? "ر" : "SAR"}`,                              color: "#f39c12" },
-    { label: ar ? "المتبقي"         : "Remaining",      value: totalBudget > 0 ? `${remaining.toLocaleString()} ${ar ? "ر" : "SAR"}` : "—",       color: remaining >= 0 ? "#27ae60" : "#e74c3c" },
+    { label: ar ? "إجمالي الميزانية" : "Total Budget",   value: totalBudget > 0 ? `${totalBudget.toLocaleString()} ${ar ? "ر" : "SAR"}` : "—",  color: "#4c8ef7" },
+    { label: ar ? "بنود معتمدة"      : "Approved Items",  value: `${approvedEntries.length} / ${entries.length}`,                                 color: "var(--k-teal)" },
+    { label: ar ? "المدفوع فعليًا"  : "Paid So Far",    value: `${totalSpent.toLocaleString()} ${ar ? "ر" : "SAR"}`,                             color: "#f39c12" },
+    { label: ar ? "المتبقي"         : "Remaining",      value: totalBudget > 0 ? `${remaining.toLocaleString()} ${ar ? "ر" : "SAR"}` : "—",      color: remaining >= 0 ? "#27ae60" : "#e74c3c" },
   ];
 
   // Derive group key and label for a given entry
@@ -551,40 +622,171 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
 
         {budgetExpanded && (
           <div style={{ borderTop: "1px solid var(--k-divider)", padding: "0.85rem 1.25rem 1rem" }}>
-            {Object.keys(categoryBudgets).length === 0 ? (
-              <p style={{ fontSize: "0.82rem", color: "var(--k-fg-faint)", margin: 0 }}>
-                {ar
-                  ? "لم يُحدَّد توزيع الميزانية على الفئات بعد — أضف توزيع المصادر من قسم الإدارة."
-                  : "No per-category budget defined yet — add category distributions in the Admin section."}
-              </p>
+            {distributions.length === 0 ? (
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem" }}>
+                <p style={{ fontSize: "0.82rem", color: "var(--k-fg-faint)", margin: 0 }}>
+                  {ar
+                    ? "لم يُحدَّد توزيع الميزانية على الفئات بعد — يمكن للإدارة تحديده أدناه."
+                    : "No per-category budget allocation defined yet — admin can set it below."}
+                </p>
+                {canEditSheet && !editingDist && (
+                  <button onClick={() => { setDistDraft({}); setEditingDist(true); }}
+                    style={{ ...btnBase, padding: "0.32rem 0.75rem", background: "none", border: "1px dashed var(--k-divider)", color: "var(--k-fg-muted)", fontSize: "0.74rem" }}>
+                    ✏️ {ar ? "تحديد التوزيع" : "Set allocation"}
+                  </button>
+                )}
+              </div>
             ) : (
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.82rem" }}>
-                <thead>
-                  <tr style={{ borderBottom: "1px solid var(--k-divider)" }}>
-                    {[ar ? "الفئة" : "Category", ar ? "الميزانية" : "Budget", ar ? "المنصرف" : "Spent", ar ? "المتبقي" : "Remaining"].map(h => (
-                      <th key={h} style={{ padding: "0.4rem 0.6rem", color: "var(--k-fg-muted)", fontWeight: 600, textAlign: ar ? "right" : "left", fontSize: "0.75rem" }}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {Object.entries(categoryBudgets).map(([cat, budget]) => {
-                    const spent = categorySpending[cat] ?? 0;
-                    const rem = budget - spent;
-                    return (
-                      <tr key={cat} style={{ borderBottom: "1px solid var(--k-divider)" }}>
-                        <td style={{ padding: "0.45rem 0.6rem", color: "var(--k-fg)", fontWeight: 600 }}>{categoryLabel(cat)}</td>
-                        <td style={{ padding: "0.45rem 0.6rem", color: "var(--k-fg-muted)" }}>{budget.toLocaleString()} {ar ? "ر" : "SAR"}</td>
-                        <td style={{ padding: "0.45rem 0.6rem", color: spent > 0 ? "#f39c12" : "var(--k-fg-faint)" }}>{spent.toLocaleString()} {ar ? "ر" : "SAR"}</td>
-                        <td style={{ padding: "0.45rem 0.6rem", fontWeight: 700, color: rem < 0 ? "#e74c3c" : "#27ae60" }}>{rem.toLocaleString()} {ar ? "ر" : "SAR"}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              <div>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.55rem" }}>
+                  <span style={{ fontSize: "0.73rem", fontWeight: 700, color: "var(--k-fg-muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                    {ar ? "التوزيع على الفئات (بنود معتمدة فقط)" : "Category allocation (approved entries only)"}
+                  </span>
+                  {canEditSheet && !editingDist && (
+                    <button onClick={() => {
+                      const draft: Record<string, string> = {};
+                      distributions.forEach(d => { draft[d.category] = d.amount; });
+                      setDistDraft(draft); setEditingDist(true);
+                    }}
+                      style={{ ...btnBase, padding: "0.22rem 0.6rem", background: "none", border: "1px dashed var(--k-divider)", color: "var(--k-fg-muted)", fontSize: "0.7rem" }}>
+                      ✏️ {ar ? "تعديل" : "Edit"}
+                    </button>
+                  )}
+                </div>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.82rem" }}>
+                  <thead>
+                    <tr style={{ borderBottom: "1px solid var(--k-divider)" }}>
+                      {[ar ? "الفئة" : "Category", ar ? "الميزانية" : "Budget", ar ? "المنصرف (معتمد)" : "Spent (approved)", ar ? "المتبقي" : "Remaining"].map(h => (
+                        <th key={h} style={{ padding: "0.4rem 0.6rem", color: "var(--k-fg-muted)", fontWeight: 600, textAlign: ar ? "right" : "left", fontSize: "0.75rem" }}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Object.entries(categoryBudgets).map(([cat, budget]) => {
+                      const spent = categorySpending[cat] ?? 0;
+                      const rem = budget - spent;
+                      return (
+                        <tr key={cat} style={{ borderBottom: "1px solid var(--k-divider)" }}>
+                          <td style={{ padding: "0.45rem 0.6rem", color: "var(--k-fg)", fontWeight: 600 }}>{categoryLabel(cat)}</td>
+                          <td style={{ padding: "0.45rem 0.6rem", color: "var(--k-fg-muted)" }}>{budget.toLocaleString()} {ar ? "ر" : "SAR"}</td>
+                          <td style={{ padding: "0.45rem 0.6rem", color: spent > 0 ? "#f39c12" : "var(--k-fg-faint)" }}>{spent.toLocaleString()} {ar ? "ر" : "SAR"}</td>
+                          <td style={{ padding: "0.45rem 0.6rem", fontWeight: 700, color: rem < 0 ? "#e74c3c" : "#27ae60" }}>{rem.toLocaleString()} {ar ? "ر" : "SAR"}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* Admin allocation editor */}
+            {editingDist && canEditSheet && (
+              <div style={{ marginTop: "0.85rem", background: "var(--k-bg)", border: "1px solid var(--k-border)", borderRadius: "0.65rem", padding: "0.85rem 1rem" }}>
+                <div style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--k-fg-muted)", marginBottom: "0.55rem" }}>
+                  {ar ? "تحديد ميزانية كل فئة (أدخل 0 أو اتركه فارغاً لاستبعاد الفئة)" : "Set budget per category (enter 0 or leave blank to exclude)"}
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: "0.4rem 0.75rem" }}>
+                  {CATEGORY_TRACKS.map(cat => (
+                    <div key={cat.key} style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
+                      <label style={{ fontSize: "0.76rem", color: "var(--k-fg-muted)", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {ar ? cat.ar : cat.en}
+                      </label>
+                      <input
+                        type="number" min="0" placeholder="0"
+                        value={distDraft[cat.key] ?? ""}
+                        onChange={e => setDistDraft(prev => ({ ...prev, [cat.key]: e.target.value }))}
+                        style={{ ...input, width: 90, textAlign: "end", padding: "0.3rem 0.5rem", fontSize: "0.8rem" }}
+                      />
+                    </div>
+                  ))}
+                </div>
+                <div style={{ display: "flex", gap: "0.6rem", alignItems: "center", marginTop: "0.75rem" }}>
+                  <button onClick={handleSaveDist} disabled={distSaving}
+                    style={{ ...btnBase, padding: "0.45rem 1.1rem", background: "var(--k-teal)", color: "#fff", border: "none", fontSize: "0.8rem", opacity: distSaving ? 0.7 : 1 }}>
+                    {distSaving ? (ar ? "جاري الحفظ…" : "Saving…") : (ar ? "حفظ" : "Save")}
+                  </button>
+                  <button onClick={() => setEditingDist(false)}
+                    style={{ ...btnBase, padding: "0.45rem 0.9rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.8rem" }}>
+                    {ar ? "إلغاء" : "Cancel"}
+                  </button>
+                  {distMsg && <span style={{ fontSize: "0.76rem", color: distMsg.type === "ok" ? "var(--k-teal)" : "#e74c3c" }}>{distMsg.text}</span>}
+                </div>
+              </div>
+            )}
+            {distMsg && !editingDist && (
+              <div style={{ marginTop: "0.5rem", fontSize: "0.76rem", color: distMsg.type === "ok" ? "var(--k-teal)" : "#e74c3c" }}>{distMsg.text}</div>
             )}
           </div>
         )}
       </div>
+
+      {/* ── Expense Approvals Panel (canApprove roles only, shown when pending entries exist) ── */}
+      {canApprove && pendingEntries.length > 0 && (
+        <div style={{ background: "rgba(243,156,18,0.07)", border: "1px solid rgba(243,156,18,0.35)", borderRadius: "0.875rem", padding: "1rem 1.25rem" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.85rem", flexWrap: "wrap" }}>
+            <span style={{ fontSize: "1rem" }}>⏳</span>
+            <span style={{ fontSize: "0.82rem", fontWeight: 700, color: "#f39c12" }}>
+              {ar ? "بنود مالية بانتظار الموافقة" : "Expense Entries Awaiting Approval"}
+            </span>
+            <span style={{ fontSize: "0.72rem", fontWeight: 700, padding: "0.12rem 0.5rem", borderRadius: "999px", background: "rgba(243,156,18,0.15)", color: "#f39c12" }}>
+              {pendingEntries.length}
+            </span>
+            {approvalMsg && (
+              <span style={{ marginInlineStart: "auto", fontSize: "0.76rem", color: approvalMsg.type === "ok" ? "#27ae60" : "#e74c3c" }}>{approvalMsg.text}</span>
+            )}
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.55rem" }}>
+            {pendingEntries.map(entry => {
+              const costVal = parseFloat(entry.cost ?? "0") || parseFloat(entry.estimatedCost) || 0;
+              const totalVal = parseFloat(entry.total ?? "0") || (costVal * parseFloat(entry.quantity ?? "1")) || 0;
+              const isRejecting = showRejectInput === entry.id;
+              return (
+                <div key={entry.id} style={{ background: "var(--k-bg)", border: "1px solid rgba(243,156,18,0.25)", borderRadius: "0.6rem", padding: "0.7rem 0.9rem" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
+                    <span style={{ fontSize: "0.88rem", fontWeight: 600, color: "var(--k-fg)", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {entry.itemName}
+                    </span>
+                    <span style={{ fontSize: "0.72rem", color: "var(--k-fg-muted)", whiteSpace: "nowrap" }}>{categoryLabel(entry.category)}</span>
+                    <span style={{ fontSize: "0.88rem", fontWeight: 700, color: "var(--k-fg)", whiteSpace: "nowrap" }}>
+                      {totalVal.toLocaleString()} {ar ? "ر" : "SAR"}
+                    </span>
+                    <button onClick={() => handleApproveEntry(entry)} disabled={approvingId === entry.id || rejectingId === entry.id}
+                      style={{ ...btnBase, padding: "0.28rem 0.7rem", background: "rgba(39,174,96,0.12)", border: "1px solid rgba(39,174,96,0.35)", color: "#27ae60", fontSize: "0.76rem", opacity: approvingId === entry.id ? 0.6 : 1 }}>
+                      {approvingId === entry.id ? "…" : (ar ? "✓ اعتماد" : "✓ Approve")}
+                    </button>
+                    <button onClick={() => { setShowRejectInput(isRejecting ? null : entry.id); setRejectReason(""); }}
+                      disabled={approvingId === entry.id || rejectingId === entry.id}
+                      style={{ ...btnBase, padding: "0.28rem 0.7rem", background: "rgba(231,76,60,0.1)", border: "1px solid rgba(231,76,60,0.3)", color: "#e74c3c", fontSize: "0.76rem" }}>
+                      {ar ? (isRejecting ? "▲ إلغاء" : "✗ رفض") : (isRejecting ? "▲ Cancel" : "✗ Reject")}
+                    </button>
+                  </div>
+                  {entry.responsiblePerson && (
+                    <div style={{ fontSize: "0.72rem", color: "var(--k-fg-faint)", marginTop: "0.25rem" }}>
+                      {ar ? `المسؤول: ${entry.responsiblePerson}` : `Responsible: ${entry.responsiblePerson}`}
+                    </div>
+                  )}
+                  {isRejecting && (
+                    <div style={{ marginTop: "0.5rem", display: "flex", gap: "0.45rem", alignItems: "center" }}>
+                      <input
+                        style={{ ...input, flex: 1, fontSize: "0.8rem", padding: "0.35rem 0.6rem" }}
+                        placeholder={ar ? "سبب الرفض (مطلوب)" : "Rejection reason (required)"}
+                        value={rejectReason}
+                        onChange={e => setRejectReason(e.target.value)}
+                        onKeyDown={e => { if (e.key === "Enter" && rejectReason.trim()) handleRejectEntry(entry); }}
+                      />
+                      <button onClick={() => handleRejectEntry(entry)}
+                        disabled={!rejectReason.trim() || rejectingId === entry.id}
+                        style={{ ...btnBase, padding: "0.38rem 0.9rem", background: "#e74c3c", border: "none", color: "#fff", fontSize: "0.78rem", opacity: (!rejectReason.trim() || rejectingId === entry.id) ? 0.5 : 1 }}>
+                        {rejectingId === entry.id ? "…" : (ar ? "تأكيد الرفض" : "Confirm")}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* ── Funding Sources (2-col compact grid) ── */}
       <div style={{ background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", borderRadius: "0.875rem", padding: "1rem 1.25rem" }}>

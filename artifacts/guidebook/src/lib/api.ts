@@ -1111,6 +1111,60 @@ export async function adminDeleteBudgetSource(dashboardId: number, sourceId: num
   );
 }
 
+// ─── Budget Distributions ─────────────────────────────────────────────────────
+
+export interface ApiBudgetDistribution {
+  id: number;
+  dashboardId: number;
+  category: string;
+  amount: string;
+  note: string | null;
+  setByAdminId: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function fetchBudgetDistributions(dashboardId: number): Promise<ApiBudgetDistribution[]> {
+  return json<ApiBudgetDistribution[]>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/budget-distributions`, {
+      headers: { "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
+    }),
+  );
+}
+
+export async function adminSetBudgetDistributions(
+  dashboardId: number,
+  distributions: Array<{ category: string; amount: string; note?: string }>,
+): Promise<ApiBudgetDistribution[]> {
+  return json<ApiBudgetDistribution[]>(
+    await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/budget-distributions`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+      body: JSON.stringify({ distributions }),
+    }),
+  );
+}
+
+export async function approveFinanceEntry(dashboardId: number, entryId: number): Promise<ApiFinanceEntry> {
+  return json<ApiFinanceEntry>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/finance/${entryId}/approve`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
+      body: JSON.stringify({}),
+    }),
+  );
+}
+
+export async function rejectFinanceEntry(dashboardId: number, entryId: number, reason: string): Promise<ApiFinanceEntry> {
+  return json<ApiFinanceEntry>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/finance/${entryId}/reject`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
+      body: JSON.stringify({ reason }),
+    }),
+  );
+}
+
 // ─── Admin Initiative Dashboards ─────────────────────────────────────────────
 
 export interface ApiAdminInitiativeDashboard {

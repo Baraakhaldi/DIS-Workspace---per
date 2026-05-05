@@ -15,6 +15,7 @@ import {
   initiativeResourcesTable,
   initiativeAlertsTable,
   initiativeBudgetSourcesTable,
+  initiativeBudgetDistributionsTable,
   usersTable,
 } from "@workspace/db";
 import { eq, and, inArray, asc, desc, sql, lt, gte, lte, isNull, or } from "drizzle-orm";
@@ -1912,6 +1913,146 @@ router.post("/admin/initiative-dashboards/:dashboardId/budget-sources", requireR
     res.json({ ...inserted, createdAt: inserted.createdAt.toISOString() });
   } catch (e) {
     req.log.error({ err: e }, "[POST budget-source]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// ─── Budget Distributions (admin sets per-category allocation) ────────────────
+
+router.get("/initiative-dashboard/:dashboardId/budget-distributions", async (req, res) => {
+  const dashboardId = Number(req.params.dashboardId);
+  try {
+    const adminSession = await lookupAdminSession(req);
+    if (!adminSession) {
+      const userSession = await lookupUserSession(req);
+      if (!userSession) { res.status(401).json({ error: "Unauthorized" }); return; }
+      const member = await getDashboardMembership(dashboardId, userSession.userId);
+      if (!member) { res.status(403).json({ error: "Forbidden" }); return; }
+    }
+    const rows = await db.select().from(initiativeBudgetDistributionsTable)
+      .where(eq(initiativeBudgetDistributionsTable.dashboardId, dashboardId))
+      .orderBy(asc(initiativeBudgetDistributionsTable.category));
+    res.json(rows.map(r => ({ ...r, createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt.toISOString() })));
+  } catch (e) {
+    req.log.error({ err: e }, "[GET budget-distributions]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.put("/admin/initiative-dashboards/:dashboardId/budget-distributions", requireRole("super_admin", "admin"), async (req, res) => {
+  const dashboardId = Number(req.params.dashboardId);
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const distributions = body.distributions;
+  if (!Array.isArray(distributions)) { res.status(400).json({ error: "distributions array required" }); return; }
+
+  const ALLOWED = new Set(["marketing","operations","logistics","finance","tech","event_design","pr","other"]);
+  const normalized: Array<{ category: string; amount: string; note: string | null }> = [];
+  for (const item of distributions) {
+    const d = item as Record<string, unknown>;
+    const cat = typeof d.category === "string" ? d.category.trim() : "";
+    const amt = typeof d.amount === "string" ? d.amount.trim() : (typeof d.amount === "number" ? String(d.amount) : "0");
+    const note = typeof d.note === "string" ? d.note.trim() || null : null;
+    if (!ALLOWED.has(cat)) { res.status(400).json({ error: `Invalid category "${cat}"` }); return; }
+    if (isNaN(Number(amt)) || Number(amt) < 0) { res.status(400).json({ error: `Amount for "${cat}" must be non-negative` }); return; }
+    normalized.push({ category: cat, amount: amt, note });
+  }
+
+  try {
+    const dashRows = await db.select({ id: initiativeDashboardsTable.id }).from(initiativeDashboardsTable).where(eq(initiativeDashboardsTable.id, dashboardId)).limit(1);
+    if (!dashRows[0]) { res.status(404).json({ error: "Dashboard not found" }); return; }
+
+    await db.delete(initiativeBudgetDistributionsTable).where(eq(initiativeBudgetDistributionsTable.dashboardId, dashboardId));
+    let inserted: typeof initiativeBudgetDistributionsTable.$inferSelect[] = [];
+    if (normalized.length > 0) {
+      inserted = await db.insert(initiativeBudgetDistributionsTable).values(
+        normalized.map(n => ({ dashboardId, category: n.category, amount: n.amount, note: n.note, setByAdminId: req.adminUser?.userId ?? null }))
+      ).returning();
+    }
+
+    await db.insert(initiativeLogsTable).values({
+      dashboardId,
+      actorUserId: req.adminUser?.userId ?? null,
+      action: "admin_budget_distributions_updated",
+      category: "admin",
+      detail: JSON.stringify({ count: normalized.length }),
+    });
+
+    res.json(inserted.map(r => ({ ...r, createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt.toISOString() })));
+  } catch (e) {
+    req.log.error({ err: e }, "[PUT budget-distributions]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// ─── Finance Entry approve/reject (user-side — leader/finance_lead can also approve) ──
+
+router.patch("/initiative-dashboard/:dashboardId/finance/:entryId/approve", async (req, res) => {
+  const dashboardId = Number(req.params.dashboardId);
+  const entryId = Number(req.params.entryId);
+  try {
+    const adminSession = await lookupAdminSession(req);
+    let actorUserId: number | null = null;
+    if (adminSession) {
+      actorUserId = adminSession.userId;
+    } else {
+      const userSession = await lookupUserSession(req);
+      if (!userSession) { res.status(401).json({ error: "Unauthorized" }); return; }
+      const member = await getDashboardMembership(dashboardId, userSession.userId);
+      if (!member || !["leader", "finance_lead"].includes(member.role)) {
+        res.status(403).json({ error: "Only leader or finance_lead can approve finance entries" }); return;
+      }
+      actorUserId = userSession.userId;
+    }
+    const [updated] = await db.update(initiativeFinanceEntriesTable)
+      .set({ approvalStatus: "approved", updatedAt: new Date() })
+      .where(and(eq(initiativeFinanceEntriesTable.id, entryId), eq(initiativeFinanceEntriesTable.dashboardId, dashboardId)))
+      .returning();
+    if (!updated) { res.status(404).json({ error: "Finance entry not found" }); return; }
+    await db.insert(initiativeLogsTable).values({
+      dashboardId, actorUserId,
+      action: "finance_entry_approved", category: "finance",
+      detail: JSON.stringify({ entryId, itemName: updated.itemName }),
+    });
+    res.json({ ...updated, createdAt: updated.createdAt.toISOString(), updatedAt: updated.updatedAt.toISOString() });
+  } catch (e) {
+    req.log.error({ err: e }, "[PATCH finance/approve]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.patch("/initiative-dashboard/:dashboardId/finance/:entryId/reject", async (req, res) => {
+  const dashboardId = Number(req.params.dashboardId);
+  const entryId = Number(req.params.entryId);
+  const reason = typeof (req.body as Record<string, unknown>)?.reason === "string"
+    ? ((req.body as Record<string, unknown>).reason as string).trim() : "";
+  if (!reason) { res.status(400).json({ error: "Rejection reason is required" }); return; }
+  try {
+    const adminSession = await lookupAdminSession(req);
+    let actorUserId: number | null = null;
+    if (adminSession) {
+      actorUserId = adminSession.userId;
+    } else {
+      const userSession = await lookupUserSession(req);
+      if (!userSession) { res.status(401).json({ error: "Unauthorized" }); return; }
+      const member = await getDashboardMembership(dashboardId, userSession.userId);
+      if (!member || !["leader", "finance_lead"].includes(member.role)) {
+        res.status(403).json({ error: "Only leader or finance_lead can reject finance entries" }); return;
+      }
+      actorUserId = userSession.userId;
+    }
+    const [updated] = await db.update(initiativeFinanceEntriesTable)
+      .set({ approvalStatus: "rejected", rejectionReason: reason, updatedAt: new Date() })
+      .where(and(eq(initiativeFinanceEntriesTable.id, entryId), eq(initiativeFinanceEntriesTable.dashboardId, dashboardId)))
+      .returning();
+    if (!updated) { res.status(404).json({ error: "Finance entry not found" }); return; }
+    await db.insert(initiativeLogsTable).values({
+      dashboardId, actorUserId,
+      action: "finance_entry_rejected", category: "finance",
+      detail: JSON.stringify({ entryId, itemName: updated.itemName, reason }),
+    });
+    res.json({ ...updated, createdAt: updated.createdAt.toISOString(), updatedAt: updated.updatedAt.toISOString() });
+  } catch (e) {
+    req.log.error({ err: e }, "[PATCH finance/reject]");
     res.status(500).json({ error: "Internal server error" });
   }
 });

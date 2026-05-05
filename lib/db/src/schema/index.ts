@@ -115,6 +115,23 @@ export const insertInitiativeBudgetSourceSchema = createInsertSchema(initiativeB
 export type InsertInitiativeBudgetSource = z.infer<typeof insertInitiativeBudgetSourceSchema>;
 export type InitiativeBudgetSource = typeof initiativeBudgetSourcesTable.$inferSelect;
 
+export const initiativeBudgetDistributionsTable = pgTable("initiative_budget_distributions", {
+  id: serial("id").primaryKey(),
+  dashboardId: integer("dashboard_id").references(() => initiativeDashboardsTable.id, { onDelete: "cascade" }).notNull(),
+  category: text("category").notNull(),
+  amount: text("amount").notNull().default("0"),
+  note: text("note"),
+  setByAdminId: integer("set_by_admin_id").references(() => usersTable.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (t) => [
+  unique("budget_dist_uniq").on(t.dashboardId, t.category),
+]);
+
+export const insertInitiativeBudgetDistributionSchema = createInsertSchema(initiativeBudgetDistributionsTable).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertInitiativeBudgetDistribution = z.infer<typeof insertInitiativeBudgetDistributionSchema>;
+export type InitiativeBudgetDistribution = typeof initiativeBudgetDistributionsTable.$inferSelect;
+
 export const initiativeLogsTable = pgTable("initiative_logs", {
   id: serial("id").primaryKey(),
   dashboardId: integer("dashboard_id").references(() => initiativeDashboardsTable.id, { onDelete: "cascade" }).notNull(),
