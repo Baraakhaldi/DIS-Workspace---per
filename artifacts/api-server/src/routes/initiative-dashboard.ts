@@ -1059,7 +1059,7 @@ router.post("/initiative-dashboard/:dashboardId/finance", async (req: AuthedRequ
       ...v.normalized,
       // Mirror cost into the legacy estimatedCost column so older readers stay consistent.
       estimatedCost: v.normalized.cost as string,
-      approvalStatus: adminSession ? "approved" : "pending",
+      approvalStatus: "approved",
       createdByUserId: actorUserId,
     } as typeof initiativeFinanceEntriesTable.$inferInsert).returning();
 
@@ -1896,6 +1896,7 @@ router.post("/admin/initiative-dashboards/:dashboardId/budget-sources", requireR
       sourceType: type,
       sourceName: name,
       amount: amt,
+      approvalStatus: "approved",
       categoryDistributions: catDistJson,
       addedByAdminId: req.adminUser?.userId ?? null,
     }).returning();
