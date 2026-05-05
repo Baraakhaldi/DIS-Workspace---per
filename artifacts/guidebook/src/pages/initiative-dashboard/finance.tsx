@@ -7,12 +7,10 @@ import {
   deleteFinanceEntry,
   fetchBudgetSources,
   adminSetFinanceSheetUrl,
-  adminApproveBudgetSource,
-  adminRejectBudgetSource,
 } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { useUpload } from "@workspace/object-storage-web";
-import { canManageFinance, canApproveFinance, canEditFinanceSheet } from "./permissions";
+import { canManageFinance, canEditFinanceSheet } from "./permissions";
 
 const SOURCE_TYPE_META: Record<string, { ar: string; en: string; color: string }> = {
   deanship:    { ar: "العمادة",   en: "Deanship",    color: "#27ae60" },
@@ -129,11 +127,6 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
   const [formSubmitting, setFormSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
 
-  const [showRejectModal, setShowRejectModal] = useState(false);
-  const [rejectEntryId, setRejectEntryId] = useState<number | null>(null);
-  const [rejectReason, setRejectReason] = useState("");
-  const [rejectSubmitting, setRejectSubmitting] = useState(false);
-
   const [updatingId, setUpdatingId] = useState<number | null>(null);
 
   // Local finance sheet URL state (kept in sync after save so header updates without parent re-fetch)
@@ -144,9 +137,6 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
 
   // Responsive source grid: 2-col on desktop, 1-col on mobile
   const [isMobile, setIsMobile] = useState(typeof window !== "undefined" ? window.innerWidth < 640 : false);
-
-  // Source approve/reject
-  const [sourceUpdatingId, setSourceUpdatingId] = useState<number | null>(null);
 
   // Finance sheet URL editing (admin only)
   const [editingSheetUrl, setEditingSheetUrl] = useState(false);
@@ -166,7 +156,6 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
 
   const canManage = canManageFinance(userRole);
-  const canApprove = canApproveFinance(userRole);
   const canEditSheet = canEditFinanceSheet(userRole);
 
   const { uploadFile, isUploading } = useUpload({
@@ -188,10 +177,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
       .finally(() => setLoading(false));
   }, [dashboard.id]);
 
-  const sourcesTotal = sources
-    .filter(s => s.approvalStatus === "approved")
-    .reduce((sum, s) => sum + (parseFloat(s.amount) || 0), 0);
-  const sourcesPendingCount = sources.filter(s => s.approvalStatus === "pending").length;
+  const sourcesTotal = sources.reduce((sum, s) => sum + (parseFloat(s.amount) || 0), 0);
   const initiativeBudget = parseFloat(dashboard.initiativeBudget ?? "0") || 0;
   const totalBudget = sourcesTotal > 0 ? sourcesTotal : initiativeBudget;
   const totalEstimated = entries.reduce((sum, e) => sum + (parseFloat(e.total ?? "0") || (parseFloat(e.cost ?? "0") * parseFloat(e.quantity ?? "0")) || parseFloat(e.estimatedCost) || 0), 0);
@@ -203,10 +189,10 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
     return Number.isFinite(q) && Number.isFinite(c) ? q * c : 0;
   }, [form.quantity, form.cost]);
 
-  // Per-category budget from approved sources' categoryDistributions
+  // Per-category budget from sources' categoryDistributions
   const categoryBudgets = useMemo(() => {
     const map: Record<string, number> = {};
-    sources.filter(s => s.approvalStatus === "approved").forEach(src => {
+    sources.forEach(src => {
       if (src.categoryDistributions) {
         src.categoryDistributions.forEach(d => {
           map[d.category] = (map[d.category] ?? 0) + d.amount;
@@ -374,58 +360,6 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
     setUpdatingId(null);
   }
 
-  async function handleApprove(entry: ApiFinanceEntry) {
-    setUpdatingId(entry.id);
-    try {
-      const updated = await updateFinanceEntry(dashboard.id, entry.id, { approvalStatus: "approved" });
-      setEntries(prev => prev.map(e => e.id === entry.id ? updated : e));
-    } catch {}
-    setUpdatingId(null);
-  }
-
-  function handleRejectOpen(entry: ApiFinanceEntry) {
-    setRejectEntryId(entry.id);
-    setRejectReason("");
-    setShowRejectModal(true);
-  }
-
-  async function handleRejectSubmit() {
-    if (!rejectEntryId) return;
-    setRejectSubmitting(true);
-    try {
-      const updated = await updateFinanceEntry(dashboard.id, rejectEntryId, {
-        approvalStatus: "rejected",
-        rejectionReason: rejectReason,
-      });
-      setEntries(prev => prev.map(e => e.id === rejectEntryId ? updated : e));
-      setShowRejectModal(false);
-    } catch {}
-    setRejectSubmitting(false);
-  }
-
-  async function handleApproveSource(src: ApiBudgetSource) {
-    setSourceUpdatingId(src.id);
-    try {
-      const updated = await adminApproveBudgetSource(dashboard.id, src.id);
-      setSources(prev => prev.map(s => s.id === src.id ? updated : s));
-    } catch (e) {
-      window.alert(e instanceof Error ? e.message : (ar ? "فشل الاعتماد" : "Approve failed"));
-    }
-    setSourceUpdatingId(null);
-  }
-
-  async function handleRejectSource(src: ApiBudgetSource) {
-    const reason = window.prompt(ar ? "سبب الرفض (اختياري):" : "Rejection reason (optional):") ?? "";
-    setSourceUpdatingId(src.id);
-    try {
-      const updated = await adminRejectBudgetSource(dashboard.id, src.id, reason || undefined);
-      setSources(prev => prev.map(s => s.id === src.id ? updated : s));
-    } catch (e) {
-      window.alert(e instanceof Error ? e.message : (ar ? "فشل الرفض" : "Reject failed"));
-    }
-    setSourceUpdatingId(null);
-  }
-
   function openAddModal() {
     setEditingId(null);
     setForm(emptyForm());
@@ -450,10 +384,6 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
     return m ? (ar ? m.ar : m.en) : key;
   };
 
-  const approvalLabel = (key: string) => {
-    const a = APPROVAL_STATUS[key];
-    return a ? (ar ? a.ar : a.en) : key;
-  };
 
   function formatDate(iso: string | undefined | null): string {
     if (!iso) return "—";
@@ -526,7 +456,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
   const getGroupLabel = (key: string): string => {
     if (groupBy === "category") return categoryLabel(key);
     if (groupBy === "paymentType") return paymentTypeLabel(key);
-    if (groupBy === "approvalStatus") return approvalLabel(key);
+    if (groupBy === "approvalStatus") return key;
     return key;
   };
 
@@ -680,16 +610,11 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
               {sources.map(src => {
                 const meta = SOURCE_TYPE_META[src.sourceType] ?? SOURCE_TYPE_META.other;
                 const amt = parseFloat(src.amount) || 0;
-                const ap = APPROVAL_STATUS[src.approvalStatus ?? "pending"] ?? APPROVAL_STATUS.pending;
-                const isPending = src.approvalStatus === "pending";
                 return (
                   <div key={src.id} style={{ background: "var(--k-bg)", border: `1px solid ${meta.color}40`, borderRadius: "0.65rem", padding: "0.65rem 0.85rem", display: "flex", flexDirection: "column", gap: "0.3rem" }}>
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.4rem", flexWrap: "wrap" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
                       <span style={{ fontSize: "0.64rem", fontWeight: 700, padding: "0.1rem 0.48rem", borderRadius: "999px", background: `${meta.color}22`, color: meta.color }}>
                         {ar ? meta.ar : meta.en}
-                      </span>
-                      <span style={{ fontSize: "0.64rem", fontWeight: 700, padding: "0.1rem 0.48rem", borderRadius: "999px", background: ap.bg, color: ap.color }}>
-                        {ar ? ap.ar : ap.en}
                       </span>
                     </div>
                     <div style={{ fontSize: "0.84rem", fontWeight: 600, color: "var(--k-fg)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={src.sourceName}>
@@ -698,27 +623,6 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
                     <div style={{ fontSize: "0.95rem", fontWeight: 800, color: meta.color, fontFamily: "'KFUPM Display', sans-serif" }}>
                       {amt.toLocaleString()} {ar ? "ريال" : "SAR"}
                     </div>
-                    {src.rejectionReason && (
-                      <div style={{ fontSize: "0.7rem", color: "#e74c3c", marginTop: "0.1rem" }} title={src.rejectionReason}>
-                        {src.rejectionReason}
-                      </div>
-                    )}
-                    {canApprove && isPending && (
-                      <div style={{ display: "flex", gap: "0.35rem", marginTop: "0.25rem" }}>
-                        <button
-                          onClick={() => handleApproveSource(src)}
-                          disabled={sourceUpdatingId === src.id}
-                          style={{ ...btnBase, flex: 1, padding: "0.28rem 0.5rem", background: "rgba(39,174,96,0.1)", border: "1px solid rgba(39,174,96,0.35)", color: "#27ae60", fontSize: "0.72rem", borderRadius: "0.4rem", opacity: sourceUpdatingId === src.id ? 0.6 : 1 }}>
-                          {ar ? "قبول" : "Approve"}
-                        </button>
-                        <button
-                          onClick={() => handleRejectSource(src)}
-                          disabled={sourceUpdatingId === src.id}
-                          style={{ ...btnBase, flex: 1, padding: "0.28rem 0.5rem", background: "rgba(231,76,60,0.08)", border: "1px solid rgba(231,76,60,0.3)", color: "#e74c3c", fontSize: "0.72rem", borderRadius: "0.4rem", opacity: sourceUpdatingId === src.id ? 0.6 : 1 }}>
-                          {ar ? "رفض" : "Reject"}
-                        </button>
-                      </div>
-                    )}
                   </div>
                 );
               })}
@@ -727,16 +631,9 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
             {/* Totals row */}
             <div style={{ display: "flex", gap: "1rem", alignItems: "center", fontSize: "0.8rem", color: "var(--k-fg-muted)", flexWrap: "wrap" }}>
               <span>
-                {ar ? "إجمالي المعتمد:" : "Confirmed total:"}{" "}
+                {ar ? "إجمالي التمويل:" : "Total funding:"}{" "}
                 <strong style={{ color: "#27ae60" }}>{sourcesTotal.toLocaleString()} {ar ? "ريال" : "SAR"}</strong>
               </span>
-              {sourcesPendingCount > 0 && (
-                <span style={{ color: "#f39c12" }}>
-                  {ar
-                    ? `${sourcesPendingCount} مصدر قيد المراجعة — لا يُحتسب حتى الاعتماد`
-                    : `${sourcesPendingCount} source(s) pending — not counted until approved`}
-                </span>
-              )}
             </div>
           </>
         )}
@@ -846,7 +743,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
                 ar ? "مدفوع من" : "Paid From",
                 ar ? "تفاصيل الدفع" : "Payment Details",
                 ar ? "المرفق" : "Attachment",
-                ar ? "حالة الموافقة" : "Approval",
+                ar ? "أُضيف بواسطة" : "Created By",
                 ar ? "آخر تحديث" : "Updated At",
               ].map(h => (
                 <th key={h} style={{ padding: "0.65rem 0.85rem", fontSize: "0.68rem", fontWeight: 700, color: "var(--k-fg-muted)", textAlign: ar ? "right" : "left", whiteSpace: "nowrap", letterSpacing: "0.04em", textTransform: "uppercase" }}>
@@ -869,7 +766,6 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
               return displayEntries.map((entry, idx) => {
                 const ptKey = (PAYMENT_TYPE_META[entry.paymentType as PaymentTypeKey] ? entry.paymentType : "direct") as PaymentTypeKey;
                 const pt = PAYMENT_TYPE_META[ptKey];
-                const ap = APPROVAL_STATUS[entry.approvalStatus] ?? APPROVAL_STATUS.pending;
                 const isPaid = entry.paymentStatus === "paid" || entry.paid;
                 const totalDisplay = parseFloat(entry.total ?? "0") || (parseFloat(entry.cost ?? "0") * parseFloat(entry.quantity ?? "0")) || parseFloat(entry.estimatedCost) || 0;
                 const costDisplay = parseFloat(entry.cost ?? "0") || parseFloat(entry.estimatedCost) || 0;
@@ -903,18 +799,6 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
                               <button onClick={() => handleDelete(entry)} disabled={updatingId === entry.id}
                                 style={{ ...btnBase, padding: "0.28rem 0.55rem", background: "rgba(231,76,60,0.08)", border: "1px solid rgba(231,76,60,0.3)", color: "#e74c3c", fontSize: "0.72rem", borderRadius: "0.4rem", opacity: updatingId === entry.id ? 0.6 : 1 }}>
                                 {ar ? "حذف" : "Del"}
-                              </button>
-                            </>
-                          )}
-                          {canApprove && entry.approvalStatus === "pending" && (
-                            <>
-                              <button onClick={() => handleApprove(entry)} disabled={updatingId === entry.id}
-                                style={{ ...btnBase, padding: "0.28rem 0.55rem", background: "rgba(39,174,96,0.12)", border: "1px solid rgba(39,174,96,0.35)", color: "#27ae60", fontSize: "0.72rem", borderRadius: "0.4rem", opacity: updatingId === entry.id ? 0.6 : 1 }}>
-                                {ar ? "✓" : "✓"}
-                              </button>
-                              <button onClick={() => handleRejectOpen(entry)} disabled={updatingId === entry.id}
-                                style={{ ...btnBase, padding: "0.28rem 0.55rem", background: "rgba(231,76,60,0.1)", border: "1px solid rgba(231,76,60,0.3)", color: "#e74c3c", fontSize: "0.72rem", borderRadius: "0.4rem", opacity: updatingId === entry.id ? 0.6 : 1 }}>
-                                {ar ? "✗" : "✗"}
                               </button>
                             </>
                           )}
@@ -959,15 +843,8 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
                           </a>
                         ) : <span style={{ color: "var(--k-fg-faint)", fontSize: "0.82rem" }}>—</span>}
                       </td>
-                      <td style={{ padding: "0.7rem 0.85rem", whiteSpace: "nowrap" }}>
-                        <span style={{ fontSize: "0.7rem", fontWeight: 600, padding: "0.18rem 0.5rem", borderRadius: "999px", background: ap.bg, color: ap.color }}>
-                          {ar ? ap.ar : ap.en}
-                        </span>
-                        {entry.rejectionReason && (
-                          <div title={entry.rejectionReason} style={{ fontSize: "0.68rem", color: "#e74c3c", marginTop: "0.2rem", maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                            {entry.rejectionReason}
-                          </div>
-                        )}
+                      <td style={{ padding: "0.7rem 0.85rem", whiteSpace: "nowrap", fontSize: "0.75rem", color: "var(--k-fg-faint)" }}>
+                        {entry.createdByUserId ? `#${entry.createdByUserId}` : "—"}
                       </td>
                       <td style={{ padding: "0.7rem 0.85rem", whiteSpace: "nowrap", fontSize: "0.75rem", color: "var(--k-fg-faint)" }}>
                         {formatDate(entry.updatedAt)}
@@ -1119,37 +996,6 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
               </button>
               <button onClick={handleSubmitEntry} disabled={formSubmitting || isUploading} style={{ ...btnBase, padding: "0.6rem 1.4rem", background: "var(--k-teal)", color: "#fff", fontSize: "0.88rem", opacity: (formSubmitting || isUploading) ? 0.7 : 1 }}>
                 {formSubmitting ? (ar ? "جاري الحفظ…" : "Saving…") : (editingId !== null ? (ar ? "حفظ" : "Save") : (ar ? "إضافة" : "Add"))}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Reject Entry Modal ── */}
-      {showRejectModal && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: "1rem" }} onClick={() => setShowRejectModal(false)}>
-          <div style={{ background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", borderRadius: "1.25rem", padding: "1.75rem", width: "100%", maxWidth: 440, display: "flex", flexDirection: "column", gap: "1.1rem" }} onClick={e => e.stopPropagation()}>
-            <h3 style={{ margin: 0, fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800, color: "#e74c3c", fontSize: "1.15rem" }}>
-              {ar ? "رفض البند المالي" : "Reject Finance Entry"}
-            </h3>
-            <div>
-              <label style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--k-fg-muted)", display: "block", marginBottom: "0.35rem" }}>
-                {ar ? "سبب الرفض (اختياري)" : "Rejection Reason (optional)"}
-              </label>
-              <textarea
-                value={rejectReason}
-                onChange={e => setRejectReason(e.target.value)}
-                placeholder={ar ? "يرجى توضيح سبب الرفض…" : "Please explain the reason…"}
-                rows={3}
-                style={{ width: "100%", padding: "0.6rem 0.8rem", border: "1px solid var(--k-border)", borderRadius: "0.5rem", background: "var(--k-bg)", color: "var(--k-fg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.88rem", outline: "none", boxSizing: "border-box", resize: "vertical" }}
-              />
-            </div>
-            <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
-              <button onClick={() => setShowRejectModal(false)} style={{ ...btnBase, padding: "0.6rem 1.2rem", background: "var(--k-bg)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.88rem" }}>
-                {ar ? "إلغاء" : "Cancel"}
-              </button>
-              <button onClick={handleRejectSubmit} disabled={rejectSubmitting} style={{ ...btnBase, padding: "0.6rem 1.4rem", background: "rgba(231,76,60,0.15)", border: "1px solid rgba(231,76,60,0.4)", color: "#e74c3c", fontSize: "0.88rem", opacity: rejectSubmitting ? 0.6 : 1 }}>
-                {rejectSubmitting ? (ar ? "جاري الرفض…" : "Rejecting…") : (ar ? "تأكيد الرفض" : "Confirm Reject")}
               </button>
             </div>
           </div>
