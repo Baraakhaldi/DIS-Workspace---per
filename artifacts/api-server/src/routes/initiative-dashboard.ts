@@ -1059,7 +1059,7 @@ router.post("/initiative-dashboard/:dashboardId/finance", async (req: AuthedRequ
       ...v.normalized,
       // Mirror cost into the legacy estimatedCost column so older readers stay consistent.
       estimatedCost: v.normalized.cost as string,
-      approvalStatus: "approved",
+      approvalStatus: adminSession ? "approved" : "pending",
       createdByUserId: actorUserId,
     } as typeof initiativeFinanceEntriesTable.$inferInsert).returning();
 
