@@ -1894,9 +1894,9 @@ router.post("/admin/initiative-dashboards/:dashboardId/budget-sources", requireR
 router.get("/initiative-dashboard/:dashboardId/budget-distributions", async (req, res) => {
   const dashboardId = Number(req.params.dashboardId);
   try {
-    const adminSession = await lookupAdminSession(req);
+    const adminSession = lookupAdminSession(req.headers["x-admin-token"]);
     if (!adminSession) {
-      const userSession = await lookupUserSession(req);
+      const userSession = lookupUserSession(req.headers["x-user-token"]);
       if (!userSession) { res.status(401).json({ error: "Unauthorized" }); return; }
       const member = await getDashboardMembership(dashboardId, userSession.userId);
       if (!member) { res.status(403).json({ error: "Forbidden" }); return; }
@@ -1978,12 +1978,12 @@ router.patch("/initiative-dashboard/:dashboardId/finance/:entryId/approve", asyn
   const dashboardId = Number(req.params.dashboardId);
   const entryId = Number(req.params.entryId);
   try {
-    const adminSession = await lookupAdminSession(req);
+    const adminSession = lookupAdminSession(req.headers["x-admin-token"]);
     let actorUserId: number | null = null;
     if (adminSession) {
       actorUserId = adminSession.userId;
     } else {
-      const userSession = await lookupUserSession(req);
+      const userSession = lookupUserSession(req.headers["x-user-token"]);
       if (!userSession) { res.status(401).json({ error: "Unauthorized" }); return; }
       const member = await getDashboardMembership(dashboardId, userSession.userId);
       if (!member || !["leader", "finance_lead"].includes(member.role)) {
@@ -2015,12 +2015,12 @@ router.patch("/initiative-dashboard/:dashboardId/finance/:entryId/reject", async
     ? ((req.body as Record<string, unknown>).reason as string).trim() : "";
   if (!reason) { res.status(400).json({ error: "Rejection reason is required" }); return; }
   try {
-    const adminSession = await lookupAdminSession(req);
+    const adminSession = lookupAdminSession(req.headers["x-admin-token"]);
     let actorUserId: number | null = null;
     if (adminSession) {
       actorUserId = adminSession.userId;
     } else {
-      const userSession = await lookupUserSession(req);
+      const userSession = lookupUserSession(req.headers["x-user-token"]);
       if (!userSession) { res.status(401).json({ error: "Unauthorized" }); return; }
       const member = await getDashboardMembership(dashboardId, userSession.userId);
       if (!member || !["leader", "finance_lead"].includes(member.role)) {
