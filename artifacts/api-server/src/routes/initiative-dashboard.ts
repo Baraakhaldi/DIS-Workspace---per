@@ -2256,10 +2256,12 @@ router.patch("/admin/initiative-dashboards/:dashboardId/finance/:entryId/reject"
   const dashboardId = Number(req.params.dashboardId);
   const entryId = Number(req.params.entryId);
   const { reason } = (req.body ?? {}) as Record<string, unknown>;
+  const reasonStr = typeof reason === "string" ? reason.trim() : "";
+  if (!reasonStr) { res.status(400).json({ error: "Rejection reason is required" }); return; }
 
   try {
     const [updated] = await db.update(initiativeFinanceEntriesTable)
-      .set({ approvalStatus: "rejected", rejectionReason: typeof reason === "string" ? reason : null, updatedAt: new Date() })
+      .set({ approvalStatus: "rejected", rejectionReason: reasonStr, updatedAt: new Date() })
       .where(and(eq(initiativeFinanceEntriesTable.id, entryId), eq(initiativeFinanceEntriesTable.dashboardId, dashboardId)))
       .returning();
     if (!updated) { res.status(404).json({ error: "Finance entry not found" }); return; }
