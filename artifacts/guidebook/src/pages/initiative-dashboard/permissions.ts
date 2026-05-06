@@ -24,6 +24,4 @@ export function canApproveFinance(role: string | undefined): boolean {
   return role === "leader" || role === "finance_lead" || role === "admin" || role === "super_admin";
 }
 
-export function canEditFinanceSheet(role: string | undefined): boolean {
-  return role === "admin" || role === "super_admin";
-}
+
