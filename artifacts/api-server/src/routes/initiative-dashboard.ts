@@ -1016,17 +1016,81 @@ router.get("/initiative-dashboard/:dashboardId/finance", async (req: AuthedReque
       }
     }
 
-    const entries = await db.select().from(initiativeFinanceEntriesTable)
+    const rows = await db
+      .select({
+        entry: initiativeFinanceEntriesTable,
+        creatorFirstName: usersTable.firstName,
+        creatorLastName: usersTable.lastName,
+        creatorEmail: usersTable.email,
+      })
+      .from(initiativeFinanceEntriesTable)
+      .leftJoin(usersTable, eq(initiativeFinanceEntriesTable.createdByUserId, usersTable.id))
       .where(eq(initiativeFinanceEntriesTable.dashboardId, dashboardId))
       .orderBy(asc(initiativeFinanceEntriesTable.createdAt));
 
-    res.json(entries.map(e => ({
+    res.json(rows.map(({ entry: e, creatorFirstName, creatorLastName, creatorEmail }) => ({
       ...e,
       createdAt: e.createdAt.toISOString(),
       updatedAt: e.updatedAt.toISOString(),
+      createdByName: [creatorFirstName, creatorLastName].filter(Boolean).join(" ") || creatorEmail || null,
     })));
   } catch (e) {
     req.log.error({ err: e }, "[initiative-dashboard GET finance]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// ─── Single finance entry (for attachment viewer) ───────────────────────────
+
+router.get("/initiative-dashboard/:dashboardId/finance/:entryId", async (req: AuthedRequest, res: Response) => {
+  const adminToken = req.headers["x-admin-token"];
+  const userToken = req.headers["x-user-token"];
+  const adminSession = lookupAdminSession(adminToken);
+  const session = lookupUserSession(userToken);
+  if (!adminSession && !session) { res.status(401).json({ error: "Unauthorized" }); return; }
+
+  const dashboardId = Number(req.params.dashboardId);
+  const entryId = Number(req.params.entryId);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0) { res.status(400).json({ error: "Invalid dashboardId" }); return; }
+  if (!Number.isInteger(entryId) || entryId <= 0) { res.status(400).json({ error: "Invalid entryId" }); return; }
+
+  try {
+    if (!adminSession) {
+      const dashRows = await db.select().from(initiativeDashboardsTable).where(eq(initiativeDashboardsTable.id, dashboardId)).limit(1);
+      if (!dashRows[0]) { res.status(404).json({ error: "Dashboard not found" }); return; }
+      const initiative = await db.select().from(initiativesTable).where(eq(initiativesTable.id, dashRows[0].initiativeId)).limit(1);
+      const isSubmitter = initiative[0]?.userId === session!.userId;
+      if (!isSubmitter) {
+        const member = await getDashboardMembership(dashboardId, session!.userId);
+        if (!member) { res.status(403).json({ error: "Forbidden" }); return; }
+      }
+    }
+
+    const rows = await db
+      .select({
+        entry: initiativeFinanceEntriesTable,
+        creatorFirstName: usersTable.firstName,
+        creatorLastName: usersTable.lastName,
+        creatorEmail: usersTable.email,
+      })
+      .from(initiativeFinanceEntriesTable)
+      .leftJoin(usersTable, eq(initiativeFinanceEntriesTable.createdByUserId, usersTable.id))
+      .where(and(
+        eq(initiativeFinanceEntriesTable.id, entryId),
+        eq(initiativeFinanceEntriesTable.dashboardId, dashboardId),
+      ))
+      .limit(1);
+
+    if (!rows[0]) { res.status(404).json({ error: "Finance entry not found" }); return; }
+    const { entry: e, creatorFirstName, creatorLastName, creatorEmail } = rows[0];
+    res.json({
+      ...e,
+      createdAt: e.createdAt.toISOString(),
+      updatedAt: e.updatedAt.toISOString(),
+      createdByName: [creatorFirstName, creatorLastName].filter(Boolean).join(" ") || creatorEmail || null,
+    });
+  } catch (e) {
+    req.log.error({ err: e }, "[initiative-dashboard GET finance/:entryId]");
     res.status(500).json({ error: "Internal server error" });
   }
 });
