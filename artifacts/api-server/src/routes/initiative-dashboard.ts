@@ -3468,6 +3468,15 @@ router.patch("/initiative-dashboard/:dashboardId/deliverables/:deliverableId/sub
     let result: typeof initiativeDeliverableSubmissionsTable.$inferSelect;
 
     if (existing[0]) {
+      // Only allow resubmission from needs_revision, rejected, or overdue states
+      const currentStatus = existing[0].status;
+      const allowedResubmitStatuses = new Set(["needs_revision", "rejected", "overdue"]);
+      if (!allowedResubmitStatuses.has(currentStatus)) {
+        res.status(409).json({
+          error: `Cannot resubmit from status "${currentStatus}". Resubmission is only allowed after needs_revision, rejected, or overdue.`,
+        });
+        return;
+      }
       const [updated] = await db.update(initiativeDeliverableSubmissionsTable)
         .set({
           status: "submitted",
