@@ -6,6 +6,7 @@ import type {
   ApiInitiativeLog,
   ApiBudgetSource,
   EventLifecycleStage,
+  ApiDeliverable,
 } from "@/lib/api";
 import {
   fetchDashboardFinanceAdmin,
@@ -25,6 +26,9 @@ import {
   adminUpdateBudgetSource,
   adminDeleteBudgetSource,
   adminSyncFinanceSheet,
+  fetchDeliverables,
+  adminCreateDeliverable,
+  adminDeleteDeliverable,
   type FinanceSheetSyncResult,
 } from "@/lib/api";
 import { TRACK_PLACEHOLDER_DATA } from "./placeholder-data";
@@ -220,6 +224,20 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
   const [resSaving, setResSaving] = useState(false);
   const [resMsg, setResMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
+  // ─── Deliverables management ───
+  const [deliverables, setDeliverables] = useState<ApiDeliverable[]>([]);
+  const [delivLoading, setDelivLoading] = useState(true);
+  const [delivTitleAr, setDelivTitleAr] = useState("");
+  const [delivTitleEn, setDelivTitleEn] = useState("");
+  const [delivDesc, setDelivDesc] = useState("");
+  const [delivOutputType, setDelivOutputType] = useState("file");
+  const [delivDeadline, setDelivDeadline] = useState("");
+  const [delivStage, setDelivStage] = useState("before_event");
+  const [delivTemplateUrl, setDelivTemplateUrl] = useState("");
+  const [delivSaving, setDelivSaving] = useState(false);
+  const [delivMsg, setDelivMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [delivDeletingId, setDelivDeletingId] = useState<number | null>(null);
+
   // ─── Audit logs ───
   const [logs, setLogs] = useState<ApiInitiativeLog[]>([]);
   const [logsLoading, setLogsLoading] = useState(true);
@@ -253,7 +271,16 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
     finally { setSourcesLoading(false); }
   }
 
-  useEffect(() => { loadFinance(); loadLogs(); loadSources(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [dashboard.id]);
+  async function loadDeliverables() {
+    setDelivLoading(true);
+    try {
+      const data = await fetchDeliverables(dashboard.id);
+      setDeliverables(data);
+    } catch { /* non-critical */ }
+    finally { setDelivLoading(false); }
+  }
+
+  useEffect(() => { loadFinance(); loadLogs(); loadSources(); loadDeliverables(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [dashboard.id]);
 
   // ─── Handlers (lifecycle + budget sources) ───
   async function handleSyncAirtable() {
@@ -502,6 +529,47 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
     } finally {
       setAlertSaving(false);
       setTimeout(() => setAlertMsg(null), 3500);
+    }
+  }
+
+  async function handleAddDeliverable() {
+    if (!delivTitleAr.trim()) return;
+    setDelivSaving(true); setDelivMsg(null);
+    try {
+      const d = await adminCreateDeliverable(dashboard.id, {
+        titleAr: delivTitleAr.trim(),
+        titleEn: delivTitleEn.trim(),
+        description: delivDesc.trim(),
+        outputType: delivOutputType,
+        deadline: delivDeadline.trim() || null,
+        eventStage: delivStage,
+        templateUrl: delivTemplateUrl.trim() || null,
+      });
+      setDeliverables(prev => [...prev, d]);
+      setDelivTitleAr(""); setDelivTitleEn(""); setDelivDesc(""); setDelivDeadline(""); setDelivTemplateUrl("");
+      setDelivMsg({ type: "ok", text: ar ? "تمت إضافة المتطلب" : "Deliverable added" });
+      loadLogs();
+    } catch (e) {
+      setDelivMsg({ type: "err", text: e instanceof Error ? e.message : (ar ? "فشل الحفظ" : "Save failed") });
+    } finally {
+      setDelivSaving(false);
+      setTimeout(() => setDelivMsg(null), 3500);
+    }
+  }
+
+  async function handleDeleteDeliverable(id: number, titleAr: string) {
+    const confirmed = window.confirm(ar ? `حذف «${titleAr}»؟` : `Delete "${titleAr}"?`);
+    if (!confirmed) return;
+    setDelivDeletingId(id);
+    try {
+      await adminDeleteDeliverable(dashboard.id, id);
+      setDeliverables(prev => prev.filter(d => d.id !== id));
+      loadLogs();
+    } catch (e) {
+      setDelivMsg({ type: "err", text: e instanceof Error ? e.message : (ar ? "فشل الحذف" : "Delete failed") });
+      setTimeout(() => setDelivMsg(null), 3500);
+    } finally {
+      setDelivDeletingId(null);
     }
   }
 
@@ -1136,6 +1204,133 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
               {alertMsg.text}
             </span>
           )}
+        </div>
+      </div>
+
+      {/* ── Section divider: Deliverables ── */}
+      <div style={{ fontSize: "0.7rem", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--k-fg-faint)", borderTop: "1px dashed var(--k-divider)", paddingTop: "0.85rem", marginTop: "0.25rem" }}>
+        {ar ? "٧. المتطلبات الإلزامية" : "7. Required Deliverables"}
+      </div>
+
+      {/* Deliverables management */}
+      <div style={card}>
+        <div style={sectionTitle}>
+          <span>📋</span>
+          {ar ? "إدارة المتطلبات الإلزامية" : "Manage Required Deliverables"}
+          <span style={{ fontSize: "0.72rem", fontWeight: 600, color: "var(--k-fg-faint)", marginInlineStart: "auto" }}>
+            {deliverables.length}
+          </span>
+        </div>
+        <p style={{ fontSize: "0.76rem", color: "var(--k-fg-faint)", margin: "0 0 0.75rem" }}>
+          {ar
+            ? "أضف المتطلبات التي يجب على فريق المبادرة تقديمها. يمكن للقائد ومدير المبادرة مشاهدتها وتقديم الملفات والروابط."
+            : "Add deliverables that the initiative team must submit. Leaders can view and submit files/links against each one."}
+        </p>
+
+        {/* Existing deliverables list */}
+        {delivLoading ? (
+          <div style={{ color: "var(--k-fg-faint)", fontSize: "0.82rem", marginBottom: "0.75rem" }}>{ar ? "جاري التحميل…" : "Loading…"}</div>
+        ) : deliverables.length === 0 ? (
+          <div style={{ fontSize: "0.82rem", color: "var(--k-fg-faint)", padding: "0.65rem 0", marginBottom: "0.5rem" }}>
+            {ar ? "لا توجد متطلبات مضافة بعد." : "No deliverables added yet."}
+          </div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem", marginBottom: "0.85rem" }}>
+            {deliverables.map(d => {
+              const stageMeta: Record<string, { ar: string; color: string }> = {
+                before_event: { ar: "ما قبل الحدث", color: "#3498db" },
+                during_event: { ar: "خلال الحدث", color: "#f39c12" },
+                after_event:  { ar: "ما بعد الحدث", color: "#9b59b6" },
+              };
+              const sm = stageMeta[d.eventStage] ?? stageMeta.before_event;
+              const sub = d.submission;
+              const subStatus: Record<string, string> = { pending: "⏳", submitted: "📤", needs_revision: "✏️", approved: "✅", rejected: "❌", overdue: "🔴" };
+              return (
+                <div key={d.id} style={{ display: "flex", alignItems: "center", gap: "0.65rem", padding: "0.55rem 0.75rem", background: "var(--k-bg)", border: "1px solid var(--k-border)", borderRadius: "0.55rem" }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--k-fg)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {d.titleAr}{d.titleEn ? ` / ${d.titleEn}` : ""}
+                    </div>
+                    <div style={{ display: "flex", gap: "0.4rem", alignItems: "center", marginTop: "0.2rem", flexWrap: "wrap" }}>
+                      <span style={{ fontSize: "0.68rem", fontWeight: 600, padding: "0.1rem 0.4rem", borderRadius: "999px", background: `${sm.color}22`, color: sm.color }}>
+                        {ar ? sm.ar : d.eventStage.replace(/_/g, " ")}
+                      </span>
+                      <span style={{ fontSize: "0.68rem", color: "var(--k-fg-faint)" }}>{d.outputType}</span>
+                      {d.deadline && <span style={{ fontSize: "0.68rem", color: "var(--k-fg-faint)" }}>📅 {d.deadline}</span>}
+                      {sub && <span style={{ fontSize: "0.72rem" }}>{subStatus[sub.status] ?? "?"} {sub.status}</span>}
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => handleDeleteDeliverable(d.id, d.titleAr)}
+                    disabled={delivDeletingId === d.id}
+                    style={{ ...btnBase, padding: "0.3rem 0.6rem", background: "rgba(231,76,60,0.08)", border: "1px solid rgba(231,76,60,0.3)", color: "#e74c3c", fontSize: "0.72rem", opacity: delivDeletingId === d.id ? 0.5 : 1 }}>
+                    {delivDeletingId === d.id ? "…" : (ar ? "حذف" : "Del")}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Add new deliverable form */}
+        <div style={{ background: "var(--k-bg)", border: "1px solid var(--k-border)", borderRadius: "0.65rem", padding: "0.85rem 1rem", display: "flex", flexDirection: "column", gap: "0.55rem" }}>
+          <div style={{ fontSize: "0.73rem", fontWeight: 700, color: "var(--k-fg-muted)", marginBottom: "0.15rem" }}>{ar ? "إضافة متطلب جديد" : "Add new deliverable"}</div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.55rem" }}>
+            <div>
+              <label style={labelStyle}>{ar ? "العنوان (عربي) *" : "Title (Arabic) *"}</label>
+              <input value={delivTitleAr} onChange={e => setDelivTitleAr(e.target.value)} style={inputStyle} placeholder={ar ? "تقرير ما قبل الفعالية" : "Pre-event report"} />
+            </div>
+            <div>
+              <label style={labelStyle}>{ar ? "العنوان (إنجليزي)" : "Title (English)"}</label>
+              <input value={delivTitleEn} onChange={e => setDelivTitleEn(e.target.value)} style={inputStyle} placeholder="Pre-event report" />
+            </div>
+          </div>
+          <div>
+            <label style={labelStyle}>{ar ? "الوصف" : "Description"}</label>
+            <textarea value={delivDesc} onChange={e => setDelivDesc(e.target.value)} rows={2} style={{ ...inputStyle, resize: "vertical" as const }} />
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "0.55rem" }}>
+            <div>
+              <label style={labelStyle}>{ar ? "نوع المخرج" : "Output Type"}</label>
+              <select value={delivOutputType} onChange={e => setDelivOutputType(e.target.value)} style={inputStyle}>
+                <option value="file">{ar ? "ملف" : "File"}</option>
+                <option value="document">{ar ? "وثيقة" : "Document"}</option>
+                <option value="image">{ar ? "صورة" : "Image"}</option>
+                <option value="link">{ar ? "رابط" : "Link"}</option>
+                <option value="text">{ar ? "نص" : "Text"}</option>
+                <option value="other">{ar ? "أخرى" : "Other"}</option>
+              </select>
+            </div>
+            <div>
+              <label style={labelStyle}>{ar ? "مرحلة الفعالية" : "Event Stage"}</label>
+              <select value={delivStage} onChange={e => setDelivStage(e.target.value)} style={inputStyle}>
+                <option value="before_event">{ar ? "ما قبل الحدث" : "Before Event"}</option>
+                <option value="during_event">{ar ? "خلال الحدث" : "During Event"}</option>
+                <option value="after_event">{ar ? "ما بعد الحدث" : "After Event"}</option>
+              </select>
+            </div>
+            <div>
+              <label style={labelStyle}>{ar ? "الموعد النهائي" : "Deadline"}</label>
+              <input type="date" value={delivDeadline} onChange={e => setDelivDeadline(e.target.value)} style={inputStyle} />
+            </div>
+          </div>
+          <div>
+            <label style={labelStyle}>{ar ? "رابط القالب (اختياري)" : "Template URL (optional)"}</label>
+            <input value={delivTemplateUrl} onChange={e => setDelivTemplateUrl(e.target.value)} type="url" placeholder="https://…" dir="ltr" style={inputStyle} />
+          </div>
+          <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
+            <button
+              onClick={handleAddDeliverable}
+              disabled={delivSaving || !delivTitleAr.trim()}
+              style={{ ...btnBase, padding: "0.55rem 1.2rem", background: delivTitleAr.trim() ? "var(--k-teal)" : "var(--k-bg-3)", border: "none", color: "#fff", fontSize: "0.82rem", opacity: delivSaving ? 0.7 : 1 }}>
+              {delivSaving ? (ar ? "جاري الحفظ…" : "Saving…") : (ar ? "إضافة المتطلب" : "Add Deliverable")}
+            </button>
+            {delivMsg && (
+              <span style={{ fontSize: "0.78rem", color: delivMsg.type === "ok" ? "var(--k-teal)" : "var(--k-c-orange)" }}>
+                {delivMsg.text}
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
