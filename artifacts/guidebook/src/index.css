@@ -66,8 +66,9 @@
 /* Saudi Riyal official sign (U+20C1) */
 .saudi-riyal-sign {
   font-family: "Saudi Riyal", inherit;
+  font-weight: 400;
   font-style: normal;
-  font-size: 1.25em;
+  font-size: 1.2em;
   line-height: 1;
   display: inline-block;
   vertical-align: middle;
