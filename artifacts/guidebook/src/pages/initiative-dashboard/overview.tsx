@@ -29,7 +29,7 @@ function formatSAR(amount: number, ar: boolean): string {
   const fmt = ar
     ? new Intl.NumberFormat("ar-SA", { maximumFractionDigits: 0 }).format(amount)
     : new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(amount);
-  return ar ? `${fmt} ريال` : `SAR ${fmt}`;
+  return `${fmt} \u20C1`;
 }
 
 function num(s: string | null | undefined): number {

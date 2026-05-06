@@ -125,7 +125,7 @@ function fmtSAR(amount: number, ar: boolean): string {
   const fmt = ar
     ? new Intl.NumberFormat("ar-SA", { maximumFractionDigits: 0 }).format(amount)
     : new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(amount);
-  return ar ? `${fmt} ريال` : `SAR ${fmt}`;
+  return `${fmt} \u20C1`;
 }
 
 function num(s: string | null | undefined): number {
@@ -949,7 +949,7 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
             <input value={srcName} onChange={e => setSrcName(e.target.value)} style={inputStyle} placeholder={ar ? "مثال: شركة أرامكو" : "e.g. Aramco"} />
           </div>
           <div>
-            <label style={labelStyle}>{ar ? "المبلغ (ريال)" : "Amount (SAR)"}</label>
+            <label style={labelStyle}>{ar ? "المبلغ" : "Amount"} (<span className="saudi-riyal-sign">{"\u20C1"}</span>)</label>
             <input value={srcAmount} onChange={e => setSrcAmount(e.target.value)} type="number" min="0" style={inputStyle} placeholder="0" />
           </div>
           <button
@@ -993,7 +993,7 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
                       {ar ? "إجمالي مصادر التمويل" : "Total Funding Sources"}
                     </span>
                     <span style={{ fontSize: "1rem", fontWeight: 800, color: "var(--k-teal)", fontFamily: "'KFUPM Display', sans-serif" }}>
-                      {total.toLocaleString()} {ar ? "ريال" : "SAR"}
+                      {total.toLocaleString()} <span className="saudi-riyal-sign">{"\u20C1"}</span>
                     </span>
                   </div>
                 </div>
@@ -1049,7 +1049,7 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
                           {src.sourceName}
                         </span>
                         <span style={{ fontSize: "0.86rem", fontWeight: 700, color: "var(--k-fg)", whiteSpace: "nowrap" }}>
-                          {Number(src.amount).toLocaleString()} {ar ? "ر" : "SAR"}
+                          {Number(src.amount).toLocaleString()} <span className="saudi-riyal-sign">{"\u20C1"}</span>
                         </span>
                         <button
                           onClick={() => startEditSource(src)}
@@ -1101,7 +1101,7 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
             <input value={budgetQty} onChange={e => setBudgetQty(e.target.value)} type="number" min="1" style={inputStyle} />
           </div>
           <div>
-            <label style={labelStyle}>{ar ? "التكلفة (ريال)" : "Cost (SAR)"}</label>
+            <label style={labelStyle}>{ar ? "التكلفة" : "Cost"} (<span className="saudi-riyal-sign">{"\u20C1"}</span>)</label>
             <input value={budgetCost} onChange={e => setBudgetCost(e.target.value)} type="number" min="0" style={inputStyle} placeholder="0" />
           </div>
         </div>

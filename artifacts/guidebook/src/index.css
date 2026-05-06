@@ -63,6 +63,12 @@
   font-display: swap;
 }
 
+/* Saudi Riyal official sign (U+20C1) */
+.saudi-riyal-sign {
+  font-family: "Saudi Riyal", inherit;
+  font-style: normal;
+}
+
 @import "tailwindcss";
 @import "tw-animate-css";
 @plugin "@tailwindcss/typography";

@@ -375,8 +375,8 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
       setDistMsg({
         type: "err",
         text: ar
-          ? `إجمالي التوزيع (${draftAlloc.toLocaleString()} ر) يتجاوز التمويل المؤكد (${sourcesTotal.toLocaleString()} ر). يرجى تعديل القيم.`
-          : `Total allocation (${draftAlloc.toLocaleString()} SAR) exceeds confirmed funding (${sourcesTotal.toLocaleString()} SAR). Adjust values.`,
+          ? `إجمالي التوزيع (${draftAlloc.toLocaleString()} \u20C1) يتجاوز التمويل المؤكد (${sourcesTotal.toLocaleString()} \u20C1). يرجى تعديل القيم.`
+          : `Total allocation (${draftAlloc.toLocaleString()} \u20C1) exceeds confirmed funding (${sourcesTotal.toLocaleString()} \u20C1). Adjust values.`,
       });
       setTimeout(() => setDistMsg(null), 5000);
       return;
@@ -495,10 +495,10 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
   );
 
   const statCards = [
-    { label: ar ? "إجمالي الميزانية" : "Total Budget",   value: totalBudget > 0 ? `${totalBudget.toLocaleString()} ${ar ? "ر" : "SAR"}` : "—",  color: "#4c8ef7" },
-    { label: ar ? "بنود معتمدة"      : "Approved Items",  value: `${approvedEntries.length} / ${entries.length}`,                                 color: "var(--k-teal)" },
-    { label: ar ? "المدفوع فعليًا"  : "Paid So Far",    value: `${totalSpent.toLocaleString()} ${ar ? "ر" : "SAR"}`,                             color: "#f39c12" },
-    { label: ar ? "المتبقي"         : "Remaining",      value: totalBudget > 0 ? `${remaining.toLocaleString()} ${ar ? "ر" : "SAR"}` : "—",      color: remaining >= 0 ? "#27ae60" : "#e74c3c" },
+    { label: ar ? "إجمالي الميزانية" : "Total Budget",   value: totalBudget > 0 ? `${totalBudget.toLocaleString()} \u20C1` : "—",  color: "#4c8ef7" },
+    { label: ar ? "بنود معتمدة"      : "Approved Items",  value: `${approvedEntries.length} / ${entries.length}`,                   color: "var(--k-teal)" },
+    { label: ar ? "المدفوع فعليًا"  : "Paid So Far",    value: `${totalSpent.toLocaleString()} \u20C1`,                             color: "#f39c12" },
+    { label: ar ? "المتبقي"         : "Remaining",      value: totalBudget > 0 ? `${remaining.toLocaleString()} \u20C1` : "—",      color: remaining >= 0 ? "#27ae60" : "#e74c3c" },
   ];
 
   // Derive group key and label for a given entry
@@ -604,7 +604,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
                     </span>
                     <span style={{ fontSize: "0.72rem", color: "var(--k-fg-muted)", whiteSpace: "nowrap" }}>{categoryLabel(entry.category)}</span>
                     <span style={{ fontSize: "0.88rem", fontWeight: 700, color: "var(--k-fg)", whiteSpace: "nowrap" }}>
-                      {totalVal.toLocaleString()} {ar ? "ر" : "SAR"}
+                      {totalVal.toLocaleString()} <span className="saudi-riyal-sign">{"\u20C1"}</span>
                     </span>
                     <button onClick={() => handleApproveEntry(entry)} disabled={approvingId === entry.id || rejectingId === entry.id}
                       style={{ ...btnBase, padding: "0.28rem 0.7rem", background: "rgba(39,174,96,0.12)", border: "1px solid rgba(39,174,96,0.35)", color: "#27ae60", fontSize: "0.76rem", opacity: approvingId === entry.id ? 0.6 : 1 }}>
@@ -679,7 +679,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
                       {src.sourceName}
                     </div>
                     <div style={{ fontSize: "0.95rem", fontWeight: 800, color: meta.color, fontFamily: "'KFUPM Display', sans-serif" }}>
-                      {amt.toLocaleString()} {ar ? "ريال" : "SAR"}
+                      {amt.toLocaleString()} <span className="saudi-riyal-sign">{"\u20C1"}</span>
                     </div>
                   </div>
                 );
@@ -690,7 +690,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
             <div style={{ display: "flex", gap: "1rem", alignItems: "center", fontSize: "0.8rem", color: "var(--k-fg-muted)", flexWrap: "wrap" }}>
               <span>
                 {ar ? "إجمالي التمويل:" : "Total funding:"}{" "}
-                <strong style={{ color: "#27ae60" }}>{sourcesTotal.toLocaleString()} {ar ? "ريال" : "SAR"}</strong>
+                <strong style={{ color: "#27ae60" }}>{sourcesTotal.toLocaleString()} <span className="saudi-riyal-sign">{"\u20C1"}</span></strong>
               </span>
             </div>
           </>
@@ -735,7 +735,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
                 <div key={s.label} style={{ background: "var(--k-bg)", borderRadius: "0.5rem", padding: "0.5rem 0.7rem" }}>
                   <div style={{ fontSize: "0.68rem", color: "var(--k-fg-faint)", marginBottom: "0.15rem" }}>{s.label}</div>
                   <div style={{ fontSize: "0.95rem", fontWeight: 800, color: s.color, fontFamily: "'KFUPM Display', sans-serif" }}>
-                    {s.value.toLocaleString()} <span style={{ fontSize: "0.7rem", fontWeight: 400 }}>{ar ? "ريال" : "SAR"}</span>
+                    {s.value.toLocaleString()} <span style={{ fontSize: "0.7rem", fontWeight: 400 }} className="saudi-riyal-sign">{"\u20C1"}</span>
                   </div>
                 </div>
               ))}
@@ -745,8 +745,8 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
             {(isOverAllocated || draftOver) && (
               <div style={{ background: "rgba(231,76,60,0.08)", border: "1px solid rgba(231,76,60,0.3)", borderRadius: "0.5rem", padding: "0.45rem 0.75rem", fontSize: "0.78rem", color: "#e74c3c", marginBottom: "0.75rem" }}>
                 ⚠ {ar
-                  ? `التوزيع (${(editingDist ? draftAllocated : totalAllocated).toLocaleString()} ر) يتجاوز التمويل المؤكد (${sourcesTotal.toLocaleString()} ر). يرجى تعديل القيم.`
-                  : `Allocation (${(editingDist ? draftAllocated : totalAllocated).toLocaleString()} SAR) exceeds confirmed funding (${sourcesTotal.toLocaleString()} SAR). Please adjust.`}
+                  ? `التوزيع (${(editingDist ? draftAllocated : totalAllocated).toLocaleString()} \u20C1) يتجاوز التمويل المؤكد (${sourcesTotal.toLocaleString()} \u20C1). يرجى تعديل القيم.`
+                  : `Allocation (${(editingDist ? draftAllocated : totalAllocated).toLocaleString()} \u20C1) exceeds confirmed funding (${sourcesTotal.toLocaleString()} \u20C1). Please adjust.`}
               </div>
             )}
 
@@ -754,8 +754,8 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
             {!isOverAllocated && !draftOver && sourcesTotal > 0 && distributions.length > 0 && !editingDist && unallocated > 0.01 && (
               <div style={{ fontSize: "0.75rem", color: "var(--k-fg-faint)", marginBottom: "0.55rem", fontStyle: "italic" }}>
                 {ar
-                  ? `${unallocated.toLocaleString()} ريال لم يُوزَّع بعد — يمكن تخصيصه لفئات إضافية.`
-                  : `${unallocated.toLocaleString()} SAR not yet allocated — it can be assigned to additional categories.`}
+                  ? `${unallocated.toLocaleString()} \u20C1 لم يُوزَّع بعد — يمكن تخصيصه لفئات إضافية.`
+                  : `${unallocated.toLocaleString()} \u20C1 not yet allocated — it can be assigned to additional categories.`}
               </div>
             )}
 
@@ -784,9 +784,9 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
                       return (
                         <tr key={cat} style={{ borderBottom: "1px solid var(--k-divider)" }}>
                           <td style={{ padding: "0.45rem 0.6rem", color: "var(--k-fg)", fontWeight: 600 }}>{categoryLabel(cat)}</td>
-                          <td style={{ padding: "0.45rem 0.6rem", color: "var(--k-fg-muted)" }}>{budget.toLocaleString()} {ar ? "ر" : "SAR"}</td>
-                          <td style={{ padding: "0.45rem 0.6rem", color: spent > 0 ? "#f39c12" : "var(--k-fg-faint)" }}>{spent.toLocaleString()} {ar ? "ر" : "SAR"}</td>
-                          <td style={{ padding: "0.45rem 0.6rem", fontWeight: 700, color: rem < 0 ? "#e74c3c" : "#27ae60" }}>{rem.toLocaleString()} {ar ? "ر" : "SAR"}</td>
+                          <td style={{ padding: "0.45rem 0.6rem", color: "var(--k-fg-muted)" }}>{budget.toLocaleString()} <span className="saudi-riyal-sign">{"\u20C1"}</span></td>
+                          <td style={{ padding: "0.45rem 0.6rem", color: spent > 0 ? "#f39c12" : "var(--k-fg-faint)" }}>{spent.toLocaleString()} <span className="saudi-riyal-sign">{"\u20C1"}</span></td>
+                          <td style={{ padding: "0.45rem 0.6rem", fontWeight: 700, color: rem < 0 ? "#e74c3c" : "#27ae60" }}>{rem.toLocaleString()} <span className="saudi-riyal-sign">{"\u20C1"}</span></td>
                         </tr>
                       );
                     })}
@@ -1004,8 +1004,8 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
                       <td style={{ padding: "0.7rem 0.85rem", fontSize: "0.88rem", color: "var(--k-fg)", fontWeight: 600, maxWidth: 160 }}>{entry.itemName}</td>
                       <td style={{ padding: "0.7rem 0.85rem", fontSize: "0.82rem", color: "var(--k-fg-muted)", whiteSpace: "nowrap" }}>{categoryLabel(entry.category)}</td>
                       <td style={{ padding: "0.7rem 0.85rem", fontSize: "0.82rem", color: "var(--k-fg-muted)", whiteSpace: "nowrap" }}>{entry.quantity}</td>
-                      <td style={{ padding: "0.7rem 0.85rem", fontSize: "0.85rem", color: "var(--k-fg)", whiteSpace: "nowrap" }}>{costDisplay.toLocaleString()} {ar ? "ر" : "SAR"}</td>
-                      <td style={{ padding: "0.7rem 0.85rem", fontSize: "0.88rem", color: "var(--k-fg)", whiteSpace: "nowrap", fontWeight: 700 }}>{totalDisplay.toLocaleString()} {ar ? "ر" : "SAR"}</td>
+                      <td style={{ padding: "0.7rem 0.85rem", fontSize: "0.85rem", color: "var(--k-fg)", whiteSpace: "nowrap" }}>{costDisplay.toLocaleString()} <span className="saudi-riyal-sign">{"\u20C1"}</span></td>
+                      <td style={{ padding: "0.7rem 0.85rem", fontSize: "0.88rem", color: "var(--k-fg)", whiteSpace: "nowrap", fontWeight: 700 }}>{totalDisplay.toLocaleString()} <span className="saudi-riyal-sign">{"\u20C1"}</span></td>
                       <td style={{ padding: "0.7rem 0.85rem", whiteSpace: "nowrap" }}>
                         <span style={{ fontSize: "0.7rem", fontWeight: 600, padding: "0.18rem 0.5rem", borderRadius: "999px", background: pt.bg, color: pt.color }}>
                           {ar ? pt.ar : pt.en}
@@ -1091,13 +1091,13 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
                 <input style={input} type="number" min="1" value={form.quantity} onChange={e => setForm(f => ({ ...f, quantity: e.target.value }))} placeholder="1" />
               </div>
               <div>
-                <label style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--k-fg-muted)", display: "block", marginBottom: "0.35rem" }}>{ar ? "التكلفة للوحدة (ريال) *" : "Cost per Unit (SAR) *"}</label>
+                <label style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--k-fg-muted)", display: "block", marginBottom: "0.35rem" }}>{ar ? "التكلفة للوحدة *" : "Cost per Unit *"} (<span className="saudi-riyal-sign">{"\u20C1"}</span>)</label>
                 <input style={input} type="number" min="0" value={form.cost} onChange={e => setForm(f => ({ ...f, cost: e.target.value }))} placeholder="500" />
               </div>
               <div>
                 <label style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--k-fg-muted)", display: "block", marginBottom: "0.35rem" }}>{ar ? "الإجمالي (محسوب)" : "Total (auto)"}</label>
                 <div style={{ ...input, background: "var(--k-bg-2)", display: "flex", alignItems: "center", color: "var(--k-teal)", fontWeight: 700 }}>
-                  {liveTotal.toLocaleString()} {ar ? "ريال" : "SAR"}
+                  {liveTotal.toLocaleString()} <span className="saudi-riyal-sign">{"\u20C1"}</span>
                 </div>
               </div>
             </div>
