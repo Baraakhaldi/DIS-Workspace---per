@@ -326,6 +326,49 @@ export const insertInitiativeAlertSchema = createInsertSchema(initiativeAlertsTa
 export type InsertInitiativeAlert = z.infer<typeof insertInitiativeAlertSchema>;
 export type InitiativeAlert = typeof initiativeAlertsTable.$inferSelect;
 
+export const initiativeDeliverablesTable = pgTable("initiative_deliverables", {
+  id: serial("id").primaryKey(),
+  dashboardId: integer("dashboard_id").references(() => initiativeDashboardsTable.id, { onDelete: "cascade" }).notNull(),
+  titleAr: text("title_ar").notNull(),
+  titleEn: text("title_en").notNull().default(""),
+  description: text("description").notNull().default(""),
+  outputType: text("output_type").notNull().default("file"),
+  deadline: text("deadline"),
+  eventStage: text("event_stage").notNull().default("before_event"),
+  templateUrl: text("template_url"),
+  order: integer("order").notNull().default(0),
+  createdByAdminId: integer("created_by_admin_id").references(() => usersTable.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertInitiativeDeliverableSchema = createInsertSchema(initiativeDeliverablesTable).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertInitiativeDeliverable = z.infer<typeof insertInitiativeDeliverableSchema>;
+export type InitiativeDeliverable = typeof initiativeDeliverablesTable.$inferSelect;
+
+export const initiativeDeliverableSubmissionsTable = pgTable("initiative_deliverable_submissions", {
+  id: serial("id").primaryKey(),
+  deliverableId: integer("deliverable_id").references(() => initiativeDeliverablesTable.id, { onDelete: "cascade" }).notNull(),
+  dashboardId: integer("dashboard_id").references(() => initiativeDashboardsTable.id, { onDelete: "cascade" }).notNull(),
+  status: text("status").notNull().default("pending"),
+  submittedText: text("submitted_text"),
+  submittedFileUrl: text("submitted_file_url"),
+  submittedLinkUrl: text("submitted_link_url"),
+  submittedNote: text("submitted_note"),
+  reviewNote: text("review_note"),
+  submittedAt: timestamp("submitted_at"),
+  reviewedAt: timestamp("reviewed_at"),
+  reviewedByAdminId: integer("reviewed_by_admin_id").references(() => usersTable.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (t) => [
+  unique("deliverable_submission_uniq").on(t.deliverableId, t.dashboardId),
+]);
+
+export const insertInitiativeDeliverableSubmissionSchema = createInsertSchema(initiativeDeliverableSubmissionsTable).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertInitiativeDeliverableSubmission = z.infer<typeof insertInitiativeDeliverableSubmissionSchema>;
+export type InitiativeDeliverableSubmission = typeof initiativeDeliverableSubmissionsTable.$inferSelect;
+
 export const adminAuditLogsTable = pgTable("admin_audit_logs", {
   id: serial("id").primaryKey(),
   actorAdminId: integer("actor_admin_id").references(() => usersTable.id, { onDelete: "set null" }),

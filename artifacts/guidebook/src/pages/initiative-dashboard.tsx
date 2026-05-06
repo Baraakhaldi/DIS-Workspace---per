@@ -13,6 +13,7 @@ import TeamSection from "./initiative-dashboard/team";
 import LogsSection from "./initiative-dashboard/logs";
 import ChatSection from "./initiative-dashboard/chat";
 import ResourcesSection from "./initiative-dashboard/resources";
+import DeliverablesSection from "./initiative-dashboard/deliverables";
 import AdminSection from "./initiative-dashboard/admin";
 
 const INITIATIVE_TYPES = [
@@ -42,16 +43,17 @@ const TRACKS = [
 ];
 
 const BASE_NAV_LINKS = [
-  { key: "overview",  ar: "نظرة عامة",   en: "Overview",  path: "" },
-  { key: "timeline",  ar: "الجدول الزمني", en: "Timeline", path: "/timeline" },
-  { key: "tracks",    ar: "المسارات",     en: "Tracks",    path: "/tracks" },
-  { key: "finance",   ar: "المالية",      en: "Finance",   path: "/finance" },
-  { key: "team",      ar: "الفريق",       en: "Team",      path: "/team" },
-  { key: "logs",      ar: "السجلات",      en: "Logs",      path: "/logs" },
-  { key: "chat",      ar: "المحادثة",     en: "Chat",      path: "/chat" },
-  { key: "resources", ar: "المكتبة",      en: "Resources", path: "/resources" },
+  { key: "overview",      ar: "نظرة عامة",         en: "Overview",     path: "" },
+  { key: "timeline",      ar: "الجدول الزمني",       en: "Timeline",     path: "/timeline" },
+  { key: "tracks",        ar: "المسارات",            en: "Tracks",       path: "/tracks" },
+  { key: "finance",       ar: "المالية",             en: "Finance",      path: "/finance" },
+  { key: "team",          ar: "الفريق",              en: "Team",         path: "/team" },
+  { key: "logs",          ar: "السجلات",             en: "Logs",         path: "/logs" },
+  { key: "chat",          ar: "المحادثة",            en: "Chat",         path: "/chat" },
+  { key: "resources",     ar: "المكتبة",             en: "Resources",    path: "/resources" },
 ];
 
+const DELIVERABLES_NAV_LINK = { key: "deliverables", ar: "المتطلبات الإلزامية", en: "Deliverables", path: "/deliverables" };
 const ADMIN_NAV_LINK = { key: "admin", ar: "قسم الإدارة", en: "Admin Section", path: "/admin" };
 
 export default function InitiativeDashboardPage() {
@@ -61,7 +63,14 @@ export default function InitiativeDashboardPage() {
   const { dir, lang } = useLanguage();
 
   const isAdmin = ["admin", "super_admin"].includes(getAdminRole());
-  const navLinks = isAdmin ? [...BASE_NAV_LINKS, ADMIN_NAV_LINK] : BASE_NAV_LINKS;
+
+  function buildNavLinks(userRole?: string) {
+    const isLeader = isAdmin || userRole === "leader";
+    const links = [...BASE_NAV_LINKS];
+    if (isLeader) links.push(DELIVERABLES_NAV_LINK);
+    if (isAdmin) links.push(ADMIN_NAV_LINK);
+    return links;
+  }
 
   const [userSession, setUserSession] = useState<UserSession | null>(() => getUserSession());
 
@@ -76,6 +85,8 @@ export default function InitiativeDashboardPage() {
   const [error, setError] = useState<"forbidden" | "not_found" | null>(null);
   const [activeSection, setActiveSection] = useState("overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const navLinks = buildNavLinks(dashboard?.userRole);
 
   const [wizardType, setWizardType] = useState("");
   const [wizardTracks, setWizardTracks] = useState<string[]>([]);
@@ -489,6 +500,14 @@ export default function InitiativeDashboardPage() {
             <ResourcesSection
               dashboard={dashboard}
               isAdmin={isAdmin}
+            />
+          )}
+
+          {activeSection === "deliverables" && (isAdmin || dashboard.userRole === "leader") && (
+            <DeliverablesSection
+              dashboard={dashboard}
+              isAdmin={isAdmin}
+              userRole={dashboard.userRole}
             />
           )}
 

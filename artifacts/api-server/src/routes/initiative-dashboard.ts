@@ -16,6 +16,8 @@ import {
   initiativeAlertsTable,
   initiativeBudgetSourcesTable,
   initiativeBudgetDistributionsTable,
+  initiativeDeliverablesTable,
+  initiativeDeliverableSubmissionsTable,
   usersTable,
 } from "@workspace/db";
 import { eq, and, inArray, asc, desc, sql, lt, gte, lte, isNull, or } from "drizzle-orm";
@@ -3135,6 +3137,418 @@ router.post("/initiative-dashboard/:dashboardId/resources", async (req: AuthedRe
     res.status(201).json({ ...inserted, createdAt: inserted.createdAt.toISOString() });
   } catch (e) {
     req.log.error({ err: e }, "[POST initiative-dashboard resources]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// ──────────────────────────────────────────────────────────────────────────────
+// DELIVERABLES
+// ──────────────────────────────────────────────────────────────────────────────
+
+function computeDeliverableStatus(
+  submission: typeof initiativeDeliverableSubmissionsTable.$inferSelect | null | undefined,
+  deadline: string | null | undefined,
+): string {
+  const base = submission?.status ?? "pending";
+  if ((base === "pending") && deadline) {
+    const dl = new Date(deadline);
+    if (!isNaN(dl.getTime()) && dl < new Date()) return "overdue";
+  }
+  return base;
+}
+
+function deliverableRow(d: typeof initiativeDeliverablesTable.$inferSelect) {
+  return {
+    id: d.id,
+    dashboardId: d.dashboardId,
+    titleAr: d.titleAr,
+    titleEn: d.titleEn,
+    description: d.description,
+    outputType: d.outputType,
+    deadline: d.deadline,
+    eventStage: d.eventStage,
+    templateUrl: d.templateUrl,
+    order: d.order,
+    createdByAdminId: d.createdByAdminId,
+    createdAt: d.createdAt.toISOString(),
+    updatedAt: d.updatedAt.toISOString(),
+  };
+}
+
+function submissionRow(s: typeof initiativeDeliverableSubmissionsTable.$inferSelect, deadline?: string | null) {
+  return {
+    id: s.id,
+    deliverableId: s.deliverableId,
+    dashboardId: s.dashboardId,
+    status: computeDeliverableStatus(s, deadline),
+    submittedText: s.submittedText,
+    submittedFileUrl: s.submittedFileUrl,
+    submittedLinkUrl: s.submittedLinkUrl,
+    submittedNote: s.submittedNote,
+    reviewNote: s.reviewNote,
+    submittedAt: s.submittedAt?.toISOString() ?? null,
+    reviewedAt: s.reviewedAt?.toISOString() ?? null,
+    reviewedByAdminId: s.reviewedByAdminId,
+    createdAt: s.createdAt.toISOString(),
+    updatedAt: s.updatedAt.toISOString(),
+  };
+}
+
+// GET /initiative-dashboard/:dashboardId/deliverables — leader + admin
+router.get("/initiative-dashboard/:dashboardId/deliverables", async (req: AuthedRequest, res: Response) => {
+  const dashboardId = Number(req.params.dashboardId);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0) { res.status(400).json({ error: "Invalid dashboardId" }); return; }
+
+  const token = req.headers["x-user-token"];
+  const adminToken = req.headers["x-admin-token"];
+  const session = lookupUserSession(token);
+  const adminSession = lookupAdminSession(adminToken);
+  const isAdminAccess = !!(adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin"));
+
+  if (!session && !isAdminAccess) { res.status(401).json({ error: "Unauthorized" }); return; }
+
+  // Non-admin users must be leader
+  if (!isAdminAccess && session) {
+    const dashRows = await db.select({ initiativeId: initiativeDashboardsTable.initiativeId })
+      .from(initiativeDashboardsTable).where(eq(initiativeDashboardsTable.id, dashboardId)).limit(1);
+    if (!dashRows[0]) { res.status(404).json({ error: "Dashboard not found" }); return; }
+    const initiative = await db.select({ userId: initiativesTable.userId })
+      .from(initiativesTable).where(eq(initiativesTable.id, dashRows[0].initiativeId)).limit(1);
+    const isSubmitter = initiative[0]?.userId === session.userId;
+    const memberRows = await db.select().from(initiativeMembersTable).where(
+      and(eq(initiativeMembersTable.dashboardId, dashboardId), eq(initiativeMembersTable.userId, session.userId))
+    ).limit(1);
+    const memberRole = memberRows[0]?.role ?? null;
+    const isLeader = isSubmitter || memberRole === "leader";
+    if (!isLeader) { res.status(403).json({ error: "Only initiative leaders can view deliverables" }); return; }
+  }
+
+  try {
+    const deliverables = await db.select().from(initiativeDeliverablesTable)
+      .where(eq(initiativeDeliverablesTable.dashboardId, dashboardId))
+      .orderBy(asc(initiativeDeliverablesTable.order), asc(initiativeDeliverablesTable.createdAt));
+
+    const deliverableIds = deliverables.map(d => d.id);
+    const submissions = deliverableIds.length > 0
+      ? await db.select().from(initiativeDeliverableSubmissionsTable)
+          .where(and(
+            inArray(initiativeDeliverableSubmissionsTable.deliverableId, deliverableIds),
+            eq(initiativeDeliverableSubmissionsTable.dashboardId, dashboardId),
+          ))
+      : [];
+
+    const subMap = new Map(submissions.map(s => [s.deliverableId, s]));
+
+    const result = deliverables.map(d => ({
+      ...deliverableRow(d),
+      submission: subMap.has(d.id) ? submissionRow(subMap.get(d.id)!, d.deadline) : null,
+    }));
+
+    res.json(result);
+  } catch (e) {
+    req.log.error({ err: e }, "[GET initiative-dashboard deliverables]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// POST /admin/initiative-dashboards/:id/deliverables — admin creates a deliverable
+router.post("/admin/initiative-dashboards/:id/deliverables", async (req: AuthedRequest, res: Response) => {
+  const dashboardId = Number(req.params.id);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const adminToken = req.headers["x-admin-token"];
+  const adminSession = lookupAdminSession(adminToken);
+  if (!adminSession || (adminSession.role !== "admin" && adminSession.role !== "super_admin")) {
+    res.status(403).json({ error: "Admin access required" }); return;
+  }
+
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const { titleAr, titleEn, description, outputType, deadline, eventStage, templateUrl, order } = body;
+
+  if (typeof titleAr !== "string" || !titleAr.trim()) { res.status(400).json({ error: "titleAr required" }); return; }
+
+  const allowedOutputTypes = new Set(["file", "link", "text", "image", "document", "other"]);
+  const ot = typeof outputType === "string" ? outputType : "file";
+  if (!allowedOutputTypes.has(ot)) { res.status(400).json({ error: "Invalid outputType" }); return; }
+
+  const allowedStages = new Set(["before_event", "during_event", "after_event"]);
+  const es = typeof eventStage === "string" ? eventStage : "before_event";
+  if (!allowedStages.has(es)) { res.status(400).json({ error: "Invalid eventStage" }); return; }
+
+  try {
+    const dashRows = await db.select({ id: initiativeDashboardsTable.id })
+      .from(initiativeDashboardsTable).where(eq(initiativeDashboardsTable.id, dashboardId)).limit(1);
+    if (!dashRows[0]) { res.status(404).json({ error: "Dashboard not found" }); return; }
+
+    const [inserted] = await db.insert(initiativeDeliverablesTable).values({
+      dashboardId,
+      titleAr: titleAr.trim(),
+      titleEn: typeof titleEn === "string" ? titleEn.trim() : "",
+      description: typeof description === "string" ? description.trim() : "",
+      outputType: ot,
+      deadline: typeof deadline === "string" && deadline.trim() ? deadline.trim() : null,
+      eventStage: es,
+      templateUrl: typeof templateUrl === "string" && templateUrl.trim() ? templateUrl.trim() : null,
+      order: typeof order === "number" ? order : 0,
+      createdByAdminId: adminSession.userId ?? null,
+    }).returning();
+
+    await db.insert(initiativeLogsTable).values({
+      dashboardId,
+      actorUserId: null,
+      action: "deliverable_created",
+      category: "admin",
+      detail: JSON.stringify({ titleAr: inserted.titleAr, eventStage: inserted.eventStage }),
+    });
+
+    res.status(201).json({ ...deliverableRow(inserted), submission: null });
+  } catch (e) {
+    req.log.error({ err: e }, "[POST admin initiative-dashboards deliverables]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// PATCH /admin/initiative-dashboards/:id/deliverables/:deliverableId — admin updates a deliverable
+router.patch("/admin/initiative-dashboards/:id/deliverables/:deliverableId", async (req: AuthedRequest, res: Response) => {
+  const dashboardId = Number(req.params.id);
+  const deliverableId = Number(req.params.deliverableId);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0 || !Number.isInteger(deliverableId) || deliverableId <= 0) {
+    res.status(400).json({ error: "Invalid id" }); return;
+  }
+
+  const adminToken = req.headers["x-admin-token"];
+  const adminSession = lookupAdminSession(adminToken);
+  if (!adminSession || (adminSession.role !== "admin" && adminSession.role !== "super_admin")) {
+    res.status(403).json({ error: "Admin access required" }); return;
+  }
+
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const updates: Record<string, unknown> = { updatedAt: new Date() };
+
+  if (typeof body.titleAr === "string" && body.titleAr.trim()) updates.titleAr = body.titleAr.trim();
+  if (typeof body.titleEn === "string") updates.titleEn = body.titleEn.trim();
+  if (typeof body.description === "string") updates.description = body.description.trim();
+  if (typeof body.outputType === "string") {
+    const allowedOutputTypes = new Set(["file", "link", "text", "image", "document", "other"]);
+    if (!allowedOutputTypes.has(body.outputType)) { res.status(400).json({ error: "Invalid outputType" }); return; }
+    updates.outputType = body.outputType;
+  }
+  if (body.deadline !== undefined) updates.deadline = typeof body.deadline === "string" && body.deadline.trim() ? body.deadline.trim() : null;
+  if (typeof body.eventStage === "string") {
+    const allowedStages = new Set(["before_event", "during_event", "after_event"]);
+    if (!allowedStages.has(body.eventStage)) { res.status(400).json({ error: "Invalid eventStage" }); return; }
+    updates.eventStage = body.eventStage;
+  }
+  if (body.templateUrl !== undefined) updates.templateUrl = typeof body.templateUrl === "string" && body.templateUrl.trim() ? body.templateUrl.trim() : null;
+  if (typeof body.order === "number") updates.order = body.order;
+
+  try {
+    const existing = await db.select().from(initiativeDeliverablesTable)
+      .where(and(eq(initiativeDeliverablesTable.id, deliverableId), eq(initiativeDeliverablesTable.dashboardId, dashboardId)))
+      .limit(1);
+    if (!existing[0]) { res.status(404).json({ error: "Deliverable not found" }); return; }
+
+    const [updated] = await db.update(initiativeDeliverablesTable)
+      .set(updates).where(eq(initiativeDeliverablesTable.id, deliverableId)).returning();
+
+    res.json(deliverableRow(updated));
+  } catch (e) {
+    req.log.error({ err: e }, "[PATCH admin initiative-dashboards deliverables]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// DELETE /admin/initiative-dashboards/:id/deliverables/:deliverableId — admin deletes a deliverable
+router.delete("/admin/initiative-dashboards/:id/deliverables/:deliverableId", async (req: AuthedRequest, res: Response) => {
+  const dashboardId = Number(req.params.id);
+  const deliverableId = Number(req.params.deliverableId);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0 || !Number.isInteger(deliverableId) || deliverableId <= 0) {
+    res.status(400).json({ error: "Invalid id" }); return;
+  }
+
+  const adminToken = req.headers["x-admin-token"];
+  const adminSession = lookupAdminSession(adminToken);
+  if (!adminSession || (adminSession.role !== "admin" && adminSession.role !== "super_admin")) {
+    res.status(403).json({ error: "Admin access required" }); return;
+  }
+
+  try {
+    const existing = await db.select().from(initiativeDeliverablesTable)
+      .where(and(eq(initiativeDeliverablesTable.id, deliverableId), eq(initiativeDeliverablesTable.dashboardId, dashboardId)))
+      .limit(1);
+    if (!existing[0]) { res.status(404).json({ error: "Deliverable not found" }); return; }
+
+    await db.delete(initiativeDeliverablesTable).where(eq(initiativeDeliverablesTable.id, deliverableId));
+
+    await db.insert(initiativeLogsTable).values({
+      dashboardId,
+      actorUserId: null,
+      action: "deliverable_deleted",
+      category: "admin",
+      detail: JSON.stringify({ titleAr: existing[0].titleAr }),
+    });
+
+    res.json({ ok: true });
+  } catch (e) {
+    req.log.error({ err: e }, "[DELETE admin initiative-dashboards deliverables]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// POST /initiative-dashboard/:dashboardId/deliverables/:deliverableId/submit — leader submits
+router.post("/initiative-dashboard/:dashboardId/deliverables/:deliverableId/submit", async (req: AuthedRequest, res: Response) => {
+  const dashboardId = Number(req.params.dashboardId);
+  const deliverableId = Number(req.params.deliverableId);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0 || !Number.isInteger(deliverableId) || deliverableId <= 0) {
+    res.status(400).json({ error: "Invalid id" }); return;
+  }
+
+  const token = req.headers["x-user-token"];
+  const adminToken = req.headers["x-admin-token"];
+  const session = lookupUserSession(token);
+  const adminSession = lookupAdminSession(adminToken);
+  const isAdminAccess = !!(adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin"));
+
+  if (!session && !isAdminAccess) { res.status(401).json({ error: "Unauthorized" }); return; }
+
+  // Verify requester is leader
+  if (!isAdminAccess && session) {
+    const dashRows = await db.select({ initiativeId: initiativeDashboardsTable.initiativeId })
+      .from(initiativeDashboardsTable).where(eq(initiativeDashboardsTable.id, dashboardId)).limit(1);
+    if (!dashRows[0]) { res.status(404).json({ error: "Dashboard not found" }); return; }
+    const initiative = await db.select({ userId: initiativesTable.userId })
+      .from(initiativesTable).where(eq(initiativesTable.id, dashRows[0].initiativeId)).limit(1);
+    const isSubmitter = initiative[0]?.userId === session.userId;
+    const memberRows = await db.select().from(initiativeMembersTable).where(
+      and(eq(initiativeMembersTable.dashboardId, dashboardId), eq(initiativeMembersTable.userId, session.userId))
+    ).limit(1);
+    const memberRole = memberRows[0]?.role ?? null;
+    const isLeader = isSubmitter || memberRole === "leader";
+    if (!isLeader) { res.status(403).json({ error: "Only initiative leaders can submit deliverables" }); return; }
+  }
+
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const { submittedText, submittedFileUrl, submittedLinkUrl, submittedNote } = body;
+
+  try {
+    const deliverable = await db.select().from(initiativeDeliverablesTable)
+      .where(and(eq(initiativeDeliverablesTable.id, deliverableId), eq(initiativeDeliverablesTable.dashboardId, dashboardId)))
+      .limit(1);
+    if (!deliverable[0]) { res.status(404).json({ error: "Deliverable not found" }); return; }
+
+    const existing = await db.select().from(initiativeDeliverableSubmissionsTable)
+      .where(and(
+        eq(initiativeDeliverableSubmissionsTable.deliverableId, deliverableId),
+        eq(initiativeDeliverableSubmissionsTable.dashboardId, dashboardId),
+      )).limit(1);
+
+    const now = new Date();
+    let result: typeof initiativeDeliverableSubmissionsTable.$inferSelect;
+
+    if (existing[0]) {
+      const [updated] = await db.update(initiativeDeliverableSubmissionsTable)
+        .set({
+          status: "submitted",
+          submittedText: typeof submittedText === "string" ? submittedText.trim() || null : null,
+          submittedFileUrl: typeof submittedFileUrl === "string" ? submittedFileUrl.trim() || null : null,
+          submittedLinkUrl: typeof submittedLinkUrl === "string" ? submittedLinkUrl.trim() || null : null,
+          submittedNote: typeof submittedNote === "string" ? submittedNote.trim() || null : null,
+          submittedAt: now,
+          updatedAt: now,
+        })
+        .where(eq(initiativeDeliverableSubmissionsTable.id, existing[0].id))
+        .returning();
+      result = updated;
+    } else {
+      const [inserted] = await db.insert(initiativeDeliverableSubmissionsTable).values({
+        deliverableId,
+        dashboardId,
+        status: "submitted",
+        submittedText: typeof submittedText === "string" ? submittedText.trim() || null : null,
+        submittedFileUrl: typeof submittedFileUrl === "string" ? submittedFileUrl.trim() || null : null,
+        submittedLinkUrl: typeof submittedLinkUrl === "string" ? submittedLinkUrl.trim() || null : null,
+        submittedNote: typeof submittedNote === "string" ? submittedNote.trim() || null : null,
+        submittedAt: now,
+      }).returning();
+      result = inserted;
+    }
+
+    await db.insert(initiativeLogsTable).values({
+      dashboardId,
+      actorUserId: session?.userId ?? null,
+      action: "deliverable_submitted",
+      category: "global",
+      detail: JSON.stringify({ titleAr: deliverable[0].titleAr }),
+    });
+
+    res.status(201).json(submissionRow(result, deliverable[0].deadline));
+  } catch (e) {
+    req.log.error({ err: e }, "[POST initiative-dashboard deliverables submit]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// PATCH /admin/initiative-dashboards/:id/deliverable-submissions/:submissionId — admin reviews
+router.patch("/admin/initiative-dashboards/:id/deliverable-submissions/:submissionId", async (req: AuthedRequest, res: Response) => {
+  const dashboardId = Number(req.params.id);
+  const submissionId = Number(req.params.submissionId);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0 || !Number.isInteger(submissionId) || submissionId <= 0) {
+    res.status(400).json({ error: "Invalid id" }); return;
+  }
+
+  const adminToken = req.headers["x-admin-token"];
+  const adminSession = lookupAdminSession(adminToken);
+  if (!adminSession || (adminSession.role !== "admin" && adminSession.role !== "super_admin")) {
+    res.status(403).json({ error: "Admin access required" }); return;
+  }
+
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const { action, reviewNote } = body;
+  const allowedActions = new Set(["approve", "reject", "revision"]);
+  if (typeof action !== "string" || !allowedActions.has(action)) {
+    res.status(400).json({ error: "action must be approve|reject|revision" }); return;
+  }
+  if ((action === "reject" || action === "revision") && (typeof reviewNote !== "string" || !reviewNote.trim())) {
+    res.status(400).json({ error: "reviewNote required for reject/revision" }); return;
+  }
+
+  try {
+    const existing = await db.select().from(initiativeDeliverableSubmissionsTable)
+      .where(and(
+        eq(initiativeDeliverableSubmissionsTable.id, submissionId),
+        eq(initiativeDeliverableSubmissionsTable.dashboardId, dashboardId),
+      )).limit(1);
+    if (!existing[0]) { res.status(404).json({ error: "Submission not found" }); return; }
+
+    const statusMap: Record<string, string> = { approve: "approved", reject: "rejected", revision: "needs_revision" };
+    const newStatus = statusMap[action]!;
+    const now = new Date();
+
+    const [updated] = await db.update(initiativeDeliverableSubmissionsTable)
+      .set({
+        status: newStatus,
+        reviewNote: typeof reviewNote === "string" ? reviewNote.trim() || null : null,
+        reviewedAt: now,
+        reviewedByAdminId: adminSession.userId ?? null,
+        updatedAt: now,
+      })
+      .where(eq(initiativeDeliverableSubmissionsTable.id, submissionId))
+      .returning();
+
+    const deliverable = await db.select({ titleAr: initiativeDeliverablesTable.titleAr, deadline: initiativeDeliverablesTable.deadline })
+      .from(initiativeDeliverablesTable).where(eq(initiativeDeliverablesTable.id, existing[0].deliverableId)).limit(1);
+
+    await db.insert(initiativeLogsTable).values({
+      dashboardId,
+      actorUserId: null,
+      action: `deliverable_${action}d`,
+      category: "admin",
+      detail: JSON.stringify({ titleAr: deliverable[0]?.titleAr, reviewNote: updated.reviewNote }),
+    });
+
+    res.json(submissionRow(updated, deliverable[0]?.deadline));
+  } catch (e) {
+    req.log.error({ err: e }, "[PATCH admin initiative-dashboards deliverable-submissions]");
     res.status(500).json({ error: "Internal server error" });
   }
 });

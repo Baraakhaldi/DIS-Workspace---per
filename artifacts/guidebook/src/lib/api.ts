@@ -1538,3 +1538,120 @@ export async function fetchTimelineSnapshot(dashboardId: number): Promise<ApiTim
     headers: { "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
   }));
 }
+
+export interface ApiDeliverableSubmission {
+  id: number;
+  deliverableId: number;
+  dashboardId: number;
+  status: string;
+  submittedText: string | null;
+  submittedFileUrl: string | null;
+  submittedLinkUrl: string | null;
+  submittedNote: string | null;
+  reviewNote: string | null;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+  reviewedByAdminId: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ApiDeliverable {
+  id: number;
+  dashboardId: number;
+  titleAr: string;
+  titleEn: string;
+  description: string;
+  outputType: string;
+  deadline: string | null;
+  eventStage: string;
+  templateUrl: string | null;
+  order: number;
+  createdByAdminId: number | null;
+  createdAt: string;
+  updatedAt: string;
+  submission?: ApiDeliverableSubmission | null;
+}
+
+export async function fetchDeliverables(dashboardId: number): Promise<ApiDeliverable[]> {
+  return json<ApiDeliverable[]>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/deliverables`, {
+      headers: { "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
+    }),
+  );
+}
+
+export async function adminCreateDeliverable(dashboardId: number, payload: {
+  titleAr: string;
+  titleEn?: string;
+  description?: string;
+  outputType?: string;
+  deadline?: string | null;
+  eventStage?: string;
+  templateUrl?: string | null;
+  order?: number;
+}): Promise<ApiDeliverable> {
+  return json<ApiDeliverable>(
+    await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/deliverables`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export async function adminUpdateDeliverable(dashboardId: number, deliverableId: number, payload: Partial<{
+  titleAr: string;
+  titleEn: string;
+  description: string;
+  outputType: string;
+  deadline: string | null;
+  eventStage: string;
+  templateUrl: string | null;
+  order: number;
+}>): Promise<ApiDeliverable> {
+  return json<ApiDeliverable>(
+    await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/deliverables/${deliverableId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export async function adminDeleteDeliverable(dashboardId: number, deliverableId: number): Promise<void> {
+  await json<{ ok: boolean }>(
+    await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/deliverables/${deliverableId}`, {
+      method: "DELETE",
+      headers: { "x-admin-token": getAdminToken() },
+    }),
+  );
+}
+
+export async function submitDeliverable(dashboardId: number, deliverableId: number, payload: {
+  submittedText?: string;
+  submittedFileUrl?: string;
+  submittedLinkUrl?: string;
+  submittedNote?: string;
+}): Promise<ApiDeliverableSubmission> {
+  return json<ApiDeliverableSubmission>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/deliverables/${deliverableId}/submit`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export async function adminReviewDeliverable(dashboardId: number, deliverableId: number, submissionId: number, payload: {
+  action: "approve" | "reject" | "revision";
+  reviewNote?: string;
+}): Promise<ApiDeliverableSubmission> {
+  return json<ApiDeliverableSubmission>(
+    await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/deliverable-submissions/${submissionId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+      body: JSON.stringify({ ...payload, deliverableId }),
+    }),
+  );
+}
