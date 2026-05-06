@@ -67,6 +67,12 @@
 .saudi-riyal-sign {
   font-family: "Saudi Riyal", inherit;
   font-style: normal;
+  font-size: 1.25em;
+  line-height: 1;
+  display: inline-block;
+  vertical-align: middle;
+  position: relative;
+  top: -0.05em;
 }
 
 @import "tailwindcss";
