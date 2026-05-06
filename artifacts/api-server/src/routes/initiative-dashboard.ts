@@ -72,6 +72,7 @@ function dashboardRow(d: typeof initiativeDashboardsTable.$inferSelect) {
     adminNotes: d.adminNotes ?? "",
     reviewedAt: d.reviewedAt ?? null,
     eventLifecycle: d.eventLifecycle ?? "before_event",
+    financeSheetUrl: d.financeSheetUrl ?? null,
     createdAt: d.createdAt.toISOString(),
   };
 }
@@ -3455,6 +3456,37 @@ router.patch("/admin/initiative-dashboards/:dashboardId/deliverables/:deliverabl
     res.json(submissionRow(updated, deliverable[0]?.deadline));
   } catch (e) {
     req.log.error({ err: e }, "[PATCH admin initiative-dashboards deliverables review]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// ─── Finance Sheet URL (admin only) ─────────────────────────────────────────
+
+router.patch("/admin/initiative-dashboards/:id/finance-sheet", requireRole("super_admin", "admin"), async (req, res) => {
+  const dashboardId = Number(req.params.id);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const { url } = (req.body ?? {}) as { url?: unknown };
+  const urlStr = url === null || url === "" ? null : (typeof url === "string" ? url.trim() : null);
+
+  try {
+    const [updated] = await db.update(initiativeDashboardsTable)
+      .set({ financeSheetUrl: urlStr })
+      .where(eq(initiativeDashboardsTable.id, dashboardId))
+      .returning();
+    if (!updated) { res.status(404).json({ error: "Dashboard not found" }); return; }
+
+    await db.insert(initiativeLogsTable).values({
+      dashboardId,
+      actorUserId: req.adminUser?.userId ?? null,
+      action: "admin_finance_sheet_url_set",
+      category: "admin",
+      detail: JSON.stringify({ url: urlStr }),
+    });
+
+    res.json({ financeSheetUrl: updated.financeSheetUrl ?? null });
+  } catch (e) {
+    req.log.error({ err: e }, "[PATCH admin initiative-dashboards finance-sheet]");
     res.status(500).json({ error: "Internal server error" });
   }
 });
