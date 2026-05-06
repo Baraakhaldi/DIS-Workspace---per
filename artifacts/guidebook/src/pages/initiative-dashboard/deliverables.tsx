@@ -334,7 +334,7 @@ function DeliverableCard({
   onSubUpdated: (deliverableId: number, sub: ApiDeliverableSubmission) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const status = (item.submission?.status ?? "pending") as DeliverableStatus;
+  const status = (item.submission?.status ?? item.effectiveStatus ?? "pending") as DeliverableStatus;
   const sm = STATUS_META[status] ?? STATUS_META.pending;
   const outputMeta = OUTPUT_TYPE_META[item.outputType] ?? OUTPUT_TYPE_META.other;
   const canSubmit = isLeader && (status === "pending" || status === "needs_revision" || status === "rejected" || status === "overdue");
