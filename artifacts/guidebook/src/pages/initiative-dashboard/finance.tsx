@@ -10,7 +10,6 @@ import {
   adminSetBudgetDistributions,
   approveFinanceEntry,
   rejectFinanceEntry,
-  adminSetFinanceSheetUrl,
   getAdminToken,
 } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
@@ -168,29 +167,6 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
   const canManage = canManageFinance(userRole);
   const canApprove = canApproveFinance(userRole);
   const isAdmin = !!getAdminToken();
-
-  // Finance sheet URL state (admin can set; all can open)
-  const [sheetUrl, setSheetUrl] = useState<string | null>(dashboard.financeSheetUrl ?? null);
-  const [editingSheetUrl, setEditingSheetUrl] = useState(false);
-  const [sheetUrlDraft, setSheetUrlDraft] = useState("");
-  const [sheetUrlSaving, setSheetUrlSaving] = useState(false);
-  const [sheetUrlMsg, setSheetUrlMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
-
-  async function handleSaveSheetUrl() {
-    setSheetUrlSaving(true);
-    setSheetUrlMsg(null);
-    try {
-      const result = await adminSetFinanceSheetUrl(dashboard.id, sheetUrlDraft.trim() || null);
-      setSheetUrl(result.financeSheetUrl);
-      setEditingSheetUrl(false);
-      setSheetUrlMsg({ type: "ok", text: ar ? "تم حفظ رابط الملف" : "Sheet URL saved" });
-    } catch (e) {
-      setSheetUrlMsg({ type: "err", text: e instanceof Error ? e.message : (ar ? "فشل الحفظ" : "Save failed") });
-    } finally {
-      setSheetUrlSaving(false);
-      setTimeout(() => setSheetUrlMsg(null), 4000);
-    }
-  }
 
   const { uploadFile, isUploading } = useUpload({
     onError: (err) => setFormError(err.message),
@@ -559,24 +535,6 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
         </div>
         <div style={{ display: "flex", flexDirection: "column", alignItems: ar ? "flex-start" : "flex-end", gap: "0.5rem" }}>
           <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap", alignItems: "center" }}>
-            {/* Open Finance Sheet button */}
-            {sheetUrl ? (
-              <a href={sheetUrl} target="_blank" rel="noopener noreferrer"
-                style={{ ...btnBase, padding: "0.6rem 1.2rem", background: "rgba(39,174,96,0.1)", border: "1px solid rgba(39,174,96,0.35)", color: "#27ae60", fontSize: "0.88rem", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
-                📊 {ar ? "فتح ملف المالية" : "Open Finance Sheet"}
-              </a>
-            ) : (
-              <span style={{ fontSize: "0.78rem", color: "var(--k-fg-faint)", fontStyle: "italic" }}>
-                {ar ? "لم يُربط ملف المالية بعد" : "No finance sheet linked"}
-              </span>
-            )}
-            {/* Admin: edit sheet URL */}
-            {isAdmin && !editingSheetUrl && (
-              <button onClick={() => { setSheetUrlDraft(sheetUrl ?? ""); setEditingSheetUrl(true); }}
-                style={{ ...btnBase, padding: "0.45rem 0.85rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.78rem" }}>
-                ✏️ {ar ? "تعديل رابط الملف" : "Edit Sheet URL"}
-              </button>
-            )}
             {canManage && (
               <button onClick={openAddModal}
                 style={{ ...btnBase, padding: "0.6rem 1.2rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", color: "var(--k-teal)", fontSize: "0.88rem" }}>
@@ -584,31 +542,6 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
               </button>
             )}
           </div>
-          {/* Inline sheet URL editor (admin only) */}
-          {isAdmin && editingSheetUrl && (
-            <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap", marginTop: "0.25rem" }}>
-              <input
-                value={sheetUrlDraft}
-                onChange={e => setSheetUrlDraft(e.target.value)}
-                placeholder="https://docs.google.com/spreadsheets/d/..."
-                style={{ padding: "0.45rem 0.7rem", border: "1px solid var(--k-border)", borderRadius: "0.45rem", background: "var(--k-bg)", color: "var(--k-fg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.8rem", width: 320, outline: "none" }}
-              />
-              <button onClick={handleSaveSheetUrl} disabled={sheetUrlSaving}
-                style={{ ...btnBase, padding: "0.45rem 0.9rem", background: "var(--k-teal)", color: "#fff", fontSize: "0.8rem", opacity: sheetUrlSaving ? 0.7 : 1 }}>
-                {sheetUrlSaving ? "…" : (ar ? "حفظ" : "Save")}
-              </button>
-              <button onClick={() => setEditingSheetUrl(false)}
-                style={{ ...btnBase, padding: "0.45rem 0.75rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.8rem" }}>
-                {ar ? "إلغاء" : "Cancel"}
-              </button>
-              {sheetUrlMsg && (
-                <span style={{ fontSize: "0.76rem", color: sheetUrlMsg.type === "ok" ? "#27ae60" : "#e74c3c" }}>{sheetUrlMsg.text}</span>
-              )}
-            </div>
-          )}
-          {sheetUrlMsg && !editingSheetUrl && (
-            <span style={{ fontSize: "0.76rem", color: sheetUrlMsg.type === "ok" ? "#27ae60" : "#e74c3c" }}>{sheetUrlMsg.text}</span>
-          )}
         </div>
       </div>
 
