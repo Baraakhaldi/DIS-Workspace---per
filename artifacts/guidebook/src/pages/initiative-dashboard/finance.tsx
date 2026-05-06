@@ -8,13 +8,12 @@ import {
   fetchBudgetSources,
   fetchBudgetDistributions,
   adminSetBudgetDistributions,
-  adminSetFinanceSheetUrl,
   approveFinanceEntry,
   rejectFinanceEntry,
 } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { useUpload } from "@workspace/object-storage-web";
-import { canManageFinance, canApproveFinance, canEditFinanceSheet } from "./permissions";
+import { canManageFinance, canApproveFinance } from "./permissions";
 
 const SOURCE_TYPE_META: Record<string, { ar: string; en: string; color: string }> = {
   deanship:    { ar: "العمادة",   en: "Deanship",    color: "#27ae60" },
@@ -147,20 +146,11 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
 
   const [updatingId, setUpdatingId] = useState<number | null>(null);
 
-  // Local finance sheet URL state (kept in sync after save so header updates without parent re-fetch)
-  const [localSheetUrl, setLocalSheetUrl] = useState<string | null>(dashboard.financeSheetUrl ?? null);
-
   // Budget summary expand/collapse
   const [budgetExpanded, setBudgetExpanded] = useState(false);
 
   // Responsive source grid: 2-col on desktop, 1-col on mobile
   const [isMobile, setIsMobile] = useState(typeof window !== "undefined" ? window.innerWidth < 640 : false);
-
-  // Finance sheet URL editing (admin only)
-  const [editingSheetUrl, setEditingSheetUrl] = useState(false);
-  const [sheetUrlInput, setSheetUrlInput] = useState(dashboard.financeSheetUrl ?? "");
-  const [sheetUrlSaving, setSheetUrlSaving] = useState(false);
-  const [sheetUrlMsg, setSheetUrlMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   // Filter / group / sort
   const [filterExpanded, setFilterExpanded] = useState(false);
@@ -175,7 +165,6 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
 
   const canManage = canManageFinance(userRole);
   const canApprove = canApproveFinance(userRole);
-  const canEditSheet = canEditFinanceSheet(userRole);
 
   const { uploadFile, isUploading } = useUpload({
     onError: (err) => setFormError(err.message),
@@ -344,23 +333,6 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
     const result = await uploadFile(file);
     if (result?.objectPath) setForm(f => ({ ...f, attachmentUrl: result.objectPath }));
     e.target.value = "";
-  }
-
-  async function handleSetSheetUrl() {
-    setSheetUrlSaving(true);
-    setSheetUrlMsg(null);
-    try {
-      const urlVal = sheetUrlInput.trim() || null;
-      await adminSetFinanceSheetUrl(dashboard.id, urlVal);
-      setLocalSheetUrl(urlVal);
-      setEditingSheetUrl(false);
-      setSheetUrlMsg({ type: "ok", text: ar ? "تم حفظ رابط الملف" : "Sheet URL saved" });
-    } catch (e) {
-      setSheetUrlMsg({ type: "err", text: e instanceof Error ? e.message : (ar ? "فشل الحفظ" : "Save failed") });
-    } finally {
-      setSheetUrlSaving(false);
-      setTimeout(() => setSheetUrlMsg(null), 4000);
-    }
   }
 
   async function handleApproveEntry(entry: ApiFinanceEntry) {
@@ -561,17 +533,6 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
         </div>
         <div style={{ display: "flex", flexDirection: "column", alignItems: ar ? "flex-start" : "flex-end", gap: "0.5rem" }}>
           <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap" }}>
-            {localSheetUrl ? (
-              <a href={localSheetUrl} target="_blank" rel="noopener noreferrer"
-                style={{ ...btnBase, padding: "0.6rem 1.2rem", background: "rgba(39,174,96,0.1)", border: "1px solid rgba(39,174,96,0.35)", color: "#27ae60", fontSize: "0.88rem", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
-                📊 {ar ? "فتح ملف المالية" : "Open Finance Sheet"}
-              </a>
-            ) : (
-              <button disabled title={ar ? "لم يُربط ملف المالية بعد — يمكن للمشرف الإداري إضافة الرابط" : "No finance sheet linked yet — an admin can add the link"}
-                style={{ ...btnBase, padding: "0.6rem 1.2rem", background: "var(--k-bg-2)", border: "1px dashed var(--k-divider)", color: "var(--k-fg-faint)", fontSize: "0.88rem", cursor: "not-allowed", opacity: 0.65, display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
-                📊 {ar ? "فتح ملف المالية" : "Open Finance Sheet"}
-              </button>
-            )}
             {canManage && (
               <button onClick={openAddModal}
                 style={{ ...btnBase, padding: "0.6rem 1.2rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", color: "var(--k-teal)", fontSize: "0.88rem" }}>
@@ -579,38 +540,6 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
               </button>
             )}
           </div>
-          {canEditSheet && (
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem", alignItems: "flex-end" }}>
-              {editingSheetUrl ? (
-                <div style={{ display: "flex", gap: "0.4rem", alignItems: "center" }}>
-                  <input
-                    value={sheetUrlInput}
-                    onChange={e => setSheetUrlInput(e.target.value)}
-                    placeholder="https://docs.google.com/spreadsheets/…"
-                    style={{ ...input, width: 280, fontSize: "0.8rem", padding: "0.4rem 0.65rem" }}
-                  />
-                  <button onClick={handleSetSheetUrl} disabled={sheetUrlSaving}
-                    style={{ ...btnBase, padding: "0.4rem 0.8rem", background: "var(--k-teal)", color: "#fff", border: "none", fontSize: "0.78rem", opacity: sheetUrlSaving ? 0.65 : 1 }}>
-                    {sheetUrlSaving ? "…" : (ar ? "حفظ" : "Save")}
-                  </button>
-                  <button onClick={() => setEditingSheetUrl(false)}
-                    style={{ ...btnBase, padding: "0.4rem 0.7rem", background: "var(--k-bg)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.78rem" }}>
-                    {ar ? "إلغاء" : "Cancel"}
-                  </button>
-                </div>
-              ) : (
-                <button onClick={() => { setSheetUrlInput(localSheetUrl ?? ""); setEditingSheetUrl(true); }}
-                  style={{ ...btnBase, padding: "0.32rem 0.75rem", background: "none", border: "1px dashed var(--k-divider)", color: "var(--k-fg-muted)", fontSize: "0.74rem" }}>
-                  ✏️ {ar ? "تعديل رابط ملف المالية" : "Edit Sheet URL"}
-                </button>
-              )}
-              {sheetUrlMsg && (
-                <span style={{ fontSize: "0.73rem", color: sheetUrlMsg.type === "ok" ? "var(--k-teal)" : "#e74c3c" }}>
-                  {sheetUrlMsg.text}
-                </span>
-              )}
-            </div>
-          )}
         </div>
       </div>
 
@@ -783,7 +712,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
                 <span>📊</span>
                 {ar ? "توزيع الميزانية" : "Budget Distribution"}
               </div>
-              {canEditSheet && !editingDist && (
+              {canManage && !editingDist && (
                 <button
                   onClick={() => {
                     const draft: Record<string, string> = {};
@@ -837,7 +766,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
                   {ar
                     ? "لم يُحدَّد توزيع الميزانية على الفئات بعد."
                     : "No per-category budget allocation has been set yet."}
-                  {canEditSheet && <div style={{ marginTop: "0.3rem", fontSize: "0.76rem" }}>{ar ? "يمكن للإدارة تحديده بالضغط على «تحديد التوزيع» أعلاه." : "Admin can set it using the button above."}</div>}
+                  {canManage && <div style={{ marginTop: "0.3rem", fontSize: "0.76rem" }}>{ar ? "يمكن للإدارة تحديده بالضغط على «تحديد التوزيع» أعلاه." : "Admin can set it using the button above."}</div>}
                 </div>
               ) : (
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.82rem" }}>
@@ -867,7 +796,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
             )}
 
             {/* Admin allocation editor (edit mode) */}
-            {editingDist && canEditSheet && (
+            {editingDist && canManage && (
               <div style={{ background: "var(--k-bg)", border: "1px solid var(--k-border)", borderRadius: "0.65rem", padding: "0.85rem 1rem" }}>
                 <div style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--k-fg-muted)", marginBottom: "0.55rem" }}>
                   {ar ? "حدد ميزانية كل فئة (اتركه فارغاً أو 0 لاستبعاد الفئة)" : "Set budget per category (leave blank or 0 to exclude)"}

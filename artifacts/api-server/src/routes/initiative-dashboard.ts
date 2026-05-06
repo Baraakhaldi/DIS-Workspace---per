@@ -72,7 +72,6 @@ function dashboardRow(d: typeof initiativeDashboardsTable.$inferSelect) {
     adminNotes: d.adminNotes ?? "",
     reviewedAt: d.reviewedAt ?? null,
     eventLifecycle: d.eventLifecycle ?? "before_event",
-    financeSheetUrl: d.financeSheetUrl ?? null,
     createdAt: d.createdAt.toISOString(),
   };
 }
@@ -2346,131 +2345,6 @@ router.post("/admin/initiative-dashboards/:dashboardId/finance", requireRole("su
   } catch (e) {
     req.log.error({ err: e }, "[admin POST initiative finance]");
     res.status(500).json({ error: "Internal server error" });
-  }
-});
-
-// Admin sets/unsets the linked Google Sheet / Excel URL for an initiative dashboard.
-router.patch("/admin/initiative-dashboards/:dashboardId/finance-sheet", requireRole("super_admin", "admin"), async (req, res) => {
-  const dashboardId = Number(req.params.dashboardId);
-  if (!Number.isInteger(dashboardId) || dashboardId <= 0) { res.status(400).json({ error: "Invalid dashboardId" }); return; }
-
-  const { url } = (req.body ?? {}) as Record<string, unknown>;
-  if (url !== null && (typeof url !== "string" || (url.length > 0 && !/^https?:\/\//i.test(url)))) {
-    res.status(400).json({ error: "url must be an http(s) link or null" });
-    return;
-  }
-
-  try {
-    const [updated] = await db.update(initiativeDashboardsTable)
-      .set({ financeSheetUrl: url ? String(url).trim() : null })
-      .where(eq(initiativeDashboardsTable.id, dashboardId))
-      .returning();
-    if (!updated) { res.status(404).json({ error: "Dashboard not found" }); return; }
-
-    await db.insert(initiativeLogsTable).values({
-      dashboardId,
-      actorUserId: req.adminUser?.userId ?? null,
-      action: "admin_finance_sheet_url_set",
-      category: "admin",
-      detail: JSON.stringify({ url: updated.financeSheetUrl }),
-    });
-
-    res.json({ ok: true, financeSheetUrl: updated.financeSheetUrl });
-  } catch (e) {
-    req.log.error({ err: e }, "[admin PATCH finance-sheet]");
-    res.status(500).json({ error: "Internal server error" });
-  }
-});
-
-// Live two-way sync with Airtable. Push: re-uploads every finance entry for this
-// dashboard to the Airtable "Finance" table (creating or updating by Entry ID).
-// Pull: reads the Airtable rows back so the admin UI can show what's currently
-// in the live sheet.
-router.post("/admin/initiative-dashboards/:dashboardId/finance-sheet/sync", requireRole("super_admin", "admin"), async (req, res) => {
-  const dashboardId = Number(req.params.dashboardId);
-  if (!Number.isFinite(dashboardId)) { res.status(400).json({ error: "Invalid dashboardId" }); return; }
-
-  if (!isAirtableConfigured()) {
-    res.status(503).json({ error: "Airtable is not configured. Set AIRTABLE_API_KEY and AIRTABLE_BASE_ID." });
-    return;
-  }
-
-  try {
-    const [dashboard] = await db.select().from(initiativeDashboardsTable).where(eq(initiativeDashboardsTable.id, dashboardId)).limit(1);
-    if (!dashboard) { res.status(404).json({ error: "Dashboard not found" }); return; }
-
-    const entries = await db.select().from(initiativeFinanceEntriesTable)
-      .where(eq(initiativeFinanceEntriesTable.dashboardId, dashboardId));
-
-    const initiativeName = await getInitiativeNameForDashboard(dashboardId);
-    const bulk = await pushFinanceEntriesBulk(entries, initiativeName);
-    for (const entry of entries) {
-      const recordId = bulk.recordIdByEntryId.get(entry.id);
-      if (recordId && recordId !== entry.airtableRecordId) {
-        await db.update(initiativeFinanceEntriesTable)
-          .set({ airtableRecordId: recordId })
-          .where(eq(initiativeFinanceEntriesTable.id, entry.id));
-      }
-    }
-    const pushed = bulk.pushed;
-    const failed = bulk.failed;
-
-    const airtableRows = await listFinanceRows(dashboardId);
-
-    // Reconcile Airtable → DB for editable fields. For each Airtable row that
-    // matches a local entry by Entry ID and dashboard, apply any value
-    // differences back to Postgres so direct Airtable edits flow into the
-    // website. Server-managed fields (approval status, timestamps,
-    // dashboardId, createdByUserId) are never overwritten.
-    const localById = new Map(entries.map(e => [e.id, e]));
-    let pulled = 0;
-    const orphanedAirtableRows: Array<{ recordId: string; entryId: number | null }> = [];
-    for (const row of airtableRows) {
-      if (row.entryId == null) {
-        orphanedAirtableRows.push({ recordId: row.recordId, entryId: null });
-        continue;
-      }
-      const local = localById.get(row.entryId);
-      if (!local) {
-        orphanedAirtableRows.push({ recordId: row.recordId, entryId: row.entryId });
-        continue;
-      }
-      const updates = airtableRowToLocalUpdate(row);
-      const diff: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(updates)) {
-        const localVal = (local as unknown as Record<string, unknown>)[k];
-        if (v !== localVal && !(v == null && localVal == null)) diff[k] = v;
-      }
-      if (Object.keys(diff).length > 0) {
-        diff.updatedAt = new Date();
-        await db.update(initiativeFinanceEntriesTable)
-          .set(diff as Partial<typeof initiativeFinanceEntriesTable.$inferInsert>)
-          .where(eq(initiativeFinanceEntriesTable.id, local.id));
-        pulled += 1;
-      }
-    }
-
-    await db.insert(initiativeLogsTable).values({
-      dashboardId,
-      actorUserId: req.adminUser?.userId ?? null,
-      category: "admin",
-      action: "admin_finance_airtable_sync",
-      detail: JSON.stringify({ pushed, failed, pulled, airtableRowCount: airtableRows.length, orphaned: orphanedAirtableRows.length }),
-    });
-
-    res.json({
-      ok: true,
-      provider: "airtable",
-      pushed,
-      failed,
-      pulled,
-      airtableRowCount: airtableRows.length,
-      orphanedAirtableRows,
-      airtableRows: airtableRows.slice(0, 25),
-    });
-  } catch (e) {
-    req.log.error({ err: e }, "[admin POST finance-sheet/sync]");
-    res.status(500).json({ error: "Internal server error", detail: e instanceof Error ? e.message : String(e) });
   }
 });
 

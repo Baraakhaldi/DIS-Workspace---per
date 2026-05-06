@@ -636,7 +636,6 @@ export interface ApiInitiativeDashboard {
   adminNotes?: string;
   reviewedAt?: string | null;
   eventLifecycle?: "before_event" | "during_event" | "after_event";
-  financeSheetUrl?: string | null;
   createdAt: string;
   initiativeName?: string;
   initiativeBudget?: string;
@@ -875,41 +874,6 @@ export async function deleteFinanceEntry(dashboardId: number, entryId: number): 
     await fetch(`${BASE}/initiative-dashboard/${dashboardId}/finance/${entryId}`, {
       method: "DELETE",
       headers: { "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
-    }),
-  );
-}
-
-export async function adminSetFinanceSheetUrl(dashboardId: number, url: string | null): Promise<{ ok: true; financeSheetUrl: string | null }> {
-  return json<{ ok: true; financeSheetUrl: string | null }>(
-    await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/finance-sheet`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
-      body: JSON.stringify({ url }),
-    }),
-  );
-}
-
-export interface FinanceSheetSyncResult {
-  ok: true;
-  provider: "airtable";
-  pushed: number;
-  failed: number;
-  pulled: number;
-  airtableRowCount: number;
-  orphanedAirtableRows: Array<{ recordId: string; entryId: number | null }>;
-  airtableRows: Array<{
-    recordId: string;
-    entryId: number | null;
-    dashboardId: number | null;
-    fields: Record<string, unknown>;
-  }>;
-}
-
-export async function adminSyncFinanceSheet(dashboardId: number): Promise<FinanceSheetSyncResult> {
-  return json<FinanceSheetSyncResult>(
-    await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/finance-sheet/sync`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
     }),
   );
 }
