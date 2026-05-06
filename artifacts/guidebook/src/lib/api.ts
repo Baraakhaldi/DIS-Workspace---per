@@ -636,6 +636,7 @@ export interface ApiInitiativeDashboard {
   adminNotes?: string;
   reviewedAt?: string | null;
   eventLifecycle?: "before_event" | "during_event" | "after_event";
+  financeSheetUrl?: string | null;
   createdAt: string;
   initiativeName?: string;
   initiativeBudget?: string;
@@ -1589,6 +1590,16 @@ export async function adminDeleteDeliverable(dashboardId: number, deliverableId:
     await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/deliverables/${deliverableId}`, {
       method: "DELETE",
       headers: { "x-admin-token": getAdminToken() },
+    }),
+  );
+}
+
+export async function adminSetFinanceSheetUrl(dashboardId: number, url: string | null): Promise<{ financeSheetUrl: string | null }> {
+  return json<{ financeSheetUrl: string | null }>(
+    await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/finance-sheet`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+      body: JSON.stringify({ url }),
     }),
   );
 }
