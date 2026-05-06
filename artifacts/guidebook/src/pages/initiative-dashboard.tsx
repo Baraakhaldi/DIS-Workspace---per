@@ -65,7 +65,7 @@ export default function InitiativeDashboardPage() {
   const isAdmin = ["admin", "super_admin"].includes(getAdminRole());
 
   function buildNavLinks(userRole?: string) {
-    const isLeader = isAdmin || userRole === "leader";
+    const isLeader = isAdmin || userRole === "leader" || userRole === "submitter";
     const links = [...BASE_NAV_LINKS];
     if (isLeader) links.push(DELIVERABLES_NAV_LINK);
     if (isAdmin) links.push(ADMIN_NAV_LINK);
@@ -503,7 +503,7 @@ export default function InitiativeDashboardPage() {
             />
           )}
 
-          {activeSection === "deliverables" && (isAdmin || dashboard.userRole === "leader") && (
+          {activeSection === "deliverables" && (isAdmin || dashboard.userRole === "leader" || dashboard.userRole === "submitter") && (
             <DeliverablesSection
               dashboard={dashboard}
               isAdmin={isAdmin}
