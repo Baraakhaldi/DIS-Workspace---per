@@ -3157,7 +3157,22 @@ function computeDeliverableStatus(
   return base;
 }
 
-function deliverableRow(d: typeof initiativeDeliverablesTable.$inferSelect) {
+function deliverableEffectiveStatus(
+  submission: typeof initiativeDeliverableSubmissionsTable.$inferSelect | null | undefined,
+  deadline: string | null | undefined,
+): string {
+  if (!submission) {
+    // No submission yet — still check if deadline has passed
+    if (deadline) {
+      const dl = new Date(deadline);
+      if (!isNaN(dl.getTime()) && dl < new Date()) return "overdue";
+    }
+    return "pending";
+  }
+  return computeDeliverableStatus(submission, deadline);
+}
+
+function deliverableRow(d: typeof initiativeDeliverablesTable.$inferSelect, submission?: typeof initiativeDeliverableSubmissionsTable.$inferSelect | null) {
   return {
     id: d.id,
     dashboardId: d.dashboardId,
@@ -3170,6 +3185,7 @@ function deliverableRow(d: typeof initiativeDeliverablesTable.$inferSelect) {
     templateUrl: d.templateUrl,
     order: d.order,
     createdByAdminId: d.createdByAdminId,
+    effectiveStatus: deliverableEffectiveStatus(submission, d.deadline),
     createdAt: d.createdAt.toISOString(),
     updatedAt: d.updatedAt.toISOString(),
   };
@@ -3240,7 +3256,7 @@ router.get("/initiative-dashboard/:dashboardId/deliverables", async (req: Authed
     const subMap = new Map(submissions.map(s => [s.deliverableId, s]));
 
     const result = deliverables.map(d => ({
-      ...deliverableRow(d),
+      ...deliverableRow(d, subMap.get(d.id) ?? null),
       submission: subMap.has(d.id) ? submissionRow(subMap.get(d.id)!, d.deadline) : null,
     }));
 
@@ -3301,7 +3317,7 @@ router.post("/admin/initiative-dashboards/:id/deliverables", async (req: AuthedR
       detail: JSON.stringify({ titleAr: inserted.titleAr, eventStage: inserted.eventStage }),
     });
 
-    res.status(201).json({ ...deliverableRow(inserted), submission: null });
+    res.status(201).json({ ...deliverableRow(inserted, null), submission: null });
   } catch (e) {
     req.log.error({ err: e }, "[POST admin initiative-dashboards deliverables]");
     res.status(500).json({ error: "Internal server error" });
@@ -3425,6 +3441,16 @@ router.patch("/initiative-dashboard/:dashboardId/deliverables/:deliverableId/sub
 
   const body = (req.body ?? {}) as Record<string, unknown>;
   const { submittedText, submittedFileUrl, submittedLinkUrl, submittedNote } = body;
+
+  // Require at least one content field
+  const hasContent =
+    (typeof submittedText === "string" && submittedText.trim()) ||
+    (typeof submittedFileUrl === "string" && submittedFileUrl.trim()) ||
+    (typeof submittedLinkUrl === "string" && submittedLinkUrl.trim());
+  if (!hasContent) {
+    res.status(400).json({ error: "Submission must include at least one of: submittedText, submittedFileUrl, or submittedLinkUrl" });
+    return;
+  }
 
   try {
     const deliverable = await db.select().from(initiativeDeliverablesTable)

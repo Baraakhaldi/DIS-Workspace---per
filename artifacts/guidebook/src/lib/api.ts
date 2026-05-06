@@ -1568,6 +1568,7 @@ export interface ApiDeliverable {
   templateUrl: string | null;
   order: number;
   createdByAdminId: number | null;
+  effectiveStatus: string;
   createdAt: string;
   updatedAt: string;
   submission?: ApiDeliverableSubmission | null;

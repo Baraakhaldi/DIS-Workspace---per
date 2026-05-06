@@ -1291,6 +1291,7 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
               const sm = stageMeta[d.eventStage] ?? stageMeta.before_event;
               const sub = d.submission;
               const subStatus: Record<string, string> = { pending: "⏳", submitted: "📤", needs_revision: "✏️", approved: "✅", rejected: "❌", overdue: "🔴" };
+              const displayStatus = sub ? sub.status : d.effectiveStatus;
               const isEditing = delivEditingId === d.id;
               return (
                 <div key={d.id} style={{ background: "var(--k-bg)", border: `1px solid ${isEditing ? "var(--k-teal)" : "var(--k-border)"}`, borderRadius: "0.65rem", overflow: "hidden" }}>
@@ -1306,7 +1307,7 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
                         </span>
                         <span style={{ fontSize: "0.68rem", color: "var(--k-fg-faint)" }}>{d.outputType}</span>
                         {d.deadline && <span style={{ fontSize: "0.68rem", color: "var(--k-fg-faint)" }}>📅 {d.deadline}</span>}
-                        {sub && <span style={{ fontSize: "0.72rem" }}>{subStatus[sub.status] ?? "?"} {sub.status}</span>}
+                        <span style={{ fontSize: "0.72rem" }}>{subStatus[displayStatus] ?? "?"} {displayStatus}</span>
                       </div>
                     </div>
                     <button
