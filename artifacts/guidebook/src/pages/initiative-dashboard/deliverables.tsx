@@ -473,7 +473,7 @@ export default function DeliverablesSection({ dashboard, isAdmin, userRole }: Pr
 
   const totalCount = items.length;
   const approvedCount = items.filter(d => d.submission?.status === "approved").length;
-  const pendingCount = items.filter(d => !d.submission || d.submission.status === "pending" || d.submission.status === "overdue").length;
+  const pendingCount = items.filter(d => d.effectiveStatus === "pending" || d.effectiveStatus === "overdue").length;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
