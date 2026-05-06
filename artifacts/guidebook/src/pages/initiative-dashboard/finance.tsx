@@ -767,7 +767,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
       </div>
 
       {/* ── Budget Distribution / توزيع الميزانية ── */}
-      {(() => {
+      {(isAdmin || distributions.length > 0) && (() => {
         const totalAllocated = distributions.reduce((s, d) => s + (parseFloat(d.amount) || 0), 0);
         const unallocated = sourcesTotal - totalAllocated;
         const isOverAllocated = totalAllocated > sourcesTotal + 0.01;
@@ -781,7 +781,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
                 <span>📊</span>
                 {ar ? "توزيع الميزانية" : "Budget Distribution"}
               </div>
-              {canManage && !editingDist && (
+              {isAdmin && !editingDist && (
                 <button
                   onClick={() => {
                     const draft: Record<string, string> = {};
@@ -835,7 +835,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
                   {ar
                     ? "لم يُحدَّد توزيع الميزانية على الفئات بعد."
                     : "No per-category budget allocation has been set yet."}
-                  {canManage && <div style={{ marginTop: "0.3rem", fontSize: "0.76rem" }}>{ar ? "يمكن للإدارة تحديده بالضغط على «تحديد التوزيع» أعلاه." : "Admin can set it using the button above."}</div>}
+                  {isAdmin && <div style={{ marginTop: "0.3rem", fontSize: "0.76rem" }}>{ar ? "يمكن للإدارة تحديده بالضغط على «تحديد التوزيع» أعلاه." : "Admin can set it using the button above."}</div>}
                 </div>
               ) : (
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.82rem" }}>
