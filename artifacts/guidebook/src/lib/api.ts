@@ -755,6 +755,7 @@ export interface ApiFinanceEntry {
   approvalStatus: string;
   rejectionReason: string | null;
   createdByUserId: number | null;
+  createdByName?: string | null;
   updatedByUserId: number | null;
   phaseId: number | null;
   isPlaceholder: boolean;
@@ -837,6 +838,14 @@ export async function deleteDashboardPhase(dashboardId: number, phaseId: number)
   await json<{ ok: boolean }>(
     await fetch(`${BASE}/initiative-dashboard/${dashboardId}/phases/${phaseId}`, {
       method: "DELETE",
+      headers: { "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
+    }),
+  );
+}
+
+export async function fetchFinanceEntry(dashboardId: number, entryId: number): Promise<ApiFinanceEntry> {
+  return json<ApiFinanceEntry>(
+    await fetch(`${BASE}/initiative-dashboard/${dashboardId}/finance/${entryId}`, {
       headers: { "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
     }),
   );

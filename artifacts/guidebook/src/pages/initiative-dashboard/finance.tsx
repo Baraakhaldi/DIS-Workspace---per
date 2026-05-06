@@ -1037,13 +1037,13 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
                       </td>
                       <td style={{ padding: "0.7rem 0.85rem", whiteSpace: "nowrap" }}>
                         {entry.attachmentUrl ? (
-                          <a href={entry.attachmentUrl} target="_blank" rel="noopener noreferrer" style={{ color: "var(--k-teal)", fontSize: "0.82rem" }}>
+                          <a href={`/dashboard/${encodeURIComponent(dashboard.slug)}/finance/attachment/${entry.id}`} style={{ color: "var(--k-teal)", fontSize: "0.82rem" }}>
                             {ar ? "عرض" : "View"}
                           </a>
                         ) : <span style={{ color: "var(--k-fg-faint)", fontSize: "0.82rem" }}>—</span>}
                       </td>
                       <td style={{ padding: "0.7rem 0.85rem", whiteSpace: "nowrap", fontSize: "0.75rem", color: "var(--k-fg-faint)" }}>
-                        {entry.createdByUserId ? `#${entry.createdByUserId}` : "—"}
+                        {entry.createdByName || (entry.createdByUserId ? `#${entry.createdByUserId}` : "—")}
                       </td>
                       <td style={{ padding: "0.7rem 0.85rem", whiteSpace: "nowrap", fontSize: "0.75rem", color: "var(--k-fg-faint)" }}>
                         {formatDate(entry.updatedAt)}
