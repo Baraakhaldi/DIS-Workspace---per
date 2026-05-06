@@ -3150,7 +3150,7 @@ function computeDeliverableStatus(
   deadline: string | null | undefined,
 ): string {
   const base = submission?.status ?? "pending";
-  if ((base === "pending") && deadline) {
+  if ((base === "pending" || base === "needs_revision") && deadline) {
     const dl = new Date(deadline);
     if (!isNaN(dl.getTime()) && dl < new Date()) return "overdue";
   }
@@ -3395,7 +3395,7 @@ router.delete("/admin/initiative-dashboards/:id/deliverables/:deliverableId", as
   }
 });
 
-// POST /initiative-dashboard/:dashboardId/deliverables/:deliverableId/submit — leader submits
+// POST /initiative-dashboard/:dashboardId/deliverables/:deliverableId/submit — leader submits (no admin bypass)
 router.post("/initiative-dashboard/:dashboardId/deliverables/:deliverableId/submit", async (req: AuthedRequest, res: Response) => {
   const dashboardId = Number(req.params.dashboardId);
   const deliverableId = Number(req.params.deliverableId);
@@ -3404,28 +3404,24 @@ router.post("/initiative-dashboard/:dashboardId/deliverables/:deliverableId/subm
   }
 
   const token = req.headers["x-user-token"];
-  const adminToken = req.headers["x-admin-token"];
   const session = lookupUserSession(token);
-  const adminSession = lookupAdminSession(adminToken);
-  const isAdminAccess = !!(adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin"));
 
-  if (!session && !isAdminAccess) { res.status(401).json({ error: "Unauthorized" }); return; }
+  // Leader-only: must be authenticated as a user (no admin bypass)
+  if (!session) { res.status(401).json({ error: "Unauthorized" }); return; }
 
-  // Verify requester is leader
-  if (!isAdminAccess && session) {
-    const dashRows = await db.select({ initiativeId: initiativeDashboardsTable.initiativeId })
-      .from(initiativeDashboardsTable).where(eq(initiativeDashboardsTable.id, dashboardId)).limit(1);
-    if (!dashRows[0]) { res.status(404).json({ error: "Dashboard not found" }); return; }
-    const initiative = await db.select({ userId: initiativesTable.userId })
-      .from(initiativesTable).where(eq(initiativesTable.id, dashRows[0].initiativeId)).limit(1);
-    const isSubmitter = initiative[0]?.userId === session.userId;
-    const memberRows = await db.select().from(initiativeMembersTable).where(
-      and(eq(initiativeMembersTable.dashboardId, dashboardId), eq(initiativeMembersTable.userId, session.userId))
-    ).limit(1);
-    const memberRole = memberRows[0]?.role ?? null;
-    const isLeader = isSubmitter || memberRole === "leader";
-    if (!isLeader) { res.status(403).json({ error: "Only initiative leaders can submit deliverables" }); return; }
-  }
+  // Verify requester is the initiative submitter or a member with role "leader"
+  const dashRows = await db.select({ initiativeId: initiativeDashboardsTable.initiativeId })
+    .from(initiativeDashboardsTable).where(eq(initiativeDashboardsTable.id, dashboardId)).limit(1);
+  if (!dashRows[0]) { res.status(404).json({ error: "Dashboard not found" }); return; }
+  const initiative = await db.select({ userId: initiativesTable.userId })
+    .from(initiativesTable).where(eq(initiativesTable.id, dashRows[0].initiativeId)).limit(1);
+  const isSubmitter = initiative[0]?.userId === session.userId;
+  const memberRows = await db.select().from(initiativeMembersTable).where(
+    and(eq(initiativeMembersTable.dashboardId, dashboardId), eq(initiativeMembersTable.userId, session.userId))
+  ).limit(1);
+  const memberRole = memberRows[0]?.role ?? null;
+  const isLeader = isSubmitter || memberRole === "leader";
+  if (!isLeader) { res.status(403).json({ error: "Only initiative leaders can submit deliverables" }); return; }
 
   const body = (req.body ?? {}) as Record<string, unknown>;
   const { submittedText, submittedFileUrl, submittedLinkUrl, submittedNote } = body;
