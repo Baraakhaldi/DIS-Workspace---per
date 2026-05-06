@@ -259,7 +259,7 @@ function AdminReviewPanel({
     }
     setSaving(true); setMsg(null);
     try {
-      const updated = await adminReviewDeliverable(dashboardId, deliverableId, submission.id, { action, reviewNote: note.trim() || undefined });
+      const updated = await adminReviewDeliverable(dashboardId, deliverableId, { action, reviewNote: note.trim() || undefined });
       onReviewed(updated);
       setAction(null); setNote("");
       setMsg({ type: "ok", text: ar ? "تمت المراجعة" : "Reviewed" });

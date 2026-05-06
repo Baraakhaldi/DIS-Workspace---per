@@ -3395,8 +3395,8 @@ router.delete("/admin/initiative-dashboards/:id/deliverables/:deliverableId", as
   }
 });
 
-// POST /initiative-dashboard/:dashboardId/deliverables/:deliverableId/submit — leader submits (no admin bypass)
-router.post("/initiative-dashboard/:dashboardId/deliverables/:deliverableId/submit", async (req: AuthedRequest, res: Response) => {
+// PATCH /initiative-dashboard/:dashboardId/deliverables/:deliverableId/submit — leader submits (no admin bypass)
+router.patch("/initiative-dashboard/:dashboardId/deliverables/:deliverableId/submit", async (req: AuthedRequest, res: Response) => {
   const dashboardId = Number(req.params.dashboardId);
   const deliverableId = Number(req.params.deliverableId);
   if (!Number.isInteger(dashboardId) || dashboardId <= 0 || !Number.isInteger(deliverableId) || deliverableId <= 0) {
@@ -3479,16 +3479,16 @@ router.post("/initiative-dashboard/:dashboardId/deliverables/:deliverableId/subm
 
     res.status(201).json(submissionRow(result, deliverable[0].deadline));
   } catch (e) {
-    req.log.error({ err: e }, "[POST initiative-dashboard deliverables submit]");
+    req.log.error({ err: e }, "[PATCH initiative-dashboard deliverables submit]");
     res.status(500).json({ error: "Internal server error" });
   }
 });
 
-// PATCH /admin/initiative-dashboards/:id/deliverable-submissions/:submissionId — admin reviews
-router.patch("/admin/initiative-dashboards/:id/deliverable-submissions/:submissionId", async (req: AuthedRequest, res: Response) => {
-  const dashboardId = Number(req.params.id);
-  const submissionId = Number(req.params.submissionId);
-  if (!Number.isInteger(dashboardId) || dashboardId <= 0 || !Number.isInteger(submissionId) || submissionId <= 0) {
+// PATCH /admin/initiative-dashboards/:dashboardId/deliverables/:deliverableId/review — admin reviews submission
+router.patch("/admin/initiative-dashboards/:dashboardId/deliverables/:deliverableId/review", async (req: AuthedRequest, res: Response) => {
+  const dashboardId = Number(req.params.dashboardId);
+  const deliverableId = Number(req.params.deliverableId);
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0 || !Number.isInteger(deliverableId) || deliverableId <= 0) {
     res.status(400).json({ error: "Invalid id" }); return;
   }
 
@@ -3509,9 +3509,10 @@ router.patch("/admin/initiative-dashboards/:id/deliverable-submissions/:submissi
   }
 
   try {
+    // Look up the most recent submission for this deliverable in this dashboard
     const existing = await db.select().from(initiativeDeliverableSubmissionsTable)
       .where(and(
-        eq(initiativeDeliverableSubmissionsTable.id, submissionId),
+        eq(initiativeDeliverableSubmissionsTable.deliverableId, deliverableId),
         eq(initiativeDeliverableSubmissionsTable.dashboardId, dashboardId),
       )).limit(1);
     if (!existing[0]) { res.status(404).json({ error: "Submission not found" }); return; }
@@ -3528,11 +3529,11 @@ router.patch("/admin/initiative-dashboards/:id/deliverable-submissions/:submissi
         reviewedByAdminId: adminSession.userId ?? null,
         updatedAt: now,
       })
-      .where(eq(initiativeDeliverableSubmissionsTable.id, submissionId))
+      .where(eq(initiativeDeliverableSubmissionsTable.id, existing[0].id))
       .returning();
 
     const deliverable = await db.select({ titleAr: initiativeDeliverablesTable.titleAr, deadline: initiativeDeliverablesTable.deadline })
-      .from(initiativeDeliverablesTable).where(eq(initiativeDeliverablesTable.id, existing[0].deliverableId)).limit(1);
+      .from(initiativeDeliverablesTable).where(eq(initiativeDeliverablesTable.id, deliverableId)).limit(1);
 
     await db.insert(initiativeLogsTable).values({
       dashboardId,
@@ -3544,7 +3545,7 @@ router.patch("/admin/initiative-dashboards/:id/deliverable-submissions/:submissi
 
     res.json(submissionRow(updated, deliverable[0]?.deadline));
   } catch (e) {
-    req.log.error({ err: e }, "[PATCH admin initiative-dashboards deliverable-submissions]");
+    req.log.error({ err: e }, "[PATCH admin initiative-dashboards deliverables review]");
     res.status(500).json({ error: "Internal server error" });
   }
 });
