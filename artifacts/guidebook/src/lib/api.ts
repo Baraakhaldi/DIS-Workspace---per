@@ -1636,22 +1636,22 @@ export async function submitDeliverable(dashboardId: number, deliverableId: numb
 }): Promise<ApiDeliverableSubmission> {
   return json<ApiDeliverableSubmission>(
     await fetch(`${BASE}/initiative-dashboard/${dashboardId}/deliverables/${deliverableId}/submit`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-user-token": getUserToken() },
       body: JSON.stringify(payload),
     }),
   );
 }
 
-export async function adminReviewDeliverable(dashboardId: number, deliverableId: number, submissionId: number, payload: {
+export async function adminReviewDeliverable(dashboardId: number, deliverableId: number, payload: {
   action: "approve" | "reject" | "revision";
   reviewNote?: string;
 }): Promise<ApiDeliverableSubmission> {
   return json<ApiDeliverableSubmission>(
-    await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/deliverable-submissions/${submissionId}`, {
+    await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/deliverables/${deliverableId}/review`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
-      body: JSON.stringify({ ...payload, deliverableId }),
+      body: JSON.stringify(payload),
     }),
   );
 }
