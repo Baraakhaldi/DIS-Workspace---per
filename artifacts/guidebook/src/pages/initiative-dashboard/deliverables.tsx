@@ -443,7 +443,7 @@ function DeliverableCard({
 export default function DeliverablesSection({ dashboard, isAdmin, userRole }: Props) {
   const { lang } = useLanguage();
   const ar = lang === "ar";
-  const isLeader = isAdmin || userRole === "leader";
+  const isLeader = isAdmin || userRole === "leader" || userRole === "submitter";
 
   const [items, setItems] = useState<WithSubmission[]>([]);
   const [loading, setLoading] = useState(true);
