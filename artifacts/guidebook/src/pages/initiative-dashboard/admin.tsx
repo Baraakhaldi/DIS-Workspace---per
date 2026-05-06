@@ -28,6 +28,7 @@ import {
   adminSyncFinanceSheet,
   fetchDeliverables,
   adminCreateDeliverable,
+  adminUpdateDeliverable,
   adminDeleteDeliverable,
   type FinanceSheetSyncResult,
 } from "@/lib/api";
@@ -237,6 +238,12 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
   const [delivSaving, setDelivSaving] = useState(false);
   const [delivMsg, setDelivMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [delivDeletingId, setDelivDeletingId] = useState<number | null>(null);
+  const [delivEditingId, setDelivEditingId] = useState<number | null>(null);
+  const [delivEditDraft, setDelivEditDraft] = useState<{
+    titleAr: string; titleEn: string; description: string;
+    outputType: string; deadline: string; eventStage: string; templateUrl: string;
+  }>({ titleAr: "", titleEn: "", description: "", outputType: "file", deadline: "", eventStage: "before_event", templateUrl: "" });
+  const [delivEditSaving, setDelivEditSaving] = useState(false);
 
   // ─── Audit logs ───
   const [logs, setLogs] = useState<ApiInitiativeLog[]>([]);
@@ -570,6 +577,45 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
       setTimeout(() => setDelivMsg(null), 3500);
     } finally {
       setDelivDeletingId(null);
+    }
+  }
+
+  function startEditDeliverable(d: ApiDeliverable) {
+    setDelivEditingId(d.id);
+    setDelivEditDraft({
+      titleAr: d.titleAr,
+      titleEn: d.titleEn ?? "",
+      description: d.description ?? "",
+      outputType: d.outputType,
+      deadline: d.deadline ?? "",
+      eventStage: d.eventStage,
+      templateUrl: d.templateUrl ?? "",
+    });
+  }
+
+  async function handleSaveEditDeliverable() {
+    if (!delivEditingId) return;
+    setDelivEditSaving(true);
+    try {
+      const updated = await adminUpdateDeliverable(dashboard.id, delivEditingId, {
+        titleAr: delivEditDraft.titleAr.trim(),
+        titleEn: delivEditDraft.titleEn.trim(),
+        description: delivEditDraft.description.trim(),
+        outputType: delivEditDraft.outputType,
+        deadline: delivEditDraft.deadline.trim() || null,
+        eventStage: delivEditDraft.eventStage,
+        templateUrl: delivEditDraft.templateUrl.trim() || null,
+      });
+      setDeliverables(prev => prev.map(d => d.id === delivEditingId ? { ...d, ...updated } : d));
+      setDelivEditingId(null);
+      setDelivMsg({ type: "ok", text: ar ? "تم تحديث المتطلب" : "Deliverable updated" });
+      setTimeout(() => setDelivMsg(null), 3000);
+      loadLogs();
+    } catch (e) {
+      setDelivMsg({ type: "err", text: e instanceof Error ? e.message : (ar ? "فشل التحديث" : "Update failed") });
+      setTimeout(() => setDelivMsg(null), 3500);
+    } finally {
+      setDelivEditSaving(false);
     }
   }
 
@@ -1235,7 +1281,7 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
             {ar ? "لا توجد متطلبات مضافة بعد." : "No deliverables added yet."}
           </div>
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem", marginBottom: "0.85rem" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", marginBottom: "0.85rem" }}>
             {deliverables.map(d => {
               const stageMeta: Record<string, { ar: string; color: string }> = {
                 before_event: { ar: "ما قبل الحدث", color: "#3498db" },
@@ -1245,27 +1291,96 @@ export default function AdminSection({ dashboard, onDashboardUpdated }: AdminSec
               const sm = stageMeta[d.eventStage] ?? stageMeta.before_event;
               const sub = d.submission;
               const subStatus: Record<string, string> = { pending: "⏳", submitted: "📤", needs_revision: "✏️", approved: "✅", rejected: "❌", overdue: "🔴" };
+              const isEditing = delivEditingId === d.id;
               return (
-                <div key={d.id} style={{ display: "flex", alignItems: "center", gap: "0.65rem", padding: "0.55rem 0.75rem", background: "var(--k-bg)", border: "1px solid var(--k-border)", borderRadius: "0.55rem" }}>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--k-fg)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {d.titleAr}{d.titleEn ? ` / ${d.titleEn}` : ""}
+                <div key={d.id} style={{ background: "var(--k-bg)", border: `1px solid ${isEditing ? "var(--k-teal)" : "var(--k-border)"}`, borderRadius: "0.65rem", overflow: "hidden" }}>
+                  {/* Row header — always visible */}
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.65rem", padding: "0.55rem 0.75rem" }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--k-fg)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {d.titleAr}{d.titleEn ? ` / ${d.titleEn}` : ""}
+                      </div>
+                      <div style={{ display: "flex", gap: "0.4rem", alignItems: "center", marginTop: "0.2rem", flexWrap: "wrap" }}>
+                        <span style={{ fontSize: "0.68rem", fontWeight: 600, padding: "0.1rem 0.4rem", borderRadius: "999px", background: `${sm.color}22`, color: sm.color }}>
+                          {ar ? sm.ar : d.eventStage.replace(/_/g, " ")}
+                        </span>
+                        <span style={{ fontSize: "0.68rem", color: "var(--k-fg-faint)" }}>{d.outputType}</span>
+                        {d.deadline && <span style={{ fontSize: "0.68rem", color: "var(--k-fg-faint)" }}>📅 {d.deadline}</span>}
+                        {sub && <span style={{ fontSize: "0.72rem" }}>{subStatus[sub.status] ?? "?"} {sub.status}</span>}
+                      </div>
                     </div>
-                    <div style={{ display: "flex", gap: "0.4rem", alignItems: "center", marginTop: "0.2rem", flexWrap: "wrap" }}>
-                      <span style={{ fontSize: "0.68rem", fontWeight: 600, padding: "0.1rem 0.4rem", borderRadius: "999px", background: `${sm.color}22`, color: sm.color }}>
-                        {ar ? sm.ar : d.eventStage.replace(/_/g, " ")}
-                      </span>
-                      <span style={{ fontSize: "0.68rem", color: "var(--k-fg-faint)" }}>{d.outputType}</span>
-                      {d.deadline && <span style={{ fontSize: "0.68rem", color: "var(--k-fg-faint)" }}>📅 {d.deadline}</span>}
-                      {sub && <span style={{ fontSize: "0.72rem" }}>{subStatus[sub.status] ?? "?"} {sub.status}</span>}
-                    </div>
+                    <button
+                      onClick={() => isEditing ? setDelivEditingId(null) : startEditDeliverable(d)}
+                      style={{ ...btnBase, padding: "0.28rem 0.6rem", background: isEditing ? "rgba(26,171,181,0.1)" : "var(--k-bg-2)", border: `1px solid ${isEditing ? "var(--k-teal)" : "var(--k-border)"}`, color: isEditing ? "var(--k-teal)" : "var(--k-fg-muted)", fontSize: "0.72rem" }}>
+                      {isEditing ? (ar ? "إلغاء" : "Cancel") : (ar ? "تعديل" : "Edit")}
+                    </button>
+                    <button
+                      onClick={() => handleDeleteDeliverable(d.id, d.titleAr)}
+                      disabled={delivDeletingId === d.id}
+                      style={{ ...btnBase, padding: "0.28rem 0.6rem", background: "rgba(231,76,60,0.08)", border: "1px solid rgba(231,76,60,0.3)", color: "#e74c3c", fontSize: "0.72rem", opacity: delivDeletingId === d.id ? 0.5 : 1 }}>
+                      {delivDeletingId === d.id ? "…" : (ar ? "حذف" : "Del")}
+                    </button>
                   </div>
-                  <button
-                    onClick={() => handleDeleteDeliverable(d.id, d.titleAr)}
-                    disabled={delivDeletingId === d.id}
-                    style={{ ...btnBase, padding: "0.3rem 0.6rem", background: "rgba(231,76,60,0.08)", border: "1px solid rgba(231,76,60,0.3)", color: "#e74c3c", fontSize: "0.72rem", opacity: delivDeletingId === d.id ? 0.5 : 1 }}>
-                    {delivDeletingId === d.id ? "…" : (ar ? "حذف" : "Del")}
-                  </button>
+
+                  {/* Inline edit form — visible when editing this row */}
+                  {isEditing && (
+                    <div style={{ padding: "0.75rem 0.85rem 0.85rem", borderTop: "1px solid var(--k-border)", display: "flex", flexDirection: "column", gap: "0.5rem", background: "var(--k-bg-2)" }}>
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
+                        <div>
+                          <label style={labelStyle}>{ar ? "العنوان (عربي) *" : "Title (Arabic) *"}</label>
+                          <input value={delivEditDraft.titleAr} onChange={e => setDelivEditDraft(p => ({ ...p, titleAr: e.target.value }))} style={inputStyle} />
+                        </div>
+                        <div>
+                          <label style={labelStyle}>{ar ? "العنوان (إنجليزي)" : "Title (English)"}</label>
+                          <input value={delivEditDraft.titleEn} onChange={e => setDelivEditDraft(p => ({ ...p, titleEn: e.target.value }))} style={inputStyle} />
+                        </div>
+                      </div>
+                      <div>
+                        <label style={labelStyle}>{ar ? "الوصف" : "Description"}</label>
+                        <textarea value={delivEditDraft.description} onChange={e => setDelivEditDraft(p => ({ ...p, description: e.target.value }))} rows={2} style={{ ...inputStyle, resize: "vertical" as const }} />
+                      </div>
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "0.5rem" }}>
+                        <div>
+                          <label style={labelStyle}>{ar ? "نوع المخرج" : "Output Type"}</label>
+                          <select value={delivEditDraft.outputType} onChange={e => setDelivEditDraft(p => ({ ...p, outputType: e.target.value }))} style={inputStyle}>
+                            <option value="file">{ar ? "ملف" : "File"}</option>
+                            <option value="document">{ar ? "وثيقة" : "Document"}</option>
+                            <option value="image">{ar ? "صورة" : "Image"}</option>
+                            <option value="link">{ar ? "رابط" : "Link"}</option>
+                            <option value="text">{ar ? "نص" : "Text"}</option>
+                            <option value="other">{ar ? "أخرى" : "Other"}</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label style={labelStyle}>{ar ? "مرحلة الفعالية" : "Event Stage"}</label>
+                          <select value={delivEditDraft.eventStage} onChange={e => setDelivEditDraft(p => ({ ...p, eventStage: e.target.value }))} style={inputStyle}>
+                            <option value="before_event">{ar ? "ما قبل الحدث" : "Before Event"}</option>
+                            <option value="during_event">{ar ? "خلال الحدث" : "During Event"}</option>
+                            <option value="after_event">{ar ? "ما بعد الحدث" : "After Event"}</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label style={labelStyle}>{ar ? "الموعد النهائي" : "Deadline"}</label>
+                          <input type="date" value={delivEditDraft.deadline} onChange={e => setDelivEditDraft(p => ({ ...p, deadline: e.target.value }))} style={inputStyle} />
+                        </div>
+                      </div>
+                      <div>
+                        <label style={labelStyle}>{ar ? "رابط القالب" : "Template URL"}</label>
+                        <input type="url" value={delivEditDraft.templateUrl} onChange={e => setDelivEditDraft(p => ({ ...p, templateUrl: e.target.value }))} placeholder="https://…" dir="ltr" style={inputStyle} />
+                      </div>
+                      <div style={{ display: "flex", gap: "0.65rem", alignItems: "center" }}>
+                        <button
+                          onClick={handleSaveEditDeliverable}
+                          disabled={delivEditSaving || !delivEditDraft.titleAr.trim()}
+                          style={{ ...btnBase, padding: "0.45rem 1rem", background: "var(--k-teal)", border: "none", color: "#fff", fontSize: "0.8rem", opacity: delivEditSaving ? 0.6 : 1 }}>
+                          {delivEditSaving ? (ar ? "جاري الحفظ…" : "Saving…") : (ar ? "حفظ التعديلات" : "Save Changes")}
+                        </button>
+                        <button onClick={() => setDelivEditingId(null)} style={{ ...btnBase, padding: "0.45rem 0.9rem", background: "var(--k-bg-3)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.8rem" }}>
+                          {ar ? "إلغاء" : "Cancel"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })}
