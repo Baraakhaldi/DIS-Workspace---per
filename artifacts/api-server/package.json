@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "export NODE_ENV=development && pnpm run build && pnpm run start",
-    "prebuild": "pnpm -C ../../lib/db run migrate",
+    "prebuild": "pnpm -C ../../lib/db run migrate && pnpm -C ../../lib/db run ensure-admins",
     "build": "node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"

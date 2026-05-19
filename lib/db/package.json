@@ -11,6 +11,7 @@
     "push": "drizzle-kit push --config ./drizzle.config.ts",
     "push-force": "drizzle-kit push --force --config ./drizzle.config.ts",
     "migrate": "printf '\\n' | drizzle-kit push --config ./drizzle.config.ts",
+    "ensure-admins": "tsx src/ensure-admins.ts",
     "seed": "tsx src/seed.ts"
   },
   "dependencies": {
