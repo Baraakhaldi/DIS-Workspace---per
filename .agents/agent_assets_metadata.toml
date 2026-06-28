@@ -18,3 +18,9 @@ id = "B5nyKzmW8tvw44JJ2sRuh"
 uri = "file://db-export/sql-backup.zip"
 type = "unspecified"
 title = "Full SQL Backup Dump (for restore/migration)"
+
+[[outputs]]
+id = "d7d1XxC2o-Eg7KyGUCv8C"
+uri = "file://db-export/PAGES_INSIGHTS.md"
+type = "text"
+title = "Full Page Insights (Objective, Scope, Value & Features per page)"
