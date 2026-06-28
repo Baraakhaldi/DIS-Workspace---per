@@ -30,3 +30,9 @@ id = "Rz2GIdxN5BbZSuSaA1pUw"
 uri = "file://db-export/SUBMISSION_FORM_QUESTIONS.md"
 type = "text"
 title = "Submission Form — 13 Questions (Arabic + English)"
+
+[[outputs]]
+id = "-nt8NSd13SI2JWLVvUP-3"
+uri = "file://db-export/guidebook-source.zip"
+type = "unspecified"
+title = "Guidebook Source — All Pages, Components & Text (i18n)"
