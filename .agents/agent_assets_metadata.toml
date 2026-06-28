@@ -48,3 +48,9 @@ id = "hPgu3AHaiF2OoSH0NHIEZ"
 uri = "file://db-export/backend-server.zip"
 type = "unspecified"
 title = "Backend — API Server src + Drizzle schema + Airtable & Storage modules"
+
+[[outputs]]
+id = "Q0sMLw5EONK_CCI-yMngV"
+uri = "file://db-export/frontend-entry-and-env.zip"
+type = "unspecified"
+title = "App.tsx + main.tsx + .env.example (sanitized)"
