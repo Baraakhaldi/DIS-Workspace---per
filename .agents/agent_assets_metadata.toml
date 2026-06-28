@@ -1,0 +1,20 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "QDUDl_7Enp4P4U4tdE_XY"
+uri = "file://db-export/database-export.xlsx"
+type = "table"
+title = "Excel Workbook (all 20 tables, one sheet each)"
+
+[[outputs]]
+id = "49aIPHoFpIB6yP2mg1h1C"
+uri = "file://db-export/csv-export.zip"
+type = "unspecified"
+title = "CSV Files (one per table, zipped)"
+
+[[outputs]]
+id = "B5nyKzmW8tvw44JJ2sRuh"
+uri = "file://db-export/sql-backup.zip"
+type = "unspecified"
+title = "Full SQL Backup Dump (for restore/migration)"
