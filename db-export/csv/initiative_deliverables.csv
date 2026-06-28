@@ -1,0 +1,5 @@
+id,dashboard_id,title_ar,title_en,description,output_type,deadline,event_stage,template_url,order,created_by_admin_id,created_at,updated_at
+1,4,test,test,"",file,2027-03-05,before_event,,0,5,2026-05-06 15:11:06.463569,2026-05-06 15:11:06.463569
+2,3,عربي,eng,تيست نص طويل حسنتيصتؤةنص ةبجخصث بخحصثةب صهبن صةةب خحثة ةحثصةب خحثصةيمبة حصبنتحخصثة حمبةثصحخة بحصثح خ حخثصة ثن خمنة ةة  شث ةبهحصت صثنب ضيت- بد,file,2027-03-04,before_event,,0,5,2026-05-06 15:13:23.070107,2026-05-06 15:13:23.070107
+3,4,sasa,asasa,asasasa,file,2027-03-22,during_event,,0,5,2026-05-06 19:25:21.987107,2026-05-06 19:25:21.987107
+4,3,asasas,asasas,asasadcc,file,2006-01-03,before_event,,0,5,2026-05-06 19:26:31.905578,2026-05-06 19:26:31.905578

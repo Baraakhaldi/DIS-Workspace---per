@@ -1,0 +1,15 @@
+id,actor_admin_id,actor_email,actor_role,table_name,row_id,action,changes,created_at
+1,5,admin@kfupm.edu.sa,admin,users,18,update,"{""firstName"": {""to"": ""Super Test Updated"", ""from"": ""Super""}}",2026-05-02 17:54:46.049545
+5,5,admin@kfupm.edu.sa,admin,users,5,update,"{""firstName"": {""to"": ""أدمن_e2e"", ""from"": ""أدمن""}}",2026-05-02 18:30:39.348708
+6,5,admin@kfupm.edu.sa,admin,users,5,update,"{""firstName"": {""to"": ""أدمن_e2e"", ""from"": ""أدمن""}}",2026-05-02 18:46:30.462379
+7,5,admin@kfupm.edu.sa,admin,users,5,update,"{""firstName"": {""to"": ""أدمن"", ""from"": ""أدمن_e2e""}}",2026-05-02 18:46:30.519263
+8,5,admin@kfupm.edu.sa,admin,users,5,update,"{""firstName"": {""to"": ""أدمن_e2e"", ""from"": ""أدمن""}}",2026-05-02 18:52:49.468541
+9,5,admin@kfupm.edu.sa,admin,users,5,update,"{""firstName"": {""to"": ""أدمن"", ""from"": ""أدمن_e2e""}}",2026-05-02 18:52:49.531737
+10,5,admin@kfupm.edu.sa,admin,users,5,update,"{""firstName"": {""to"": ""أدمن_e2e"", ""from"": ""أدمن""}}",2026-05-02 18:59:47.636696
+11,5,admin@kfupm.edu.sa,admin,users,5,update,"{""firstName"": {""to"": ""أدمن"", ""from"": ""أدمن_e2e""}}",2026-05-02 18:59:48.121478
+12,5,admin@kfupm.edu.sa,admin,users,5,update,"{""firstName"": {""to"": ""أدمن_e2e"", ""from"": ""أدمن""}}",2026-05-02 19:05:22.927956
+13,5,admin@kfupm.edu.sa,admin,users,5,update,"{""firstName"": {""to"": ""أدمن"", ""from"": ""أدمن_e2e""}}",2026-05-02 19:05:23.028096
+14,5,admin@kfupm.edu.sa,admin,users,5,update,"{""firstName"": {""to"": ""أدمن_e2e"", ""from"": ""أدمن""}}",2026-05-02 19:10:53.349887
+15,5,admin@kfupm.edu.sa,admin,users,5,update,"{""firstName"": {""to"": ""أدمن"", ""from"": ""أدمن_e2e""}}",2026-05-02 19:10:53.576387
+16,5,admin@kfupm.edu.sa,admin,users,5,update,"{""firstName"": {""to"": ""أدمن_e2e"", ""from"": ""أدمن""}}",2026-05-02 19:14:51.449284
+17,5,admin@kfupm.edu.sa,admin,users,5,update,"{""firstName"": {""to"": ""أدمن"", ""from"": ""أدمن_e2e""}}",2026-05-02 19:14:51.555956

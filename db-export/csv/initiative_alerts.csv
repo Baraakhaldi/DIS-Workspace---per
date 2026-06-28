@@ -1,0 +1,5 @@
+id,dashboard_id,message,message_en,severity,scope_type,scope_key,created_by_user_id,resolved_at,resolved_by_user_id,created_at
+1,1,as,"",info,general,,4,2026-04-30 16:34:13.564,4,2026-04-30 16:34:10.43133
+2,1,قم اشتغل انت وياه,"",critical,general,,4,2026-04-30 19:27:42.474,4,2026-04-30 18:42:01.929125
+4,3,تيست,تيست,warning,track,sponsorship,5,2026-05-02 21:39:48.92,7,2026-05-02 21:30:48.371036
+3,3,asas,as,warning,general,,5,2026-05-02 21:39:50.065,7,2026-05-02 21:01:40.671275

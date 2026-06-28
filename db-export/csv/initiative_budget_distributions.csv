@@ -1,0 +1,3 @@
+id,dashboard_id,category,amount,note,set_by_admin_id,created_at,updated_at
+2,3,marketing,200000,,5,2026-05-06 17:52:42.35899,2026-05-06 17:52:42.35899
+3,3,finance,300000,,5,2026-05-06 17:52:42.35899,2026-05-06 17:52:42.35899

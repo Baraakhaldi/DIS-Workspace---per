@@ -1,0 +1,13 @@
+id,phase_id,dashboard_id,title,title_en,status,assignee_name,track_key,due_date,finance_entry_id,is_placeholder,created_at,description,assigned_user_id,input_file_urls,input_link_urls,output_description,output_file_urls,output_link_urls,notes
+1,1,1,تحديد أهداف المبادرة,Define initiative objectives,done,قائد المبادرة,operations,2025-02-10,,t,2026-04-30 11:36:19.267047,"",,[],[],"",[],[],""
+2,1,1,إعداد الميزانية الأولية,Prepare initial budget,done,قائد المالية,finance,2025-02-20,,t,2026-04-30 11:36:19.269654,"",,[],[],"",[],[],""
+3,1,1,تحديد المسارات والفرق,Define tracks and teams,done,قائد المبادرة,operations,2025-02-28,,t,2026-04-30 11:36:19.272418,"",,[],[],"",[],[],""
+6,2,1,إطلاق منصة التسجيل,Launch registration platform,pending,قائد التقنية,tech,2025-03-31,,t,2026-04-30 11:36:19.282909,"",,[],[],"",[],[],""
+7,3,1,إدارة يوم الفعالية,Manage event day,pending,قائد العمليات,operations,2025-04-15,,t,2026-04-30 11:36:19.28732,"",,[],[],"",[],[],""
+8,3,1,تنسيق البث المباشر,Coordinate live streaming,pending,قائد الإعلام,media,2025-04-15,,t,2026-04-30 11:36:19.289443,"",,[],[],"",[],[],""
+9,3,1,استقبال الحضور,Receive attendees,pending,قائد المتطوعين,volunteer_management,2025-04-15,,t,2026-04-30 11:36:19.292787,"",,[],[],"",[],[],""
+10,4,1,إعداد تقرير ختامي,Prepare final report,pending,قائد المبادرة,operations,2025-05-10,,t,2026-04-30 11:36:19.297188,"",,[],[],"",[],[],""
+11,4,1,تقييم أداء الفريق,Evaluate team performance,pending,قائد المبادرة,operations,2025-05-12,,t,2026-04-30 11:36:19.299172,"",,[],[],"",[],[],""
+5,2,1,حجز قاعة الفعالية,Book event venue,done,قائد اللوجستيات,logistics,2025-03-20,,t,2026-04-30 11:36:19.28014,"",,[],[],"",[],[],""
+12,2,1,"يا ولد, ليه كذا",Hello,pending,براء خلودي,public_relations,2026-04-22,,f,2026-04-30 11:59:02.394738,"",,[],[],"",[],[],""
+4,2,1,إعداد خطة التسويق,Prepare marketing plan,done,قائد التسويق,marketing,2025-03-10,,t,2026-04-30 11:36:19.277328,"",,[],[],"",[],[],""
