@@ -36,3 +36,9 @@ id = "-nt8NSd13SI2JWLVvUP-3"
 uri = "file://db-export/guidebook-source.zip"
 type = "unspecified"
 title = "Guidebook Source — All Pages, Components & Text (i18n)"
+
+[[outputs]]
+id = "7r8GgAHoA20Ow2NcorfnR"
+uri = "file://db-export/api-and-api-zod.zip"
+type = "unspecified"
+title = "lib/api.ts + @workspace/api-zod package"
