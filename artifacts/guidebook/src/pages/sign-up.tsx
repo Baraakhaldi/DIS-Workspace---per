@@ -108,6 +108,10 @@ export default function SignUpPage() {
 
   async function handleEmailBlur() {
     if (!isValidEmail(email)) return;
+    if (!email.toLowerCase().endsWith("@kfupm.edu.sa")) {
+      setEmailError(t("signup.errEmailDomain"));
+      return;
+    }
     setCheckingEmail(true);
     try {
       const res = await checkEmail(email);
@@ -177,6 +181,7 @@ export default function SignUpPage() {
     if (!nameOk) return;
     if (!gender)           { setError(t("signup.errGender")); return; }
     if (!isValidEmail(email)) { setError(t("signup.errEmail")); return; }
+    if (!email.toLowerCase().endsWith("@kfupm.edu.sa")) { setError(t("signup.errEmailDomain")); return; }
 
     let resolvedEmailError = emailError;
     if (!resolvedEmailError && !checkingEmail) {
