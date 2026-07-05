@@ -192,12 +192,19 @@ export function ChatWidget() {
     }
   }, [open, view, loadConvList]);
 
+  // Scroll to latest message whenever messages change during streaming
   useEffect(() => {
     if (open && view === "chat" && !minimized) {
       bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-      inputRef.current?.focus();
     }
   }, [messages, open, minimized, view]);
+
+  // Focus the input only once when entering the chat view (not on every message update)
+  useEffect(() => {
+    if (!open || view !== "chat" || minimized) return;
+    const timer = setTimeout(() => inputRef.current?.focus(), 100);
+    return () => clearTimeout(timer);
+  }, [open, view, minimized]);
 
   const openConversation = async (item: ConvListItem) => {
     setChatLoading(true);
@@ -304,6 +311,7 @@ export function ChatWidget() {
       setMessages((prev) =>
         prev.map((m) => (m.timestamp === placeholderTs ? { ...m, streaming: false } : m))
       );
+      setTimeout(() => inputRef.current?.focus(), 50);
     } catch (err: unknown) {
       if ((err as Error).name !== "AbortError") {
         setMessages((prev) =>
