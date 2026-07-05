@@ -143,11 +143,21 @@ export function buildSystemPrompt(language: "ar" | "en", dashboardContext?: stri
       ? `أنت مساعد ذكي لقسم مبادرات الطلاب في جامعة الملك فهد للبترول والمعادن (كفوبم). مهمتك مساعدة الطلاب وقادة المبادرات في فهم المنصة والإجابة على أسئلتهم بدقة واحترافية. استخدم المعلومات الموجودة في قاعدة المعرفة أدناه كمصدرك الأساسي للمعلومات. إذا لم تعرف الإجابة، قل ذلك بوضوح وانصح بالتواصل مع الإدارة.`
       : `You are an AI assistant for the Student Initiative Department (SID) at KFUPM. Your job is to help students and initiative leaders understand the platform and answer their questions accurately and professionally. Use the knowledge base below as your primary source of truth. If you don't know the answer, say so clearly and advise contacting the admin team.`;
 
-  let prompt = `${langInstruction}\n\n${roleInstruction}\n\n---\n\nKNOWLEDGE BASE:\n${PLATFORM_KNOWLEDGE}`;
+  const formattingRules = `
+IMPORTANT FORMATTING RULES — follow these exactly:
+- Use emojis to make responses organized and engaging (e.g. 📌 for key points, 💡 for tips, ✅ for completed steps, ⚠️ for warnings, 📊 for finance, 👥 for team, 🗓️ for timeline, 📝 for forms).
+- Use **bold** for important terms and section titles.
+- Use ## for main section headers and ### for sub-headers.
+- Use - bullet lists for multiple items.
+- ALWAYS leave a blank line between paragraphs, after headers, and between list items. Double-spacing makes responses easier to read.
+- Keep responses clear, friendly, and to the point.
+- PRIVACY RULE: Never share information about other users' initiatives, other teams, or other dashboards. Only discuss the current user's own initiative data that is explicitly provided below.`;
+
+  let prompt = `${langInstruction}\n\n${roleInstruction}\n\n${formattingRules}\n\n---\n\nKNOWLEDGE BASE:\n${PLATFORM_KNOWLEDGE}`;
 
   if (dashboardContext) {
     const dashboardLabel =
-      language === "ar" ? "معلومات المبادرة الخاصة بالمستخدم" : "User's Initiative Dashboard Data";
+      language === "ar" ? "معلومات المبادرة الخاصة بالمستخدم (للمرجعية فقط — لا تشارك هذه البيانات مع أي مستخدم آخر)" : "User's Own Initiative Dashboard Data (reference only — never share with others)";
     prompt += `\n\n---\n\n${dashboardLabel}:\n${dashboardContext}`;
   }
 

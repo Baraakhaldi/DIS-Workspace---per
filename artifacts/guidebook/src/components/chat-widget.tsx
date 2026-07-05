@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, type ReactNode } from "react";
 import { MessageSquare, Send, X, Minus, Bot, Globe } from "lucide-react";
 import { useLocation } from "wouter";
 import { getUserToken, getAdminToken } from "@/lib/api";
@@ -13,6 +13,61 @@ interface Message {
 }
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+function renderMarkdown(raw: string): ReactNode {
+  const text = raw.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+  const lines = text.split("\n");
+  const nodes: ReactNode[] = [];
+  let key = 0;
+
+  const inline = (s: string): ReactNode => {
+    const parts = s.split(/(\*\*[^*]+\*\*)/g);
+    return parts.map((p, i) =>
+      p.startsWith("**") && p.endsWith("**")
+        ? <strong key={i}>{p.slice(2, -2)}</strong>
+        : p
+    );
+  };
+
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    const t = line.trim();
+
+    if (!t) {
+      nodes.push(<div key={key++} style={{ height: "10px" }} />);
+      i++;
+      continue;
+    }
+    if (t === "---") {
+      nodes.push(<hr key={key++} style={{ border: "none", borderTop: "1px solid hsl(var(--border))", margin: "6px 0" }} />);
+      i++;
+      continue;
+    }
+    if (t.startsWith("## ")) {
+      nodes.push(<div key={key++} style={{ fontWeight: 700, fontSize: "14px", marginTop: "12px", marginBottom: "6px" }}>{inline(t.slice(3))}</div>);
+      i++;
+      continue;
+    }
+    if (t.startsWith("### ")) {
+      nodes.push(<div key={key++} style={{ fontWeight: 600, fontSize: "13px", marginTop: "8px", marginBottom: "4px" }}>{inline(t.slice(4))}</div>);
+      i++;
+      continue;
+    }
+    if (t.startsWith("- ") || t.startsWith("* ")) {
+      const items: ReactNode[] = [];
+      while (i < lines.length && (lines[i].trim().startsWith("- ") || lines[i].trim().startsWith("* "))) {
+        items.push(<li key={i} style={{ marginBottom: "5px" }}>{inline(lines[i].trim().slice(2))}</li>);
+        i++;
+      }
+      nodes.push(<ul key={key++} style={{ margin: "4px 0 8px 0", paddingInlineStart: "18px", listStyle: "disc" }}>{items}</ul>);
+      continue;
+    }
+    nodes.push(<div key={key++} style={{ marginBottom: "3px" }}>{inline(line)}</div>);
+    i++;
+  }
+  return <>{nodes}</>;
+}
 
 function authHeaders(): Record<string, string> {
   const h: Record<string, string> = {};
@@ -61,7 +116,7 @@ export function ChatWidget() {
   const [initializing, setInitializing] = useState(false);
   const [initFailed, setInitFailed] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   const isRTL = chatLang === "ar";
@@ -352,24 +407,25 @@ export function ChatWidget() {
                       </span>
                     ) : (
                       <div style={{
-                        maxWidth: "82%",
+                        maxWidth: "84%",
                         padding: "10px 14px",
                         borderRadius: msg.role === "user" ? "16px 16px 4px 16px" : "16px 16px 16px 4px",
                         background: msg.role === "user" ? "hsl(var(--primary))" : "hsl(var(--card))",
                         color: msg.role === "user" ? "hsl(var(--primary-foreground))" : "hsl(var(--foreground))",
                         fontSize: "13.5px",
-                        lineHeight: 1.65,
+                        lineHeight: 1.7,
                         border: msg.role === "assistant" ? "1px solid hsl(var(--border))" : "none",
-                        whiteSpace: "pre-wrap",
                         wordBreak: "break-word",
                       }}>
                         {msg.streaming && !msg.content ? (
                           <span style={{ opacity: 0.6, fontStyle: "italic" }}>{t.thinking}</span>
+                        ) : msg.role === "assistant" ? (
+                          <>
+                            {renderMarkdown(msg.content)}
+                            {msg.streaming && <span style={{ opacity: 0.5, marginInlineStart: "2px" }}>▌</span>}
+                          </>
                         ) : (
-                          msg.content
-                        )}
-                        {msg.streaming && msg.content && (
-                          <span style={{ opacity: 0.5, marginInlineStart: "2px" }}>▌</span>
+                          <span style={{ whiteSpace: "pre-wrap" }}>{msg.content}</span>
                         )}
                       </div>
                     )}
@@ -383,22 +439,29 @@ export function ChatWidget() {
                 background: "hsl(var(--background))",
                 borderTop: "1px solid hsl(var(--border))",
                 padding: "10px 12px",
-                display: "flex", gap: "8px", alignItems: "center",
+                display: "flex", gap: "8px", alignItems: "flex-end",
               }}>
-                <input
+                <textarea
                   ref={inputRef}
                   value={input}
-                  onChange={(e) => setInput(e.target.value)}
+                  rows={1}
+                  onChange={(e) => {
+                    setInput(e.target.value);
+                    const el = e.target;
+                    el.style.height = "auto";
+                    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+                  }}
                   onKeyDown={handleKey}
                   placeholder={t.placeholder}
                   disabled={loading || initializing}
                   style={{
                     flex: 1, border: "1px solid hsl(var(--border))",
-                    borderRadius: "9999px", padding: "9px 16px",
-                    fontSize: "13.5px", outline: "none",
+                    borderRadius: "12px", padding: "9px 14px",
+                    fontSize: "13.5px", outline: "none", resize: "none",
                     background: "hsl(var(--background))", color: "hsl(var(--foreground))",
                     fontFamily: "inherit", direction: isRTL ? "rtl" : "ltr",
                     opacity: loading || initializing ? 0.6 : 1,
+                    lineHeight: 1.5, overflowY: "auto",
                   }}
                 />
                 <button
