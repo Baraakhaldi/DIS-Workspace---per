@@ -9,11 +9,13 @@ export const conversations = pgTable("conversations", {
   dashboardSlug: text("dashboard_slug"),
   language: text("language").notNull().default("ar"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
 export const insertConversationSchema = createInsertSchema(conversations).omit({
   id: true,
   createdAt: true,
+  updatedAt: true,
 });
 
 export type Conversation = typeof conversations.$inferSelect;

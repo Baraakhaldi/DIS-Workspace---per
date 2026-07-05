@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from "express";
-import { eq, asc } from "drizzle-orm";
+import { eq, asc, desc } from "drizzle-orm";
 import OpenAI from "openai";
 import { db } from "@workspace/db";
 import { conversations, messages } from "@workspace/db/schema";
@@ -97,6 +97,50 @@ ${financeSummary || "  No finance entries yet"}`;
   }
 }
 
+function autoTitle(text: string): string {
+  const cleaned = text.trim().replace(/\s+/g, " ");
+  return cleaned.length <= 60 ? cleaned : cleaned.slice(0, 57) + "…";
+}
+
+// List conversations for the current user
+router.get("/chat/conversations", async (req: Request, res: Response) => {
+  const identity = getChatIdentity(req);
+  if (!identity) {
+    res.status(401).json({ error: "session_expired" });
+    return;
+  }
+
+  const convs = await db
+    .select()
+    .from(conversations)
+    .where(eq(conversations.userId, identity.userId))
+    .orderBy(desc(conversations.updatedAt));
+
+  const result = await Promise.all(
+    convs.map(async (conv) => {
+      const [last] = await db
+        .select()
+        .from(messages)
+        .where(eq(messages.conversationId, conv.id))
+        .orderBy(desc(messages.createdAt))
+        .limit(1);
+      return {
+        id: conv.id,
+        title: conv.title,
+        language: conv.language,
+        createdAt: conv.createdAt,
+        updatedAt: conv.updatedAt,
+        dashboardSlug: conv.dashboardSlug,
+        lastMessage: last
+          ? { role: last.role, content: last.content.slice(0, 100) }
+          : null,
+      };
+    })
+  );
+
+  res.json(result);
+});
+
 router.post("/chat/conversations", async (req: Request, res: Response) => {
   const identity = getChatIdentity(req);
   if (!identity) {
@@ -110,11 +154,12 @@ router.post("/chat/conversations", async (req: Request, res: Response) => {
   };
 
   const lang = language === "en" ? "en" : "ar";
+  const defaultTitle = lang === "ar" ? "محادثة جديدة" : "New Conversation";
 
   const [conv] = await db
     .insert(conversations)
     .values({
-      title: dashboardSlug ? `Dashboard: ${dashboardSlug}` : "Platform Chat",
+      title: defaultTitle,
       userId: identity.userId,
       dashboardSlug: dashboardSlug ?? null,
       language: lang,
@@ -186,6 +231,22 @@ router.post("/chat/conversations/:id/messages", async (req: Request, res: Respon
     .from(messages)
     .where(eq(messages.conversationId, id))
     .orderBy(asc(messages.createdAt));
+
+  // Auto-title from the first user message
+  const userMsgs = history.filter((m) => m.role === "user");
+  const defaultTitle = lang === "ar" ? "محادثة جديدة" : "New Conversation";
+  const needsTitle = conv.title === defaultTitle || conv.title === "Platform Chat" || conv.title.startsWith("Dashboard:");
+  if (userMsgs.length === 1 && needsTitle) {
+    await db
+      .update(conversations)
+      .set({ title: autoTitle(content.trim()), updatedAt: new Date() })
+      .where(eq(conversations.id, id));
+  } else {
+    await db
+      .update(conversations)
+      .set({ updatedAt: new Date() })
+      .where(eq(conversations.id, id));
+  }
 
   const dashboardContext = conv.dashboardSlug
     ? await buildDashboardContext(conv.dashboardSlug, identity.userId)
