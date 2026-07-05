@@ -70,7 +70,7 @@ export default function AdminInitiativeListingPage() {
     }
     const role = getStoredAdminRole();
     setAdminRole(role);
-    if (role !== "super_admin" && role !== "admin") {
+    if (role !== "admin") {
       setLocation("/admin/dashboard");
       return;
     }

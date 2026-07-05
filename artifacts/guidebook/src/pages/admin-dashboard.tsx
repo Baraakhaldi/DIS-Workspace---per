@@ -120,10 +120,8 @@ const CATEGORY_LABELS: Record<string, string> = {
 };
 
 const ROLE_LABELS: Record<string, string> = {
-  super_admin: "مدير عام",
-  admin:       "مدير",
-  evaluator:   "مقيّم",
-  user:        "مستخدم",
+  admin: "مدير",
+  user:  "مستخدم",
 };
 
 function getCategoryLabel(key: string, lang: string): string {
@@ -171,9 +169,7 @@ function getAnswerLabel(labelOrKey: string, lang: string): string {
 
 function getRoleLabel(role: string, lang: string): string {
   const labels: Record<string, { ar: string; en: string }> = {
-    super_admin: { ar: "مدير عام", en: "Super Admin" },
     admin:       { ar: "مدير",     en: "Admin" },
-    evaluator:   { ar: "مقيّم",    en: "Evaluator" },
     user:        { ar: "مستخدم",   en: "User" },
   };
   const entry = labels[role];
@@ -206,10 +202,8 @@ const STATUS_PAL: Record<string, { bg: string; c: string; b: string }> = {
 };
 
 const ROLE_PAL: Record<string, { bg: string; c: string; b: string }> = {
-  super_admin: { bg: "var(--k-c-teal-bg)",   c: "var(--k-c-teal)",   b: "var(--k-c-teal-border)"   },
-  admin:       { bg: "var(--k-c-blue-bg)",   c: "var(--k-c-blue)",   b: "var(--k-c-blue-border)"   },
-  evaluator:   { bg: "var(--k-c-purple-bg)", c: "var(--k-c-purple)", b: "var(--k-c-purple-border)" },
-  user:        { bg: "var(--k-bg-2)",        c: "var(--k-fg-60)",    b: "var(--k-divider)"         },
+  admin: { bg: "var(--k-c-blue-bg)", c: "var(--k-c-blue)", b: "var(--k-c-blue-border)" },
+  user:  { bg: "var(--k-bg-2)",      c: "var(--k-fg-60)",  b: "var(--k-divider)"       },
 };
 
 function StatusBadge({ status }: { status: string }) {
@@ -251,7 +245,7 @@ function formatDate(iso: string, lang = "ar") {
 }
 
 type Section = "overview" | "submissions" | "users";
-type AdminRole = "super_admin" | "admin" | "evaluator" | "";
+type AdminRole = "admin" | "";
 
 function getSectionFromPath(path: string): Section {
   if (path.includes("/users")) return "users";
@@ -259,10 +253,8 @@ function getSectionFromPath(path: string): Section {
   return "overview";
 }
 
-function canAccess(role: AdminRole, section: Section): boolean {
-  if (role === "super_admin" || role === "admin") return true;
-  if (role === "evaluator") return section === "submissions";
-  return false;
+function canAccess(role: AdminRole, _section: Section): boolean {
+  return role === "admin";
 }
 
 export default function AdminDashboardPage() {
@@ -277,9 +269,6 @@ export default function AdminDashboardPage() {
     }
     const role = getStoredAdminRole() as AdminRole;
     setAdminRole(role);
-    if (role === "evaluator" && rawSection !== "submissions") {
-      setLocation("/admin/dashboard/submit");
-    }
   }, [setLocation, rawSection]);
 
   const section: Section = canAccess(adminRole, rawSection) ? rawSection : "submissions";
@@ -306,7 +295,7 @@ export default function AdminDashboardPage() {
       .then(data => { setInitiatives(data); setLoadingInit(false); })
       .catch(() => { setErrorInit(t("admin.failedLoadSubs")); setLoadingInit(false); });
 
-    if (adminRole === "super_admin" || adminRole === "admin") {
+    if (adminRole === "admin") {
       fetchAdminUsers()
         .then(data => { setUsers(data); setLoadingUsers(false); })
         .catch(() => { setErrorUsers(t("admin.failedLoadUsers")); setLoadingUsers(false); });
@@ -363,7 +352,7 @@ export default function AdminDashboardPage() {
     u.phone.includes(searchUsers)
   );
 
-  const isAdminOrSuper = adminRole === "super_admin" || adminRole === "admin";
+  const isAdminOrSuper = adminRole === "admin";
 
   const { t, dir, lang } = useLanguage();
 
@@ -750,7 +739,6 @@ function OverviewSection({
         <StatCard label={t("admin.stat.review")} value={loadingInit ? "—" : (stats?.byStatus["قيد الدراسة"] ?? 0)} color="var(--k-c-amber)" />
         <StatCard label={t("admin.stat.accepted")} value={loadingInit ? "—" : (stats?.byStatus["مقبولة"] ?? 0)} color="var(--k-c-teal)" />
         <StatCard label={t("admin.stat.rejected")} value={loadingInit ? "—" : (stats?.byStatus["مرفوضة"] ?? 0)} color="var(--k-c-orange)" />
-        <StatCard label={t("admin.stat.evaluators")} value={loadingUsers ? "—" : (stats?.evaluatorCount ?? 0)} color="var(--k-c-purple)" />
         <StatCard label={t("admin.stat.evaluated")} value={loadingInit ? "—" : (stats?.evaluatedCount ?? 0)} color="#10b981" sub={`${t("admin.stat.remaining")}: ${stats?.remaining ?? 0}`} />
         <StatCard label={t("admin.stat.totalUsers")} value={loadingUsers ? "—" : users.length} color="#6366f1" />
       </div>
@@ -859,8 +847,7 @@ function SubmissionsSection({
   const [sortBy, setSortBy] = useState<"date" | "name" | "status" | "score">("date");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
 
-  const isAdminOrSuper = adminRole === "super_admin" || adminRole === "admin";
-
+  const isAdminOrSuper = adminRole === "admin";
 
   useEffect(() => {
     if (highlightedId !== null) {
@@ -927,7 +914,7 @@ function SubmissionsSection({
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1.5rem" }}>
         <SectionHeading
           title={t("admin.initiatives.title")}
-          subtitle={adminRole === "evaluator" ? t("admin.evalSubTitle") : t("admin.detailsSubTitle")}
+          subtitle={t("admin.detailsSubTitle")}
         />
         {isAdminOrSuper && (
           <button
@@ -1121,7 +1108,7 @@ function SubmissionsSection({
                         <svg width="12" height="12" viewBox="0 0 14 14" fill="none">
                           <path d="M9.5 1.5l3 3L4 13H1v-3L9.5 1.5z" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
                         </svg>
-                        {adminRole === "evaluator" ? t("admin.evaluate") : t("admin.view")}
+                        {t("admin.view")}
                       </button>
                     </td>
                   </tr>
@@ -1200,8 +1187,7 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
   const [submitMsg, setSubmitMsg]       = useState("");
   const [submitSuccess, setSubmitSuccess] = useState(false);
 
-  const isAdminOrSuper = adminRole === "super_admin" || adminRole === "admin";
-  const isEvaluator    = adminRole === "evaluator";
+  const isAdminOrSuper = adminRole === "admin";
 
   useEffect(() => {
     fetchEvaluations(initiative.id)
@@ -1209,9 +1195,7 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
         setEvaluations(data);
         const initScores: Record<string, number> = { ...defaultScores };
         const initComments: Record<string, string> = { ...defaultComments };
-        const myEvals = currentUserId != null
-          ? data.filter(ev => ev.evaluatorId === currentUserId)
-          : data;
+        const myEvals = data;
         for (const ev of myEvals) {
           initScores[ev.questionKey]   = ev.score;
           initComments[ev.questionKey] = ev.comment;
@@ -1424,7 +1408,7 @@ function InitiativeDetailPanel({ initiative, onClose, onSave, onDelete, adminRol
 
         <div>
           <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-teal)", letterSpacing: "0.05em", marginBottom: "0.75rem" }}>
-            {isEvaluator ? t("admin.myEval") : t("admin.evalForm")}
+            {t("admin.evalForm")}
           </div>
           {loadingEvals ? (
             <div style={{ color: "var(--k-fg-faint)", fontSize: "0.88rem" }}>{t("admin.loadingEvals")}</div>
@@ -1898,9 +1882,7 @@ function UserDetailModal({ user, initiatives, onClose, onSave, onDelete, onNavig
             editEl={
               <select value={role} onChange={e => setRole(e.target.value)} style={{ ...inp, appearance: "none" }}>
                 <option value="user">{t("admin.roleUser")}</option>
-                <option value="evaluator">{t("admin.roleEvaluator")}</option>
                 <option value="admin">{t("admin.roleAdmin")}</option>
-                <option value="super_admin">{t("admin.roleSuperAdmin")}</option>
               </select>
             }
           />

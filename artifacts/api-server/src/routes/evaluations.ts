@@ -5,7 +5,7 @@ import { requireRole } from "./adminAuth";
 
 const router: IRouter = Router();
 
-router.post("/evaluations", requireRole("super_admin", "admin", "evaluator"), async (req, res) => {
+router.post("/evaluations", requireRole("admin"), async (req, res) => {
   const body = req.body as Record<string, unknown>;
   const initiativeId = typeof body.initiativeId === "number" ? body.initiativeId : parseInt(String(body.initiativeId ?? ""), 10);
   const questionKey  = typeof body.questionKey === "string" ? body.questionKey.trim() : "";
@@ -72,58 +72,30 @@ router.post("/evaluations", requireRole("super_admin", "admin", "evaluator"), as
   }
 });
 
-router.get("/evaluations/:initiativeId", requireRole("super_admin", "admin", "evaluator"), async (req, res) => {
+router.get("/evaluations/:initiativeId", requireRole("admin"), async (req, res) => {
   const initiativeId = parseInt(String(req.params.initiativeId), 10);
   if (!Number.isInteger(initiativeId) || initiativeId <= 0) {
     res.status(400).json({ error: "Invalid initiativeId" });
     return;
   }
 
-  const session = req.adminUser!;
-  const isAdmin  = session.role === "super_admin" || session.role === "admin";
-
   try {
-    let rows;
-    if (isAdmin) {
-      rows = await db
-        .select({
-          id: evaluationsTable.id,
-          initiativeId: evaluationsTable.initiativeId,
-          evaluatorId: evaluationsTable.evaluatorId,
-          evaluatorFirstName: usersTable.firstName,
-          evaluatorLastName: usersTable.lastName,
-          questionKey: evaluationsTable.questionKey,
-          score: evaluationsTable.score,
-          comment: evaluationsTable.comment,
-          createdAt: evaluationsTable.createdAt,
-        })
-        .from(evaluationsTable)
-        .leftJoin(usersTable, eq(evaluationsTable.evaluatorId, usersTable.id))
-        .where(eq(evaluationsTable.initiativeId, initiativeId))
-        .orderBy(desc(evaluationsTable.createdAt));
-    } else {
-      rows = await db
-        .select({
-          id: evaluationsTable.id,
-          initiativeId: evaluationsTable.initiativeId,
-          evaluatorId: evaluationsTable.evaluatorId,
-          evaluatorFirstName: usersTable.firstName,
-          evaluatorLastName: usersTable.lastName,
-          questionKey: evaluationsTable.questionKey,
-          score: evaluationsTable.score,
-          comment: evaluationsTable.comment,
-          createdAt: evaluationsTable.createdAt,
-        })
-        .from(evaluationsTable)
-        .leftJoin(usersTable, eq(evaluationsTable.evaluatorId, usersTable.id))
-        .where(
-          and(
-            eq(evaluationsTable.initiativeId, initiativeId),
-            eq(evaluationsTable.evaluatorId, session.userId),
-          ),
-        )
-        .orderBy(desc(evaluationsTable.createdAt));
-    }
+    const rows = await db
+      .select({
+        id: evaluationsTable.id,
+        initiativeId: evaluationsTable.initiativeId,
+        evaluatorId: evaluationsTable.evaluatorId,
+        evaluatorFirstName: usersTable.firstName,
+        evaluatorLastName: usersTable.lastName,
+        questionKey: evaluationsTable.questionKey,
+        score: evaluationsTable.score,
+        comment: evaluationsTable.comment,
+        createdAt: evaluationsTable.createdAt,
+      })
+      .from(evaluationsTable)
+      .leftJoin(usersTable, eq(evaluationsTable.evaluatorId, usersTable.id))
+      .where(eq(evaluationsTable.initiativeId, initiativeId))
+      .orderBy(desc(evaluationsTable.createdAt));
 
     res.json(rows.map(r => ({
       ...r,
@@ -135,7 +107,7 @@ router.get("/evaluations/:initiativeId", requireRole("super_admin", "admin", "ev
   }
 });
 
-router.get("/admin/stats", requireRole("super_admin", "admin"), async (_req, res) => {
+router.get("/admin/stats", requireRole("admin"), async (_req, res) => {
   try {
     const initiatives = await db.select({
       id: initiativesTable.id,
@@ -148,11 +120,7 @@ router.get("/admin/stats", requireRole("super_admin", "admin"), async (_req, res
       byStatus[i.status] = (byStatus[i.status] ?? 0) + 1;
     }
 
-    const evaluatorRows = await db
-      .select({ id: usersTable.id })
-      .from(usersTable)
-      .where(eq(usersTable.role, "evaluator"));
-    const evaluatorCount = evaluatorRows.length;
+    const evaluatorCount = 0;
 
     const evaluatedIds = await db
       .selectDistinct({ initiativeId: evaluationsTable.initiativeId })
@@ -173,7 +141,7 @@ router.get("/admin/stats", requireRole("super_admin", "admin"), async (_req, res
   }
 });
 
-router.get("/admin/initiative-scores", requireRole("super_admin", "admin"), async (_req, res) => {
+router.get("/admin/initiative-scores", requireRole("admin"), async (_req, res) => {
   try {
     const rows = await db
       .select({

@@ -16,7 +16,7 @@ const PAGE_SIZE = 50;
 const SENSITIVE_NAMES = new Set(["id", "role", "status", "slug", "email", "student_id", "password", "created_at"]);
 
 const ENUM_OPTIONS: Record<string, string[]> = {
-  role: ["super_admin", "admin", "evaluator", "user"],
+  role: ["admin", "user"],
   status: ["pending", "approved", "rejected", "in_progress", "completed", "active", "inactive"],
   severity: ["info", "warning", "error", "critical"],
   action: ["insert", "update", "delete"],
@@ -127,7 +127,7 @@ export default function AdminDatabasesPage() {
     if (!isAdminAuthenticated()) { setLocation("/admin"); return; }
     const role = getStoredAdminRole();
     setAdminRole(role);
-    if (role !== "super_admin" && role !== "admin") {
+    if (role !== "admin") {
       setLocation("/admin/dashboard");
       return;
     }

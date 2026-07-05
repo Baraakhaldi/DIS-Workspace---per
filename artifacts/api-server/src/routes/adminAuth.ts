@@ -6,7 +6,7 @@ import { eq } from "drizzle-orm";
 
 const router: IRouter = Router();
 
-export type AdminRole = "super_admin" | "admin" | "evaluator";
+export type AdminRole = "admin";
 
 export interface AdminSession {
   userId: number;
@@ -29,7 +29,7 @@ function generateToken(): string {
   return crypto.randomBytes(32).toString("hex");
 }
 
-const ALLOWED_ROLES: AdminRole[] = ["super_admin", "admin", "evaluator"];
+const ALLOWED_ROLES: AdminRole[] = ["admin"];
 
 export function requireAdminAuth(req: Request, res: Response, next: NextFunction) {
   const token = req.headers["x-admin-token"];

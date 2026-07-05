@@ -9,7 +9,7 @@ const ADMIN_ACCOUNTS = [
     lastName: "الخلود",
     phone: "0501234567",
     password: "Abokhloud1122@#",
-    role: "super_admin" as const,
+    role: "admin" as const,
   },
   {
     email: "admin@kfupm.edu.sa",
@@ -18,15 +18,6 @@ const ADMIN_ACCOUNTS = [
     phone: "0502345678",
     password: "admin123456",
     role: "admin" as const,
-  },
-  {
-    email: "evaluator_test@kfupm.edu.sa",
-    firstName: "مقيّم",
-    lastName: "تجريبي",
-    phone: "0503456789",
-    password: "evaluator123",
-    role: "evaluator" as const,
-    studentId: "202012345",
   },
 ];
 

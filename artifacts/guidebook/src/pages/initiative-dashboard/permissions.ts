@@ -9,7 +9,7 @@ export function isFinanceLead(role: string | undefined): boolean {
 }
 
 export function canManageFinance(role: string | undefined): boolean {
-  return role === "leader" || role === "finance_lead" || role === "admin" || role === "super_admin";
+  return role === "leader" || role === "finance_lead" || role === "admin";
 }
 
 export function canManageTimeline(role: string | undefined): boolean {
@@ -21,7 +21,7 @@ export function canAddPhase(role: string | undefined): boolean {
 }
 
 export function canApproveFinance(role: string | undefined): boolean {
-  return role === "leader" || role === "finance_lead" || role === "admin" || role === "super_admin";
+  return role === "leader" || role === "finance_lead" || role === "admin";
 }
 
 

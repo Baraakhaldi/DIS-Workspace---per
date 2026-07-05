@@ -63,7 +63,7 @@ export default function InitiativeDashboardPage() {
   const [, setLocation] = useLocation();
   const { dir, lang } = useLanguage();
 
-  const isAdmin = ["admin", "super_admin"].includes(getAdminRole());
+  const isAdmin = getAdminRole() === "admin";
 
   function buildNavLinks(userRole?: string) {
     const isLeader = isAdmin || userRole === "leader" || userRole === "submitter";
