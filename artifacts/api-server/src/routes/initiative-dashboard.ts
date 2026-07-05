@@ -1391,14 +1391,18 @@ router.get("/initiative-dashboard/:dashboardId/team/members", async (req: Authed
   }
 });
 
-router.post("/initiative-dashboard/:dashboardId/team/positions", requireUserAuth, async (req: AuthedRequest, res: Response) => {
-  const session = req.userSession!;
+router.post("/initiative-dashboard/:dashboardId/team/positions", async (req: AuthedRequest, res: Response) => {
+  const adminSession = lookupAdminSession(req.headers["x-admin-token"]);
+  const session = lookupUserSession(req.headers["x-user-token"]);
+  if (!adminSession && !session) { res.status(401).json({ error: "Unauthorized" }); return; }
   const dashboardId = Number(req.params.dashboardId);
 
   try {
-    const member = await getDashboardMembership(dashboardId, session.userId);
-    if (!member || member.role !== "leader") { res.status(403).json({ error: "Only leaders can manage team positions" }); return; }
-    if (!await assertNotLocked(dashboardId, res)) return;
+    if (!adminSession) {
+      const member = await getDashboardMembership(dashboardId, session!.userId);
+      if (!member || member.role !== "leader") { res.status(403).json({ error: "Only leaders can manage team positions" }); return; }
+      if (!await assertNotLocked(dashboardId, res)) return;
+    }
 
     const { title, titleEn, layer, parentId, order, assignedNameOverride, trackKey } = (req.body ?? {}) as Record<string, unknown>;
     if (!title || typeof title !== "string") { res.status(400).json({ error: "title required" }); return; }
@@ -1416,7 +1420,7 @@ router.post("/initiative-dashboard/:dashboardId/team/positions", requireUserAuth
 
     await db.insert(initiativeLogsTable).values({
       dashboardId,
-      actorUserId: session.userId,
+      actorUserId: session?.userId ?? null,
       action: "team_position_created",
       detail: JSON.stringify({ positionId: inserted.id, title }),
     });
@@ -1428,15 +1432,19 @@ router.post("/initiative-dashboard/:dashboardId/team/positions", requireUserAuth
   }
 });
 
-router.patch("/initiative-dashboard/:dashboardId/team/positions/:positionId", requireUserAuth, async (req: AuthedRequest, res: Response) => {
-  const session = req.userSession!;
+router.patch("/initiative-dashboard/:dashboardId/team/positions/:positionId", async (req: AuthedRequest, res: Response) => {
+  const adminSession = lookupAdminSession(req.headers["x-admin-token"]);
+  const session = lookupUserSession(req.headers["x-user-token"]);
+  if (!adminSession && !session) { res.status(401).json({ error: "Unauthorized" }); return; }
   const dashboardId = Number(req.params.dashboardId);
   const positionId = Number(req.params.positionId);
 
   try {
-    const member = await getDashboardMembership(dashboardId, session.userId);
-    if (!member || member.role !== "leader") { res.status(403).json({ error: "Only leaders can update team positions" }); return; }
-    if (!await assertNotLocked(dashboardId, res)) return;
+    if (!adminSession) {
+      const member = await getDashboardMembership(dashboardId, session!.userId);
+      if (!member || member.role !== "leader") { res.status(403).json({ error: "Only leaders can update team positions" }); return; }
+      if (!await assertNotLocked(dashboardId, res)) return;
+    }
 
     const body = (req.body ?? {}) as Record<string, unknown>;
     const updateData: Partial<typeof initiativeTeamPositionsTable.$inferInsert> = {};
@@ -1486,7 +1494,7 @@ router.patch("/initiative-dashboard/:dashboardId/team/positions/:positionId", re
 
     await db.insert(initiativeLogsTable).values({
       dashboardId,
-      actorUserId: session.userId,
+      actorUserId: session?.userId ?? null,
       action: "team_position_updated",
       detail: JSON.stringify({ positionId, ...updateData }),
     });
@@ -1508,15 +1516,19 @@ router.patch("/initiative-dashboard/:dashboardId/team/positions/:positionId", re
   }
 });
 
-router.delete("/initiative-dashboard/:dashboardId/team/positions/:positionId", requireUserAuth, async (req: AuthedRequest, res: Response) => {
-  const session = req.userSession!;
+router.delete("/initiative-dashboard/:dashboardId/team/positions/:positionId", async (req: AuthedRequest, res: Response) => {
+  const adminSession = lookupAdminSession(req.headers["x-admin-token"]);
+  const session = lookupUserSession(req.headers["x-user-token"]);
+  if (!adminSession && !session) { res.status(401).json({ error: "Unauthorized" }); return; }
   const dashboardId = Number(req.params.dashboardId);
   const positionId = Number(req.params.positionId);
 
   try {
-    const member = await getDashboardMembership(dashboardId, session.userId);
-    if (!member || member.role !== "leader") { res.status(403).json({ error: "Only leaders can delete team positions" }); return; }
-    if (!await assertNotLocked(dashboardId, res)) return;
+    if (!adminSession) {
+      const member = await getDashboardMembership(dashboardId, session!.userId);
+      if (!member || member.role !== "leader") { res.status(403).json({ error: "Only leaders can delete team positions" }); return; }
+      if (!await assertNotLocked(dashboardId, res)) return;
+    }
 
     const deleted = await db.delete(initiativeTeamPositionsTable)
       .where(and(eq(initiativeTeamPositionsTable.id, positionId), eq(initiativeTeamPositionsTable.dashboardId, dashboardId)))
@@ -1526,7 +1538,7 @@ router.delete("/initiative-dashboard/:dashboardId/team/positions/:positionId", r
 
     await db.insert(initiativeLogsTable).values({
       dashboardId,
-      actorUserId: session.userId,
+      actorUserId: session?.userId ?? null,
       action: "team_position_deleted",
       detail: JSON.stringify({ positionId }),
     });

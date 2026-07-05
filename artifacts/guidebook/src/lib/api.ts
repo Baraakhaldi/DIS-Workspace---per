@@ -227,7 +227,7 @@ export async function lookupUserByEmail(email: string): Promise<ApiUserPublic> {
 export async function searchUsers(q: string): Promise<ApiUserPublic[]> {
   if (q.trim().length < 2) return [];
   const res = await fetch(`${BASE}/users/search?q=${encodeURIComponent(q.trim())}`, {
-    headers: { "x-user-token": getUserToken() },
+    headers: { "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
   });
   if (!res.ok) return [];
   return res.json() as Promise<ApiUserPublic[]>;
@@ -929,7 +929,7 @@ export async function createTeamPosition(dashboardId: number, payload: {
   return json<ApiTeamPosition>(
     await fetch(`${BASE}/initiative-dashboard/${dashboardId}/team/positions`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-user-token": getUserToken() },
+      headers: { "Content-Type": "application/json", "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
       body: JSON.stringify(payload),
     }),
   );
@@ -948,7 +948,7 @@ export async function updateTeamPosition(dashboardId: number, positionId: number
   return json<ApiTeamPosition>(
     await fetch(`${BASE}/initiative-dashboard/${dashboardId}/team/positions/${positionId}`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json", "x-user-token": getUserToken() },
+      headers: { "Content-Type": "application/json", "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
       body: JSON.stringify(payload),
     }),
   );
@@ -957,7 +957,7 @@ export async function updateTeamPosition(dashboardId: number, positionId: number
 export async function deleteTeamPosition(dashboardId: number, positionId: number): Promise<void> {
   const res = await fetch(`${BASE}/initiative-dashboard/${dashboardId}/team/positions/${positionId}`, {
     method: "DELETE",
-    headers: { "x-user-token": getUserToken() },
+    headers: { "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
   });
   if (!res.ok) throw new Error(await res.text());
 }
