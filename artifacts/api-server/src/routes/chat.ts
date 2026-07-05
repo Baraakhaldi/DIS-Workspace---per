@@ -210,12 +210,54 @@ router.post("/chat/conversations/:id/messages", async (req: Request, res: Respon
       stream: true,
     });
 
+    let pending = "";
+    let inThink = false;
+
     for await (const chunk of stream) {
       const token = chunk.choices[0]?.delta?.content;
-      if (token) {
-        fullResponse += token;
-        res.write(`data: ${JSON.stringify({ content: token })}\n\n`);
+      if (!token) continue;
+
+      pending += token;
+      let output = "";
+
+      while (pending.length > 0) {
+        if (inThink) {
+          const endIdx = pending.indexOf("</think>");
+          if (endIdx !== -1) {
+            pending = pending.slice(endIdx + 8);
+            inThink = false;
+          } else {
+            if (pending.length > 8) pending = pending.slice(pending.length - 8);
+            break;
+          }
+        } else {
+          const startIdx = pending.indexOf("<think>");
+          if (startIdx !== -1) {
+            output += pending.slice(0, startIdx);
+            pending = pending.slice(startIdx + 7);
+            inThink = true;
+          } else {
+            let partialLen = 0;
+            const tag = "<think>";
+            for (let j = 1; j < tag.length; j++) {
+              if (pending.endsWith(tag.slice(0, j))) partialLen = j;
+            }
+            output += pending.slice(0, pending.length - partialLen);
+            pending = pending.slice(pending.length - partialLen);
+            break;
+          }
+        }
       }
+
+      if (output) {
+        fullResponse += output;
+        res.write(`data: ${JSON.stringify({ content: output })}\n\n`);
+      }
+    }
+
+    if (!inThink && pending) {
+      fullResponse += pending;
+      res.write(`data: ${JSON.stringify({ content: pending })}\n\n`);
     }
 
     await db.insert(messages).values({

@@ -1,0 +1,50 @@
+<think>
+The user just sent "test" - this is likely a test message to see if I'm working. I should respond in a friendly, professional way confirming I'm here and ready to help, while keeping it brief.
+</think>
+
+Hello! 👋 I'm here to help you with the Student Initiative Department (SID) platform at KFUPM.
+
+It looks like you've sent a test message — everything's working on my end! 
+
+If you have any questions about submitting an initiative, managing your dashboard, the finance system, team structure, or anything else related to the platform, feel free to ask.
+
+I also notice from your dashboard data that your initiative **"baraa"** is currently **Active** and unlocked, with one team position still unassigned. Let me know if you'd like help with any of that! 🚀
+ابي اعرف وش المعلومات الي عندك
+<think>
+The user is writing in Arabic asking "I want to know what information you have." They want to know what information I have access to. I should reply in English as per my instructions, but acknowledge their Arabic. Let me explain what I know based on my knowledge base and the dashboard data shared withme.
+</think>
+
+I have two types of information available to me:
+
+## 📚 1. Platform Knowledge Base (General Info)
+
+I know everything about the **SID Platform** at KFUPM, including:
+
+- **How to submit an initiative** — the 13-question form at `/submit` (general type, registration type, originality, name, team size, description, problem addressed, supporting data, innovative idea, differentiation, goals, launch date, and initiative file).
+- **Initiative Dashboard sections** — Overview, Tracks, Timeline, Finance, Team, Logs, and Admin Tab.
+- **Finance System** — how to add entries, required fields (IBAN, recipient, authorization docs, invoices), payment types, and approval workflow.
+- **Statuses** — Under Review, Accepted, Rejected.
+- **Team Structure** — 3 layers (Leadership, Leads with minimum 9, Members).
+- **Regulations** — KFUPM alignment, 10-member minimum leadership, finance approval requirements, document retention.
+- **FAQ** — registration, tracking submissions, editing, dashboard access, password reset, and more.
+- **Contact info** — for issues outside my scope.
+
+---
+
+## 📊 2. Your Initiative Dashboard Data (Specific to You)
+
+From your current session, I can see:
+
+- **Initiative Name:** baraa
+- **Description:** d;kmqkfdkfeq;f;we f epmfe mmf em l
+- **Status:** Active
+- **Finance Rejected:** No
+- **Dashboard Locked:** No
+- **Admin Notes:** sadsd
+- **Team Positions:** 1 position — "asasa (asasasaas)" — currently **unassigned**
+- **Recent Finance Entries:** 1 entry
+  - Item: يشسي | Category: operations | Qty: 112 | Cost: 0 | Status: paid
+
+---
+
+If you want details on any specific area — submitting, finance, team setup, or anything about your initiative "baraa" — just ask! 😊
