@@ -865,6 +865,7 @@ const translations: Dict = {
   "signup.errGender":           { ar: "الرجاء تحديد الجنس.",                  en: "Please select your gender." },
   "signup.errEmail":            { ar: "الرجاء إدخال بريد إلكتروني صحيح (مثال: name@domain.com).", en: "Please enter a valid email (e.g. name@domain.com)." },
   "signup.errEmailUsed":        { ar: "هذا البريد الإلكتروني مستخدم بالفعل", en: "This email is already in use" },
+  "signup.errEmailDomain":      { ar: "يجب أن يكون البريد الإلكتروني من نطاق @kfupm.edu.sa فقط", en: "Only @kfupm.edu.sa email addresses are allowed" },
   "signup.errPhoneRequired":    { ar: "رقم الجوال مطلوب.",                    en: "Phone number is required." },
   "signup.errPhone9":           { ar: "رقم الجوال يجب أن يكون 9 أرقام فقط بدون مفتاح الدولة.", en: "Phone must be 9 digits without country code." },
   "signup.errPhoneUsed":        { ar: "رقم الجوال مستخدم بالفعل",            en: "This phone number is already in use" },

@@ -207,6 +207,11 @@ router.post("/users", async (req, res) => {
     return;
   }
 
+  if (!email.toLowerCase().endsWith("@kfupm.edu.sa")) {
+    res.status(400).json({ error: "يجب أن يكون البريد الإلكتروني من نطاق @kfupm.edu.sa", field: "email" });
+    return;
+  }
+
   const AR_RE = /^[\u0600-\u06FF\s]+$/;
   const EN_RE = /^[A-Za-z\s]+$/;
 
