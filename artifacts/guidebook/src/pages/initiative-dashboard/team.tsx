@@ -11,10 +11,12 @@ interface TeamSectionProps {
   userRole: string;
 }
 
+type TeamViewMode = "tree-collapsed" | "tree-expanded" | "by-teams";
+
 const LAYER_LABELS: Record<number, { ar: string; en: string }> = {
-  1: { ar: "القيادة", en: "Leadership" },
-  2: { ar: "القادة", en: "Leads" },
-  3: { ar: "الأعضاء", en: "Members" },
+  1: { ar: "قيادة", en: "Leadership" },
+  2: { ar: "قائد فريق", en: "Team Lead" },
+  3: { ar: "عضو", en: "Member" },
 };
 
 const LAYER_COLORS: Record<number, string> = {
@@ -29,50 +31,16 @@ const LAYER_BG: Record<number, string> = {
   3: "var(--k-c-purple-bg)",
 };
 
-
-interface AssignModalState {
-  open: boolean;
-  positionId: number | null;
-  email: string;
-  resolvedName: string | null;
-  resolvedUserId: number | null;
-  resolvedEmail: string | null;
-  loading: boolean;
-  error: string;
-  saving: boolean;
-}
-
-interface AddPositionState {
-  open: boolean;
-  title: string;
-  titleEn: string;
-  layer: number;
-  parentId: number | null;
-  saving: boolean;
-  error: string;
-}
-
-interface EditPositionState {
-  open: boolean;
-  positionId: number | null;
-  title: string;
-  titleEn: string;
-  trackKey: string;
-  saving: boolean;
-  error: string;
-}
-
 function exportCSV(positions: ApiTeamPosition[], ar: boolean) {
   const headers = ar
-    ? ["الاسم", "البريد الإلكتروني", "المسمى الوظيفي", "المسار", "الطبقة"]
-    : ["Name", "Email", "Position Title", "Track", "Layer"];
+    ? ["الاسم", "البريد الإلكتروني", "المسمى الوظيفي", "الطبقة"]
+    : ["Name", "Email", "Position Title", "Layer"];
   const rows = positions
     .filter(p => p.assignedUserName || p.assignedNameOverride)
     .map(p => [
       p.assignedUserName ?? p.assignedNameOverride ?? "",
       p.assignedUserEmail ?? "",
       ar ? p.title : (p.titleEn || p.title),
-      p.trackKey ?? "",
       ar ? (LAYER_LABELS[p.layer]?.ar ?? String(p.layer)) : (LAYER_LABELS[p.layer]?.en ?? String(p.layer)),
     ]);
   const csv = [headers, ...rows].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
@@ -91,22 +59,32 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
   const [positions, setPositions] = useState<ApiTeamPosition[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [viewMode, setViewMode] = useState<TeamViewMode>("tree-collapsed");
+  const [expandedNodes, setExpandedNodes] = useState<Set<number>>(new Set());
+  const [expandedTeams, setExpandedTeams] = useState<Set<number>>(new Set());
 
-  const [modal, setModal] = useState<AssignModalState>({
-    open: false, positionId: null, email: "", resolvedName: null,
-    resolvedUserId: null, resolvedEmail: null, loading: false, error: "", saving: false,
+  // Assign modal
+  const [assignModal, setAssignModal] = useState({
+    open: false, positionId: null as number | null,
+    email: "", resolvedName: null as string | null,
+    resolvedUserId: null as number | null, resolvedEmail: null as string | null,
+    loading: false, error: "", saving: false,
   });
 
-  const [addForm, setAddForm] = useState<AddPositionState>({
-    open: false, title: "", titleEn: "", layer: 2, parentId: null, saving: false, error: "",
+  // Add modal (combined create + optional assign)
+  const [addModal, setAddModal] = useState({
+    open: false, layer: 2 as 1 | 2 | 3,
+    parentId: null as number | null,
+    title: "", titleEn: "",
+    email: "", resolvedName: null as string | null,
+    resolvedUserId: null as number | null, resolvedEmail: null as string | null,
+    lookingUp: false, saving: false, error: "",
   });
 
-  const [editForm, setEditForm] = useState<EditPositionState>({
-    open: false, positionId: null, title: "", titleEn: "", trackKey: "", saving: false, error: "",
+  const [editModal, setEditModal] = useState({
+    open: false, positionId: null as number | null,
+    title: "", titleEn: "", saving: false, error: "",
   });
-
-  const openEditModal = (p: ApiTeamPosition) =>
-    setEditForm({ open: true, positionId: p.id, title: p.title, titleEn: p.titleEn, trackKey: p.trackKey ?? "", saving: false, error: "" });
 
   const load = useCallback(async () => {
     try {
@@ -121,32 +99,63 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
 
   useEffect(() => { load(); }, [load]);
 
-  async function handleEmailBlur() {
-    const email = modal.email.trim();
+  const childrenOf = (parentId: number | null) =>
+    positions.filter(p => p.parentId === parentId).sort((a, b) => a.order - b.order);
+
+  const byLayer = (layer: number) =>
+    positions.filter(p => p.layer === layer).sort((a, b) => a.order - b.order);
+
+  const toggleNode = (id: number) => {
+    setExpandedNodes(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleTeam = (id: number) => {
+    setExpandedTeams(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const openAssignModal = (p: ApiTeamPosition) =>
+    setAssignModal({ open: true, positionId: p.id, email: "", resolvedName: null, resolvedUserId: null, resolvedEmail: null, loading: false, error: "", saving: false });
+
+  const openAddModal = (parentPos?: ApiTeamPosition) => {
+    const layer = parentPos ? Math.min(3, (parentPos.layer + 1) as 1 | 2 | 3) as 1 | 2 | 3 : 1;
+    setAddModal({ open: true, layer, parentId: parentPos?.id ?? null, title: "", titleEn: "", email: "", resolvedName: null, resolvedUserId: null, resolvedEmail: null, lookingUp: false, saving: false, error: "" });
+  };
+
+  // Assign modal handlers
+  async function handleAssignEmailBlur() {
+    const email = assignModal.email.trim();
     if (!email || !email.includes("@")) return;
-    setModal(m => ({ ...m, loading: true, error: "", resolvedName: null, resolvedUserId: null, resolvedEmail: null }));
+    setAssignModal(m => ({ ...m, loading: true, error: "", resolvedName: null, resolvedUserId: null, resolvedEmail: null }));
     try {
       const user = await lookupUserByEmail(email);
       const name = [user.firstName, user.lastName].filter(Boolean).join(" ") || [user.firstNameEn, user.lastNameEn].filter(Boolean).join(" ");
-      setModal(m => ({ ...m, loading: false, resolvedName: name, resolvedUserId: user.id, resolvedEmail: user.email }));
+      setAssignModal(m => ({ ...m, loading: false, resolvedName: name, resolvedUserId: user.id, resolvedEmail: user.email }));
     } catch {
-      setModal(m => ({ ...m, loading: false, error: ar ? "المستخدم غير موجود" : "User not found" }));
+      setAssignModal(m => ({ ...m, loading: false, error: ar ? "المستخدم غير موجود" : "User not found" }));
     }
   }
 
   async function handleAssignSave() {
-    if (!modal.positionId || !modal.resolvedUserId) return;
-    setModal(m => ({ ...m, saving: true }));
+    if (!assignModal.positionId || !assignModal.resolvedUserId) return;
+    setAssignModal(m => ({ ...m, saving: true }));
     try {
-      const updated = await updateTeamPosition(dashboard.id, modal.positionId, {
-        email: modal.resolvedEmail ?? undefined,
-        assignedUserId: modal.resolvedUserId,
+      const updated = await updateTeamPosition(dashboard.id, assignModal.positionId, {
+        email: assignModal.resolvedEmail ?? undefined,
+        assignedUserId: assignModal.resolvedUserId,
         assignedNameOverride: null,
       });
-      setPositions(prev => prev.map(p => p.id === modal.positionId ? updated : p));
-      setModal({ open: false, positionId: null, email: "", resolvedName: null, resolvedUserId: null, resolvedEmail: null, loading: false, error: "", saving: false });
+      setPositions(prev => prev.map(p => p.id === assignModal.positionId ? updated : p));
+      setAssignModal({ open: false, positionId: null, email: "", resolvedName: null, resolvedUserId: null, resolvedEmail: null, loading: false, error: "", saving: false });
     } catch {
-      setModal(m => ({ ...m, saving: false, error: ar ? "حدث خطأ أثناء الحفظ" : "Failed to save" }));
+      setAssignModal(m => ({ ...m, saving: false, error: ar ? "حدث خطأ أثناء الحفظ" : "Failed to save" }));
     }
   }
 
@@ -157,21 +166,48 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
     } catch { /* silent */ }
   }
 
-  async function handleAddPosition() {
-    if (!addForm.title.trim()) { setAddForm(f => ({ ...f, error: ar ? "المسمى مطلوب" : "Title is required" })); return; }
-    setAddForm(f => ({ ...f, saving: true, error: "" }));
+  // Add modal handlers
+  async function handleAddEmailBlur() {
+    const email = addModal.email.trim();
+    if (!email || !email.includes("@")) return;
+    setAddModal(m => ({ ...m, lookingUp: true, resolvedName: null, resolvedUserId: null, resolvedEmail: null }));
+    try {
+      const user = await lookupUserByEmail(email);
+      const name = [user.firstName, user.lastName].filter(Boolean).join(" ") || [user.firstNameEn, user.lastNameEn].filter(Boolean).join(" ");
+      setAddModal(m => ({ ...m, lookingUp: false, resolvedName: name, resolvedUserId: user.id, resolvedEmail: user.email }));
+    } catch {
+      setAddModal(m => ({ ...m, lookingUp: false, error: ar ? "المستخدم غير موجود" : "User not found" }));
+    }
+  }
+
+  async function handleAddSave() {
+    if (!addModal.title.trim()) {
+      setAddModal(m => ({ ...m, error: ar ? "المسمى مطلوب" : "Title is required" }));
+      return;
+    }
+    setAddModal(m => ({ ...m, saving: true, error: "" }));
     try {
       const created = await createTeamPosition(dashboard.id, {
-        title: addForm.title,
-        titleEn: addForm.titleEn,
-        layer: addForm.layer,
-        parentId: addForm.parentId ?? undefined,
-        order: positions.filter(p => p.layer === addForm.layer).length,
+        title: addModal.title,
+        titleEn: addModal.titleEn,
+        layer: addModal.layer,
+        parentId: addModal.parentId ?? undefined,
+        order: positions.filter(p => p.layer === addModal.layer).length,
       });
-      setPositions(prev => [...prev, created]);
-      setAddForm({ open: false, title: "", titleEn: "", layer: 2, parentId: null, saving: false, error: "" });
+      // Optionally assign right away
+      if (addModal.resolvedUserId) {
+        const assigned = await updateTeamPosition(dashboard.id, created.id, {
+          assignedUserId: addModal.resolvedUserId,
+          email: addModal.resolvedEmail ?? undefined,
+          assignedNameOverride: null,
+        });
+        setPositions(prev => [...prev, assigned]);
+      } else {
+        setPositions(prev => [...prev, created]);
+      }
+      setAddModal({ open: false, layer: 2, parentId: null, title: "", titleEn: "", email: "", resolvedName: null, resolvedUserId: null, resolvedEmail: null, lookingUp: false, saving: false, error: "" });
     } catch {
-      setAddForm(f => ({ ...f, saving: false, error: ar ? "حدث خطأ أثناء الإضافة" : "Failed to add" }));
+      setAddModal(m => ({ ...m, saving: false, error: ar ? "حدث خطأ أثناء الإضافة" : "Failed to add" }));
     }
   }
 
@@ -184,38 +220,286 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
   }
 
   async function handleEditSave() {
-    if (!editForm.positionId) return;
-    if (!editForm.title.trim()) { setEditForm(f => ({ ...f, error: ar ? "المسمى مطلوب" : "Title is required" })); return; }
-    setEditForm(f => ({ ...f, saving: true, error: "" }));
+    if (!editModal.positionId || !editModal.title.trim()) return;
+    setEditModal(m => ({ ...m, saving: true, error: "" }));
     try {
-      const updated = await updateTeamPosition(dashboard.id, editForm.positionId, {
-        title: editForm.title,
-        titleEn: editForm.titleEn,
-        trackKey: editForm.trackKey || undefined,
+      const updated = await updateTeamPosition(dashboard.id, editModal.positionId, {
+        title: editModal.title,
+        titleEn: editModal.titleEn,
       });
-      setPositions(prev => prev.map(p => p.id === editForm.positionId ? updated : p));
-      setEditForm({ open: false, positionId: null, title: "", titleEn: "", trackKey: "", saving: false, error: "" });
+      setPositions(prev => prev.map(p => p.id === editModal.positionId ? updated : p));
+      setEditModal({ open: false, positionId: null, title: "", titleEn: "", saving: false, error: "" });
     } catch {
-      setEditForm(f => ({ ...f, saving: false, error: ar ? "حدث خطأ أثناء الحفظ" : "Failed to save" }));
+      setEditModal(m => ({ ...m, saving: false, error: ar ? "حدث خطأ أثناء الحفظ" : "Failed to save" }));
     }
   }
 
-  const byLayer = (layer: number) => positions.filter(p => p.layer === layer).sort((a, b) => a.order - b.order);
-
-  const card: React.CSSProperties = {
-    background: "var(--k-bg-2)",
-    border: "1px solid var(--k-divider)",
-    borderRadius: "1rem",
-    padding: "1.25rem 1.5rem",
-  };
-
+  // ── Shared styles ──
   const btnBase: React.CSSProperties = {
     fontFamily: "'IBM Plex Sans Arabic', sans-serif",
     cursor: "pointer",
     borderRadius: "0.65rem",
     fontWeight: 700,
     transition: "all 0.15s",
+    border: "none",
   };
+
+  const inputStyle: React.CSSProperties = {
+    width: "100%", padding: "0.6rem 0.9rem",
+    background: "var(--k-bg-2)", border: "1px solid var(--k-border)",
+    borderRadius: "0.5rem", color: "var(--k-fg)",
+    fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.9rem",
+    boxSizing: "border-box",
+  };
+
+  // ── Tree view row renderer ──
+  function renderTreeNode(pos: ApiTeamPosition, depth: number): React.ReactNode {
+    const children = childrenOf(pos.id);
+    const hasChildren = children.length > 0;
+    const isExpanded = viewMode === "tree-expanded" || expandedNodes.has(pos.id);
+    const color = LAYER_COLORS[pos.layer] ?? "var(--k-teal)";
+    const bg = LAYER_BG[pos.layer] ?? "var(--k-teal-18)";
+    const layerLabel = ar ? LAYER_LABELS[pos.layer]?.ar : LAYER_LABELS[pos.layer]?.en;
+    const assignedName = pos.assignedUserName ?? pos.assignedNameOverride;
+
+    return (
+      <div key={pos.id}>
+        <div
+          style={{
+            display: "flex", alignItems: "center", gap: "0.6rem",
+            padding: "0.65rem 0.9rem",
+            paddingInlineStart: `${0.9 + depth * 1.5}rem`,
+            background: depth === 0 ? "var(--k-bg-2)" : "var(--k-bg)",
+            border: "1px solid var(--k-divider)",
+            borderRadius: "0.6rem",
+            marginBottom: "0.35rem",
+          }}
+        >
+          {/* Expand arrow */}
+          <button
+            onClick={() => toggleNode(pos.id)}
+            style={{
+              ...btnBase,
+              width: 22, height: 22,
+              display: "flex", alignItems: "center", justifyContent: "center",
+              background: "none", padding: 0, flexShrink: 0,
+              color: "var(--k-fg-faint)", fontSize: "0.6rem",
+              visibility: hasChildren ? "visible" : "hidden",
+            }}
+          >
+            {viewMode === "tree-expanded" || isExpanded ? "▼" : "▶"}
+          </button>
+
+          {/* Layer badge */}
+          <span style={{
+            padding: "0.1rem 0.55rem",
+            background: bg, color,
+            border: `1px solid ${color}`,
+            borderRadius: "999px", fontSize: "0.67rem", fontWeight: 700,
+            whiteSpace: "nowrap", flexShrink: 0,
+          }}>
+            {layerLabel}
+          </span>
+
+          {/* Position title */}
+          <span style={{
+            fontWeight: 600, fontSize: "0.88rem", color: "var(--k-fg)",
+            flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+          }}>
+            {ar ? pos.title : (pos.titleEn || pos.title)}
+          </span>
+
+          {/* Assigned person */}
+          {assignedName ? (
+            <span style={{ fontSize: "0.82rem", color: "var(--k-teal)", fontWeight: 500, whiteSpace: "nowrap", flexShrink: 0 }}>
+              {assignedName}
+            </span>
+          ) : (
+            <span style={{ fontSize: "0.77rem", color: "var(--k-fg-faint)", fontStyle: "italic", whiteSpace: "nowrap", flexShrink: 0 }}>
+              {ar ? "غير معيّن" : "Unassigned"}
+            </span>
+          )}
+
+          {/* Action buttons */}
+          {isLeader && (
+            <div style={{ display: "flex", gap: "0.25rem", flexShrink: 0 }}>
+              {/* Assign */}
+              <button
+                onClick={() => openAssignModal(pos)}
+                title={ar ? "تعيين شخص" : "Assign"}
+                style={{ ...btnBase, padding: "0.25rem 0.5rem", background: "var(--k-teal-18)", color: "var(--k-teal)", fontSize: "0.75rem", borderRadius: "0.4rem" }}
+              >
+                {ar ? "تعيين" : "Assign"}
+              </button>
+              {/* Add child */}
+              {pos.layer < 3 && (
+                <button
+                  onClick={() => openAddModal(pos)}
+                  title={ar ? "إضافة تابع" : "Add child"}
+                  style={{ ...btnBase, padding: "0.25rem 0.5rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.75rem", borderRadius: "0.4rem" }}
+                >
+                  +
+                </button>
+              )}
+              {/* Edit */}
+              <button
+                onClick={() => setEditModal({ open: true, positionId: pos.id, title: pos.title, titleEn: pos.titleEn, saving: false, error: "" })}
+                title={ar ? "تعديل" : "Edit"}
+                style={{ ...btnBase, padding: "0.25rem 0.5rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.75rem", borderRadius: "0.4rem" }}
+              >
+                ✎
+              </button>
+              {/* Delete */}
+              <button
+                onClick={() => handleDelete(pos.id)}
+                title={ar ? "حذف" : "Delete"}
+                style={{ ...btnBase, padding: "0.25rem 0.5rem", background: "var(--k-c-red-bg, rgba(239,68,68,0.1))", border: "1px solid rgba(239,68,68,0.25)", color: "#ef4444", fontSize: "0.75rem", borderRadius: "0.4rem" }}
+              >
+                ✕
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Children */}
+        {(viewMode === "tree-expanded" || isExpanded) && hasChildren && (
+          <div style={{ paddingInlineStart: "1.25rem", marginBottom: "0.25rem" }}>
+            {children.map(child => renderTreeNode(child, depth + 1))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ── By Teams view ──
+  function renderByTeams(): React.ReactNode {
+    const layer1 = byLayer(1);
+    const layer2 = byLayer(2);
+
+    const TeamCard = ({ id, title, lead, color, bg, members }: { id: number; title: string; lead?: string; color: string; bg: string; members: ApiTeamPosition[] }) => {
+      const isOpen = expandedTeams.has(id);
+      return (
+        <div style={{ border: "1px solid var(--k-divider)", borderRadius: "0.85rem", overflow: "hidden", marginBottom: "0.65rem" }}>
+          {/* Card header */}
+          <div
+            onClick={() => toggleTeam(id)}
+            style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "1rem 1.25rem", background: bg, cursor: "pointer", userSelect: "none" }}
+          >
+            <div>
+              <div style={{ fontWeight: 700, color, fontSize: "0.95rem" }}>{title}</div>
+              {lead && <div style={{ fontSize: "0.8rem", color: "var(--k-fg-muted)", marginTop: "0.15rem" }}>👤 {lead}</div>}
+              <div style={{ fontSize: "0.73rem", color: "var(--k-fg-faint)", marginTop: "0.2rem" }}>
+                {members.length} {ar ? "عضو" : "member"}{members.length !== 1 && !ar ? "s" : ""}
+              </div>
+            </div>
+            <span style={{ color, fontSize: "0.72rem", fontWeight: 700 }}>{isOpen ? "▲" : "▼"}</span>
+          </div>
+
+          {/* Member list */}
+          {isOpen && (
+            <div style={{ padding: "0.75rem 1.25rem", display: "flex", flexDirection: "column", gap: "0.5rem", background: "var(--k-bg)" }}>
+              {members.length === 0 ? (
+                <div style={{ color: "var(--k-fg-faint)", fontSize: "0.85rem", padding: "0.4rem 0" }}>
+                  {ar ? "لا يوجد أعضاء بعد" : "No members yet"}
+                </div>
+              ) : members.map(m => {
+                const name = m.assignedUserName ?? m.assignedNameOverride;
+                const initial = name ? name[0].toUpperCase() : "?";
+                return (
+                  <div key={m.id} style={{ display: "flex", alignItems: "center", gap: "0.75rem", padding: "0.55rem 0.75rem", background: "var(--k-bg-2)", borderRadius: "0.55rem", border: "1px solid var(--k-divider)" }}>
+                    {/* Avatar */}
+                    <div style={{
+                      width: 34, height: 34, borderRadius: "50%", flexShrink: 0,
+                      background: LAYER_BG[m.layer] ?? "var(--k-bg-2)",
+                      border: `1.5px solid ${LAYER_COLORS[m.layer] ?? "var(--k-border)"}`,
+                      display: "flex", alignItems: "center", justifyContent: "center",
+                      fontSize: "0.82rem", fontWeight: 700,
+                      color: LAYER_COLORS[m.layer] ?? "var(--k-fg-muted)",
+                    }}>
+                      {initial}
+                    </div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, fontSize: "0.88rem", color: name ? "var(--k-fg)" : "var(--k-fg-faint)", fontStyle: name ? "normal" : "italic" }}>
+                        {name ?? (ar ? "غير معيّن" : "Unassigned")}
+                      </div>
+                      <div style={{ fontSize: "0.75rem", color: "var(--k-fg-muted)", marginTop: "0.1rem" }}>
+                        {ar ? m.title : (m.titleEn || m.title)}
+                      </div>
+                    </div>
+                    {isLeader && (
+                      <div style={{ display: "flex", gap: "0.25rem", flexShrink: 0 }}>
+                        <button
+                          onClick={() => openAssignModal(m)}
+                          style={{ ...btnBase, padding: "0.2rem 0.55rem", background: "var(--k-teal-18)", color: "var(--k-teal)", fontSize: "0.72rem", borderRadius: "0.4rem" }}
+                        >
+                          {ar ? "تعيين" : "Assign"}
+                        </button>
+                        {name && (
+                          <button
+                            onClick={() => handleUnassign(m.id)}
+                            style={{ ...btnBase, padding: "0.2rem 0.45rem", background: "rgba(239,68,68,0.08)", color: "#ef4444", fontSize: "0.72rem", borderRadius: "0.4rem" }}
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
+              {/* Add child member button inside expanded card */}
+              {isLeader && id !== 0 && (
+                <button
+                  onClick={() => {
+                    const parentPos = positions.find(p => p.id === id);
+                    if (parentPos) openAddModal(parentPos);
+                  }}
+                  style={{ ...btnBase, padding: "0.45rem 0.9rem", background: "none", border: "1px dashed var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.8rem", borderRadius: "0.5rem", width: "100%", marginTop: "0.25rem" }}
+                >
+                  + {ar ? "إضافة عضو لهذا الفريق" : "Add member to this team"}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    return (
+      <div>
+        {/* Leadership */}
+        {layer1.length > 0 && (
+          <TeamCard
+            id={-1}
+            title={ar ? "قيادة المبادرة" : "Initiative Leadership"}
+            color="var(--k-teal)"
+            bg="var(--k-teal-18)"
+            members={layer1}
+          />
+        )}
+
+        {/* Teams (layer 2 as team headers, layer 3 as members) */}
+        {layer2.map(lead => (
+          <TeamCard
+            key={lead.id}
+            id={lead.id}
+            title={ar ? lead.title : (lead.titleEn || lead.title)}
+            lead={lead.assignedUserName ?? lead.assignedNameOverride ?? undefined}
+            color="var(--k-c-blue)"
+            bg="var(--k-c-blue-bg)"
+            members={childrenOf(lead.id)}
+          />
+        ))}
+
+        {layer1.length === 0 && layer2.length === 0 && (
+          <div style={{ textAlign: "center", padding: "2.5rem", color: "var(--k-fg-faint)", fontSize: "0.9rem" }}>
+            {ar ? "لا توجد فرق بعد — أضف مناصب لبناء الهيكل" : "No teams yet — add positions to build the structure"}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   if (loading) return (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 200, color: "var(--k-fg-muted)" }}>
@@ -229,178 +513,94 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
     </div>
   );
 
+  const rootPositions = childrenOf(null);
   const allAssigned = positions.filter(p => p.assignedUserName || p.assignedNameOverride);
 
-  const openAssignModal = (p: ApiTeamPosition) =>
-    setModal({ open: true, positionId: p.id, email: "", resolvedName: null, resolvedUserId: null, resolvedEmail: null, loading: false, error: "", saving: false });
-
-  const childrenOf = (parentId: number | null) =>
-    positions.filter(p => p.parentId === parentId).sort((a, b) => a.order - b.order);
-
-  function OrgNode({ node, depth }: { node: ApiTeamPosition; depth: number }) {
-    const children = childrenOf(node.id);
-    const color = LAYER_COLORS[node.layer] ?? "var(--k-teal)";
-    const bg = LAYER_BG[node.layer] ?? "var(--k-bg-2)";
-    return (
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 0, minWidth: 0 }}>
-        <PositionBox
-          position={node}
-          color={color}
-          bg={bg}
-          ar={ar}
-          isLeader={isLeader}
-          onAssign={() => openAssignModal(node)}
-          onUnassign={() => handleUnassign(node.id)}
-          onDelete={() => handleDelete(node.id)}
-          onEdit={() => openEditModal(node)}
-        />
-        {children.length > 0 && (
-          <>
-            <div style={{ width: 2, height: 16, background: "var(--k-divider)" }} />
-            {children.length > 1 && (
-              <div style={{ display: "flex", alignItems: "flex-start", gap: "0.75rem", position: "relative" }}>
-                <div style={{
-                  position: "absolute",
-                  top: 0,
-                  left: "50%",
-                  right: "50%",
-                  height: 1,
-                  background: "var(--k-divider)",
-                  transform: depth > 0 ? "none" : undefined,
-                }} />
-                {children.map(c => <OrgNode key={c.id} node={c} depth={depth + 1} />)}
-              </div>
-            )}
-            {children.length === 1 && <OrgNode key={children[0].id} node={children[0]} depth={depth + 1} />}
-          </>
-        )}
-      </div>
-    );
-  }
-
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+
+      {/* Header */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem" }}>
         <div>
           <h2 style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800, fontSize: "1.4rem", color: "var(--k-fg)", margin: 0 }}>
             {ar ? "هيكل الفريق" : "Team Structure"}
           </h2>
           <p style={{ color: "var(--k-fg-muted)", fontSize: "0.84rem", margin: "0.25rem 0 0" }}>
-            {ar ? "الهيكل التنظيمي للمبادرة" : "Organizational structure of the initiative"}
+            {ar ? `${positions.length} منصب — ${allAssigned.length} معيّن` : `${positions.length} positions — ${allAssigned.length} assigned`}
           </p>
         </div>
-        {isLeader && (
-          <button
-            onClick={() => setAddForm(f => ({ ...f, open: true }))}
-            style={{ ...btnBase, padding: "0.55rem 1.1rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", color: "var(--k-teal)", fontSize: "0.84rem" }}
-          >
-            + {ar ? "إضافة منصب" : "Add Position"}
-          </button>
-        )}
-      </div>
-
-      {/* Org Chart Tree */}
-      <div style={card}>
-        <div style={{ fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase", color: "var(--k-fg-faint)", marginBottom: "1.25rem" }}>
-          {ar ? "المخطط التنظيمي" : "Org Chart"}
-        </div>
-
-        {positions.length === 0 ? (
-          <div style={{ textAlign: "center", padding: "2rem", color: "var(--k-fg-faint)", fontSize: "0.9rem" }}>
-            {ar ? "لا توجد مناصب بعد — أضف منصبًا لبناء الهيكل التنظيمي" : "No positions yet — add a position to build the org chart"}
-          </div>
-        ) : (
-          <div style={{ overflowX: "auto", paddingBottom: "0.5rem" }}>
-            <div style={{ display: "flex", gap: "1.5rem", justifyContent: "center", flexWrap: "wrap", minWidth: "fit-content" }}>
-              {childrenOf(null).map(root => (
-                <OrgNode key={root.id} node={root} depth={0} />
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* All Members Table */}
-      {allAssigned.length > 0 && (
-        <div style={card}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1rem", flexWrap: "wrap", gap: "0.5rem" }}>
-            <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--k-fg-muted)" }}>
-              {ar ? "جميع الأعضاء المعيّنين" : "All Assigned Members"} ({allAssigned.length})
-            </div>
+        <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+          {allAssigned.length > 0 && (
             <button
               onClick={() => exportCSV(positions, ar)}
-              style={{ ...btnBase, padding: "0.4rem 0.9rem", background: "var(--k-bg)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.78rem" }}
+              style={{ ...btnBase, padding: "0.45rem 0.9rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.8rem" }}
             >
-              ↓ {ar ? "تصدير CSV" : "Export CSV"}
+              ↓ {ar ? "تصدير" : "Export"}
             </button>
-          </div>
-          <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.84rem" }}>
-              <thead>
-                <tr style={{ borderBottom: "1px solid var(--k-divider)" }}>
-                  {[
-                    ar ? "الاسم" : "Name",
-                    ar ? "البريد الإلكتروني" : "Email",
-                    ar ? "المسمى الوظيفي" : "Position",
-                    ar ? "المسار" : "Track",
-                    ar ? "الطبقة" : "Layer",
-                  ].map((h, i) => (
-                    <th key={i} style={{ padding: "0.5rem 0.75rem", textAlign: ar ? "right" : "left", color: "var(--k-fg-faint)", fontWeight: 600, whiteSpace: "nowrap" }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {allAssigned.map(p => (
-                  <tr key={p.id} style={{ borderBottom: "1px solid var(--k-divider)" }}>
-                    <td style={{ padding: "0.5rem 0.75rem", color: "var(--k-fg)", fontWeight: 600 }}>
-                      {p.assignedUserName ?? p.assignedNameOverride ?? "—"}
-                    </td>
-                    <td style={{ padding: "0.5rem 0.75rem", color: "var(--k-fg-muted)", fontSize: "0.8rem" }}>
-                      {p.assignedUserEmail ?? "—"}
-                    </td>
-                    <td style={{ padding: "0.5rem 0.75rem", color: "var(--k-fg)" }}>
-                      {ar ? p.title : (p.titleEn || p.title)}
-                    </td>
-                    <td style={{ padding: "0.5rem 0.75rem", color: "var(--k-fg-muted)", fontSize: "0.8rem" }}>
-                      {p.trackKey ?? "—"}
-                    </td>
-                    <td style={{ padding: "0.5rem 0.75rem" }}>
-                      <span style={{
-                        padding: "0.15rem 0.6rem",
-                        background: LAYER_BG[p.layer] ?? "var(--k-bg-2)",
-                        color: LAYER_COLORS[p.layer] ?? "var(--k-fg)",
-                        border: `1px solid ${LAYER_COLORS[p.layer] ?? "var(--k-border)"}`,
-                        borderRadius: "999px",
-                        fontSize: "0.72rem",
-                        fontWeight: 700,
-                      }}>
-                        {ar ? LAYER_LABELS[p.layer]?.ar : LAYER_LABELS[p.layer]?.en}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          )}
+          {isLeader && (
+            <button
+              onClick={() => openAddModal()}
+              style={{ ...btnBase, padding: "0.55rem 1.1rem", background: "var(--k-teal)", color: "#fff", fontSize: "0.84rem" }}
+            >
+              + {ar ? "إضافة عضو" : "Add Member"}
+            </button>
+          )}
         </div>
-      )}
+      </div>
 
-      {/* Assign Modal */}
-      {modal.open && (
-        <div style={{
-          position: "fixed", inset: 0, zIndex: 200,
-          background: "rgba(0,0,0,0.5)",
-          display: "flex", alignItems: "center", justifyContent: "center",
-          padding: "1rem",
-        }}>
-          <div style={{
-            background: "var(--k-bg)",
-            border: "1px solid var(--k-divider)",
-            borderRadius: "1.25rem",
-            padding: "1.75rem",
-            width: "100%", maxWidth: 440,
-            display: "flex", flexDirection: "column", gap: "1rem",
-          }}>
+      {/* View switcher */}
+      <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+        {(["tree-collapsed", "tree-expanded", "by-teams"] as TeamViewMode[]).map(mode => {
+          const labels: Record<TeamViewMode, { ar: string; en: string }> = {
+            "tree-collapsed": { ar: "≡ شجرة (مطوية)", en: "≡ Tree (Collapsed)" },
+            "tree-expanded":  { ar: "⊕ شجرة (موسّعة)", en: "⊕ Tree (Expanded)" },
+            "by-teams":       { ar: "⊟ حسب الفرق", en: "⊟ By Teams" },
+          };
+          const active = viewMode === mode;
+          return (
+            <button
+              key={mode}
+              onClick={() => setViewMode(mode)}
+              style={{
+                ...btnBase,
+                padding: "0.4rem 1rem",
+                background: active ? "var(--k-teal-18)" : "var(--k-bg-2)",
+                border: `1px solid ${active ? "var(--k-teal)" : "var(--k-border)"}`,
+                color: active ? "var(--k-teal)" : "var(--k-fg-muted)",
+                fontSize: "0.8rem",
+                borderRadius: "999px",
+              }}
+            >
+              {ar ? labels[mode].ar : labels[mode].en}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Content */}
+      <div style={{ background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", borderRadius: "1rem", padding: "1.25rem" }}>
+        {positions.length === 0 ? (
+          <div style={{ textAlign: "center", padding: "2.5rem", color: "var(--k-fg-faint)", fontSize: "0.9rem" }}>
+            {ar ? "لا توجد مناصب بعد — اضغط «إضافة عضو» لبناء هيكل الفريق" : "No positions yet — click «Add Member» to build the team structure"}
+          </div>
+        ) : viewMode === "by-teams" ? (
+          renderByTeams()
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column" }}>
+            {rootPositions.length > 0 ? (
+              rootPositions.map(root => renderTreeNode(root, 0))
+            ) : (
+              positions.map(p => renderTreeNode(p, 0))
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* ── Assign Modal ── */}
+      {assignModal.open && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: "1rem" }}>
+          <div style={{ background: "var(--k-bg)", border: "1px solid var(--k-divider)", borderRadius: "1.25rem", padding: "1.75rem", width: "100%", maxWidth: 440, display: "flex", flexDirection: "column", gap: "1rem" }}>
             <h3 style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800, fontSize: "1.1rem", color: "var(--k-fg)", margin: 0 }}>
               {ar ? "تعيين عضو" : "Assign Member"}
             </h3>
@@ -409,206 +609,208 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
                 {ar ? "البريد الإلكتروني" : "Email"}
               </label>
               <input
-                type="email"
-                value={modal.email}
-                onChange={e => setModal(m => ({ ...m, email: e.target.value, resolvedName: null, resolvedUserId: null, resolvedEmail: null }))}
-                onBlur={handleEmailBlur}
+                type="email" value={assignModal.email}
+                onChange={e => setAssignModal(m => ({ ...m, email: e.target.value, resolvedName: null, resolvedUserId: null, resolvedEmail: null }))}
+                onBlur={handleAssignEmailBlur}
                 placeholder={ar ? "أدخل البريد الإلكتروني…" : "Enter email…"}
-                style={{
-                  width: "100%", padding: "0.6rem 0.9rem",
-                  background: "var(--k-bg-2)", border: "1px solid var(--k-border)",
-                  borderRadius: "0.5rem", color: "var(--k-fg)",
-                  fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.9rem",
-                  boxSizing: "border-box",
-                }}
+                style={inputStyle}
               />
             </div>
-            {modal.loading && <div style={{ color: "var(--k-fg-muted)", fontSize: "0.84rem" }}>{ar ? "جاري البحث…" : "Looking up…"}</div>}
-            {modal.resolvedName && (
+            {assignModal.loading && <div style={{ color: "var(--k-fg-muted)", fontSize: "0.84rem" }}>{ar ? "جاري البحث…" : "Looking up…"}</div>}
+            {assignModal.resolvedName && (
               <div style={{ padding: "0.65rem 0.9rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", borderRadius: "0.5rem", color: "var(--k-teal)", fontSize: "0.88rem" }}>
-                ✓ {modal.resolvedName} — {modal.resolvedEmail}
+                ✓ {assignModal.resolvedName} — {assignModal.resolvedEmail}
               </div>
             )}
-            {modal.error && <div style={{ color: "var(--k-c-orange)", fontSize: "0.84rem" }}>{modal.error}</div>}
+            {assignModal.error && <div style={{ color: "var(--k-c-orange)", fontSize: "0.84rem" }}>{assignModal.error}</div>}
             <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
               <button
-                onClick={() => setModal({ open: false, positionId: null, email: "", resolvedName: null, resolvedUserId: null, resolvedEmail: null, loading: false, error: "", saving: false })}
+                onClick={() => setAssignModal({ open: false, positionId: null, email: "", resolvedName: null, resolvedUserId: null, resolvedEmail: null, loading: false, error: "", saving: false })}
                 style={{ ...btnBase, padding: "0.55rem 1.1rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.84rem" }}
               >
                 {ar ? "إلغاء" : "Cancel"}
               </button>
               <button
                 onClick={handleAssignSave}
-                disabled={!modal.resolvedUserId || modal.saving}
-                style={{ ...btnBase, padding: "0.55rem 1.1rem", background: modal.resolvedUserId ? "var(--k-teal)" : "var(--k-bg-3)", border: "none", color: "#fff", fontSize: "0.84rem", opacity: modal.saving ? 0.7 : 1 }}
+                disabled={!assignModal.resolvedUserId || assignModal.saving}
+                style={{ ...btnBase, padding: "0.55rem 1.1rem", background: assignModal.resolvedUserId ? "var(--k-teal)" : "var(--k-bg-3)", color: "#fff", fontSize: "0.84rem", opacity: assignModal.saving ? 0.7 : 1 }}
               >
-                {modal.saving ? (ar ? "جاري الحفظ…" : "Saving…") : (ar ? "تعيين" : "Assign")}
+                {assignModal.saving ? (ar ? "جاري الحفظ…" : "Saving…") : (ar ? "تعيين" : "Assign")}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Add Position Modal */}
-      {addForm.open && (
-        <div style={{
-          position: "fixed", inset: 0, zIndex: 200,
-          background: "rgba(0,0,0,0.5)",
-          display: "flex", alignItems: "center", justifyContent: "center",
-          padding: "1rem",
-        }}>
-          <div style={{
-            background: "var(--k-bg)",
-            border: "1px solid var(--k-divider)",
-            borderRadius: "1.25rem",
-            padding: "1.75rem",
-            width: "100%", maxWidth: 480,
-            display: "flex", flexDirection: "column", gap: "1rem",
-          }}>
+      {/* ── Add Member Modal ── */}
+      {addModal.open && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: "1rem" }}>
+          <div style={{ background: "var(--k-bg)", border: "1px solid var(--k-divider)", borderRadius: "1.25rem", padding: "1.75rem", width: "100%", maxWidth: 500, display: "flex", flexDirection: "column", gap: "1rem", maxHeight: "90vh", overflowY: "auto" }}>
             <h3 style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800, fontSize: "1.1rem", color: "var(--k-fg)", margin: 0 }}>
-              {ar ? "إضافة منصب جديد" : "Add New Position"}
+              {ar ? "إضافة منصب / عضو" : "Add Position / Member"}
             </h3>
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-              <div>
-                <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-muted)", display: "block", marginBottom: "0.3rem" }}>
-                  {ar ? "المسمى (عربي)" : "Title (Arabic)"}
-                </label>
-                <input
-                  value={addForm.title}
-                  onChange={e => setAddForm(f => ({ ...f, title: e.target.value }))}
-                  placeholder={ar ? "مثل: قائد التسويق" : "e.g. قائد التسويق"}
-                  style={{ width: "100%", padding: "0.6rem 0.9rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)", borderRadius: "0.5rem", color: "var(--k-fg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.9rem", boxSizing: "border-box" }}
-                />
+
+            {/* Layer selector */}
+            <div>
+              <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-muted)", display: "block", marginBottom: "0.5rem" }}>
+                {ar ? "نوع الدور" : "Role Type"}
+              </label>
+              <div style={{ display: "flex", gap: "0.5rem" }}>
+                {([1, 2, 3] as const).map(l => (
+                  <button
+                    key={l}
+                    onClick={() => setAddModal(m => ({ ...m, layer: l, parentId: l === 1 ? null : m.parentId }))}
+                    style={{
+                      ...btnBase,
+                      flex: 1, padding: "0.6rem 0.5rem",
+                      background: addModal.layer === l ? LAYER_BG[l] : "var(--k-bg-2)",
+                      border: `1.5px solid ${addModal.layer === l ? LAYER_COLORS[l] : "var(--k-border)"}`,
+                      color: addModal.layer === l ? LAYER_COLORS[l] : "var(--k-fg-muted)",
+                      fontSize: "0.78rem", textAlign: "center" as const,
+                    }}
+                  >
+                    {ar ? LAYER_LABELS[l].ar : LAYER_LABELS[l].en}
+                    <div style={{ fontSize: "0.65rem", marginTop: "0.15rem", opacity: 0.7 }}>
+                      {l === 1 ? (ar ? "مستوى 1" : "Level 1") : l === 2 ? (ar ? "مستوى 2" : "Level 2") : (ar ? "مستوى 3" : "Level 3")}
+                    </div>
+                  </button>
+                ))}
               </div>
+            </div>
+
+            {/* Parent picker (required for Layer 2+3) */}
+            {addModal.layer > 1 && (
               <div>
-                <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-muted)", display: "block", marginBottom: "0.3rem" }}>
-                  {ar ? "المسمى (إنجليزي)" : "Title (English)"}
-                </label>
-                <input
-                  value={addForm.titleEn}
-                  onChange={e => setAddForm(f => ({ ...f, titleEn: e.target.value }))}
-                  placeholder="e.g. Marketing Lead"
-                  style={{ width: "100%", padding: "0.6rem 0.9rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)", borderRadius: "0.5rem", color: "var(--k-fg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.9rem", boxSizing: "border-box" }}
-                />
-              </div>
-              <div>
-                <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-muted)", display: "block", marginBottom: "0.3rem" }}>
-                  {ar ? "المستوى" : "Layer"}
+                <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-muted)", display: "block", marginBottom: "0.4rem" }}>
+                  {ar ? "ينتمي إلى" : "Reports To"}
                 </label>
                 <select
-                  value={addForm.layer}
-                  onChange={e => setAddForm(f => ({ ...f, layer: Number(e.target.value) }))}
-                  style={{ width: "100%", padding: "0.6rem 0.9rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)", borderRadius: "0.5rem", color: "var(--k-fg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.9rem", boxSizing: "border-box" }}
+                  value={addModal.parentId ?? ""}
+                  onChange={e => setAddModal(m => ({ ...m, parentId: e.target.value ? Number(e.target.value) : null }))}
+                  style={inputStyle}
                 >
-                  <option value={1}>{ar ? "قيادة (Layer 1)" : "Leadership (Layer 1)"}</option>
-                  <option value={2}>{ar ? "قادة (Layer 2)" : "Leads (Layer 2)"}</option>
-                  <option value={3}>{ar ? "أعضاء (Layer 3)" : "Members (Layer 3)"}</option>
-                </select>
-              </div>
-              <div>
-                <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-muted)", display: "block", marginBottom: "0.3rem" }}>
-                  {ar ? "المنصب الأب (اختياري)" : "Parent Position (optional)"}
-                </label>
-                <select
-                  value={addForm.parentId ?? ""}
-                  onChange={e => setAddForm(f => ({ ...f, parentId: e.target.value ? Number(e.target.value) : null }))}
-                  style={{ width: "100%", padding: "0.6rem 0.9rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)", borderRadius: "0.5rem", color: "var(--k-fg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.9rem", boxSizing: "border-box" }}
-                >
-                  <option value="">{ar ? "بدون منصب أب" : "No parent"}</option>
-                  {positions.map(p => (
+                  <option value="">{ar ? "اختر المنصب الأعلى…" : "Select parent position…"}</option>
+                  {byLayer(addModal.layer - 1).map(p => (
                     <option key={p.id} value={p.id}>
                       {ar ? p.title : (p.titleEn || p.title)}
+                      {(p.assignedUserName ?? p.assignedNameOverride) ? ` (${p.assignedUserName ?? p.assignedNameOverride})` : ""}
                     </option>
                   ))}
                 </select>
               </div>
+            )}
+
+            {/* Title fields */}
+            <div style={{ display: "flex", gap: "0.65rem" }}>
+              <div style={{ flex: 1 }}>
+                <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-muted)", display: "block", marginBottom: "0.3rem" }}>
+                  {ar ? "المسمى (عربي)" : "Title (Arabic)"}
+                </label>
+                <input
+                  value={addModal.title}
+                  onChange={e => setAddModal(m => ({ ...m, title: e.target.value }))}
+                  placeholder={ar ? "مثل: قائد التسويق" : "e.g. قائد التسويق"}
+                  style={inputStyle}
+                />
+              </div>
+              <div style={{ flex: 1 }}>
+                <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-muted)", display: "block", marginBottom: "0.3rem" }}>
+                  {ar ? "المسمى (إنجليزي)" : "Title (English)"}
+                </label>
+                <input
+                  value={addModal.titleEn}
+                  onChange={e => setAddModal(m => ({ ...m, titleEn: e.target.value }))}
+                  placeholder="e.g. Marketing Lead"
+                  style={inputStyle}
+                />
+              </div>
             </div>
-            {addForm.error && <div style={{ color: "var(--k-c-orange)", fontSize: "0.84rem" }}>{addForm.error}</div>}
+
+            {/* Optional assign by email */}
+            <div>
+              <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-muted)", display: "block", marginBottom: "0.4rem" }}>
+                {ar ? "تعيين شخص (اختياري)" : "Assign Someone (optional)"}
+              </label>
+              <input
+                type="email"
+                value={addModal.email}
+                onChange={e => setAddModal(m => ({ ...m, email: e.target.value, resolvedName: null, resolvedUserId: null, resolvedEmail: null }))}
+                onBlur={handleAddEmailBlur}
+                placeholder={ar ? "البريد الإلكتروني…" : "Email address…"}
+                style={inputStyle}
+              />
+              {addModal.lookingUp && <div style={{ fontSize: "0.8rem", color: "var(--k-fg-muted)", marginTop: "0.3rem" }}>{ar ? "جاري البحث…" : "Looking up…"}</div>}
+              {addModal.resolvedName && (
+                <div style={{ marginTop: "0.4rem", padding: "0.5rem 0.8rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", borderRadius: "0.45rem", color: "var(--k-teal)", fontSize: "0.84rem" }}>
+                  ✓ {addModal.resolvedName}
+                </div>
+              )}
+            </div>
+
+            {addModal.error && <div style={{ color: "var(--k-c-orange)", fontSize: "0.84rem" }}>{addModal.error}</div>}
+
             <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
               <button
-                onClick={() => setAddForm({ open: false, title: "", titleEn: "", layer: 2, parentId: null, saving: false, error: "" })}
+                onClick={() => setAddModal(m => ({ ...m, open: false }))}
                 style={{ ...btnBase, padding: "0.55rem 1.1rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.84rem" }}
               >
                 {ar ? "إلغاء" : "Cancel"}
               </button>
               <button
-                onClick={handleAddPosition}
-                disabled={addForm.saving}
-                style={{ ...btnBase, padding: "0.55rem 1.1rem", background: "var(--k-teal)", border: "none", color: "#fff", fontSize: "0.84rem", opacity: addForm.saving ? 0.7 : 1 }}
+                onClick={handleAddSave}
+                disabled={addModal.saving}
+                style={{ ...btnBase, padding: "0.55rem 1.25rem", background: "var(--k-teal)", color: "#fff", fontSize: "0.84rem", opacity: addModal.saving ? 0.7 : 1 }}
               >
-                {addForm.saving ? (ar ? "جاري الإضافة…" : "Adding…") : (ar ? "إضافة" : "Add")}
+                {addModal.saving ? (ar ? "جاري الحفظ…" : "Saving…") : (ar ? "إضافة" : "Add")}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Edit Position Modal */}
-      {editForm.open && (
-        <div style={{
-          position: "fixed", inset: 0, zIndex: 200,
-          background: "rgba(0,0,0,0.5)",
-          display: "flex", alignItems: "center", justifyContent: "center",
-          padding: "1rem",
-        }}>
-          <div style={{
-            background: "var(--k-bg)",
-            border: "1px solid var(--k-divider)",
-            borderRadius: "1.25rem",
-            padding: "1.75rem",
-            width: "100%", maxWidth: 440,
-            display: "flex", flexDirection: "column", gap: "1rem",
-          }}>
+      {/* ── Edit Modal ── */}
+      {editModal.open && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: "1rem" }}>
+          <div style={{ background: "var(--k-bg)", border: "1px solid var(--k-divider)", borderRadius: "1.25rem", padding: "1.75rem", width: "100%", maxWidth: 440, display: "flex", flexDirection: "column", gap: "1rem" }}>
             <h3 style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800, fontSize: "1.1rem", color: "var(--k-fg)", margin: 0 }}>
               {ar ? "تعديل المنصب" : "Edit Position"}
             </h3>
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-              <div>
+            <div style={{ display: "flex", gap: "0.65rem" }}>
+              <div style={{ flex: 1 }}>
                 <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-muted)", display: "block", marginBottom: "0.3rem" }}>
                   {ar ? "المسمى (عربي)" : "Title (Arabic)"}
                 </label>
                 <input
-                  value={editForm.title}
-                  onChange={e => setEditForm(f => ({ ...f, title: e.target.value }))}
-                  style={{ width: "100%", padding: "0.6rem 0.9rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)", borderRadius: "0.5rem", color: "var(--k-fg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.9rem", boxSizing: "border-box" }}
+                  value={editModal.title}
+                  onChange={e => setEditModal(m => ({ ...m, title: e.target.value }))}
+                  style={inputStyle}
                 />
               </div>
-              <div>
+              <div style={{ flex: 1 }}>
                 <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-muted)", display: "block", marginBottom: "0.3rem" }}>
                   {ar ? "المسمى (إنجليزي)" : "Title (English)"}
                 </label>
                 <input
-                  value={editForm.titleEn}
-                  onChange={e => setEditForm(f => ({ ...f, titleEn: e.target.value }))}
-                  style={{ width: "100%", padding: "0.6rem 0.9rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)", borderRadius: "0.5rem", color: "var(--k-fg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.9rem", boxSizing: "border-box" }}
-                />
-              </div>
-              <div>
-                <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-muted)", display: "block", marginBottom: "0.3rem" }}>
-                  {ar ? "مفتاح المسار (اختياري)" : "Track Key (optional)"}
-                </label>
-                <input
-                  value={editForm.trackKey}
-                  onChange={e => setEditForm(f => ({ ...f, trackKey: e.target.value }))}
-                  placeholder="e.g. marketing, tech, finance"
-                  style={{ width: "100%", padding: "0.6rem 0.9rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)", borderRadius: "0.5rem", color: "var(--k-fg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.9rem", boxSizing: "border-box" }}
+                  value={editModal.titleEn}
+                  onChange={e => setEditModal(m => ({ ...m, titleEn: e.target.value }))}
+                  style={inputStyle}
                 />
               </div>
             </div>
-            {editForm.error && <div style={{ color: "var(--k-c-orange)", fontSize: "0.84rem" }}>{editForm.error}</div>}
+            {editModal.error && <div style={{ color: "var(--k-c-orange)", fontSize: "0.84rem" }}>{editModal.error}</div>}
             <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
               <button
-                onClick={() => setEditForm({ open: false, positionId: null, title: "", titleEn: "", trackKey: "", saving: false, error: "" })}
+                onClick={() => setEditModal({ open: false, positionId: null, title: "", titleEn: "", saving: false, error: "" })}
                 style={{ ...btnBase, padding: "0.55rem 1.1rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.84rem" }}
               >
                 {ar ? "إلغاء" : "Cancel"}
               </button>
               <button
                 onClick={handleEditSave}
-                disabled={editForm.saving}
-                style={{ ...btnBase, padding: "0.55rem 1.1rem", background: "var(--k-teal)", border: "none", color: "#fff", fontSize: "0.84rem", opacity: editForm.saving ? 0.7 : 1 }}
+                disabled={editModal.saving}
+                style={{ ...btnBase, padding: "0.55rem 1.25rem", background: "var(--k-teal)", color: "#fff", fontSize: "0.84rem", opacity: editModal.saving ? 0.7 : 1 }}
               >
-                {editForm.saving ? (ar ? "جاري الحفظ…" : "Saving…") : (ar ? "حفظ" : "Save")}
+                {editModal.saving ? (ar ? "جاري الحفظ…" : "Saving…") : (ar ? "حفظ" : "Save")}
               </button>
             </div>
           </div>
@@ -617,112 +819,3 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
     </div>
   );
 }
-
-
-interface PositionBoxProps {
-  position: ApiTeamPosition;
-  color: string;
-  bg: string;
-  ar: boolean;
-  isLeader: boolean;
-  onAssign: () => void;
-  onUnassign: () => void;
-  onDelete: () => void;
-  onEdit: () => void;
-}
-
-function PositionBox({ position: p, color, bg, ar, isLeader, onAssign, onUnassign, onDelete, onEdit }: PositionBoxProps) {
-  const [hover, setHover] = useState(false);
-  const name = p.assignedUserName ?? p.assignedNameOverride;
-
-  return (
-    <div
-      style={{
-        background: bg,
-        border: `1.5px solid ${color}`,
-        borderRadius: "0.85rem",
-        padding: "0.85rem 1.1rem",
-        minWidth: 160,
-        maxWidth: 220,
-        display: "flex",
-        flexDirection: "column",
-        gap: "0.35rem",
-        position: "relative",
-        transition: "box-shadow 0.15s",
-        boxShadow: hover ? `0 0 0 2px ${color}33` : "none",
-      }}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-    >
-      <div style={{ fontSize: "0.82rem", fontWeight: 700, color, lineHeight: 1.3 }}>
-        {ar ? p.title : (p.titleEn || p.title)}
-      </div>
-      <div style={{ fontSize: "0.78rem", color: name ? "var(--k-fg)" : "var(--k-fg-faint)", fontStyle: name ? "normal" : "italic" }}>
-        {name ?? (ar ? "غير معيّن" : "Unassigned")}
-      </div>
-      {isLeader && (
-        <div style={{ display: "flex", gap: "0.4rem", marginTop: "0.25rem", flexWrap: "wrap" }}>
-          <button
-            onClick={onAssign}
-            style={{
-              fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-              fontSize: "0.7rem", fontWeight: 600, cursor: "pointer",
-              padding: "0.2rem 0.55rem",
-              background: "var(--k-bg)",
-              border: `1px solid ${color}`,
-              borderRadius: "999px",
-              color,
-            }}
-          >
-            {ar ? "تعيين" : "Assign"}
-          </button>
-          <button
-            onClick={onEdit}
-            style={{
-              fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-              fontSize: "0.7rem", fontWeight: 600, cursor: "pointer",
-              padding: "0.2rem 0.55rem",
-              background: "var(--k-bg)",
-              border: "1px solid var(--k-border)",
-              borderRadius: "999px",
-              color: "var(--k-fg-muted)",
-            }}
-          >
-            ✎
-          </button>
-          {name && (
-            <button
-              onClick={onUnassign}
-              style={{
-                fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-                fontSize: "0.7rem", fontWeight: 600, cursor: "pointer",
-                padding: "0.2rem 0.55rem",
-                background: "var(--k-bg)",
-                border: "1px solid var(--k-border)",
-                borderRadius: "999px",
-                color: "var(--k-fg-muted)",
-              }}
-            >
-              {ar ? "إلغاء" : "Remove"}
-            </button>
-          )}
-          <button
-            onClick={onDelete}
-            style={{
-              fontFamily: "'IBM Plex Sans Arabic', sans-serif",
-              fontSize: "0.7rem", fontWeight: 600, cursor: "pointer",
-              padding: "0.2rem 0.45rem",
-              background: "var(--k-bg)",
-              border: "1px solid var(--k-c-orange-border)",
-              borderRadius: "999px",
-              color: "var(--k-c-orange)",
-            }}
-          >
-            ✕
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
