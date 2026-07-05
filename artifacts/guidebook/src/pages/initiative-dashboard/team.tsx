@@ -1,9 +1,9 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import { useLanguage } from "@/lib/i18n";
 import type { ApiInitiativeDashboard } from "@/lib/api";
 import {
   fetchTeamPositions, createTeamPosition, updateTeamPosition, deleteTeamPosition,
-  lookupUserByEmail, type ApiTeamPosition,
+  searchUsers, type ApiTeamPosition, type ApiUserPublic,
 } from "@/lib/api";
 
 interface TeamSectionProps {
@@ -51,6 +51,137 @@ function exportCSV(positions: ApiTeamPosition[], ar: boolean) {
   URL.revokeObjectURL(url);
 }
 
+// ── Typeahead user search ──────────────────────────────────────────────────
+interface UserSearchInputProps {
+  ar: boolean;
+  resolvedUser: ApiUserPublic | null;
+  onSelect: (user: ApiUserPublic) => void;
+  onClear: () => void;
+  resetKey?: number;
+}
+
+function UserSearchInput({ ar, resolvedUser, onSelect, onClear, resetKey }: UserSearchInputProps) {
+  const [query, setQuery] = useState("");
+  const [suggestions, setSuggestions] = useState<ApiUserPublic[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [showDropdown, setShowDropdown] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Reset query when resetKey changes (modal re-opened)
+  useEffect(() => { setQuery(""); setSuggestions([]); setShowDropdown(false); }, [resetKey]);
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const q = e.target.value;
+    setQuery(q);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    if (q.trim().length < 2) { setSuggestions([]); setShowDropdown(false); setSearching(false); return; }
+    setSearching(true);
+    timerRef.current = setTimeout(async () => {
+      try {
+        const results = await searchUsers(q);
+        setSuggestions(results);
+        setShowDropdown(results.length > 0);
+      } catch { /* silent */ }
+      finally { setSearching(false); }
+    }, 200);
+  };
+
+  const selectUser = (u: ApiUserPublic) => {
+    onSelect(u);
+    setShowDropdown(false);
+    setSuggestions([]);
+    setQuery("");
+  };
+
+  const inputStyle: React.CSSProperties = {
+    width: "100%", padding: "0.6rem 0.9rem",
+    background: "var(--k-bg-2)", border: "1px solid var(--k-border)",
+    borderRadius: "0.5rem", color: "var(--k-fg)",
+    fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.9rem",
+    boxSizing: "border-box",
+  };
+
+  // Selected state — show chip
+  if (resolvedUser) {
+    const name = [resolvedUser.firstName, resolvedUser.lastName].filter(Boolean).join(" ")
+      || [resolvedUser.firstNameEn, resolvedUser.lastNameEn].filter(Boolean).join(" ")
+      || resolvedUser.email;
+    return (
+      <div style={{
+        display: "flex", alignItems: "center", gap: "0.65rem",
+        padding: "0.55rem 0.9rem",
+        background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)",
+        borderRadius: "0.5rem",
+      }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontWeight: 600, fontSize: "0.88rem", color: "var(--k-teal)" }}>✓ {name}</div>
+          <div style={{ fontSize: "0.75rem", color: "var(--k-teal)", opacity: 0.75, marginTop: "0.05rem" }}>{resolvedUser.email}</div>
+        </div>
+        <button
+          onClick={onClear}
+          style={{ background: "none", border: "none", cursor: "pointer", color: "var(--k-teal)", fontSize: "1rem", padding: "0 0.2rem", lineHeight: 1, flexShrink: 0 }}
+        >
+          ✕
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ position: "relative" }}>
+      <input
+        type="text"
+        value={query}
+        onChange={handleChange}
+        onFocus={() => { if (suggestions.length > 0) setShowDropdown(true); }}
+        onBlur={() => { setTimeout(() => setShowDropdown(false), 200); }}
+        placeholder={ar ? "ابحث بالاسم أو البريد الإلكتروني…" : "Search by name or email…"}
+        style={inputStyle}
+        autoComplete="off"
+      />
+      {searching && (
+        <div style={{ position: "absolute", insetInlineEnd: "0.8rem", top: "50%", transform: "translateY(-50%)", fontSize: "0.8rem", color: "var(--k-fg-muted)" }}>
+          ◌
+        </div>
+      )}
+      {showDropdown && suggestions.length > 0 && (
+        <div style={{
+          position: "absolute", top: "calc(100% + 4px)", left: 0, right: 0,
+          background: "var(--k-bg)", border: "1px solid var(--k-border)",
+          borderRadius: "0.65rem", boxShadow: "0 8px 28px rgba(0,0,0,0.18)",
+          zIndex: 400, overflow: "hidden",
+        }}>
+          {suggestions.map((u, i) => {
+            const name = [u.firstName, u.lastName].filter(Boolean).join(" ")
+              || [u.firstNameEn, u.lastNameEn].filter(Boolean).join(" ")
+              || u.email;
+            return (
+              <button
+                key={u.id}
+                onMouseDown={() => selectUser(u)}
+                style={{
+                  display: "block", width: "100%", textAlign: "start" as const,
+                  padding: "0.65rem 0.9rem",
+                  background: "none", border: "none", cursor: "pointer",
+                  fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                  borderBottom: i < suggestions.length - 1 ? "1px solid var(--k-divider)" : "none",
+                  transition: "background 0.1s",
+                }}
+                onMouseEnter={e => (e.currentTarget.style.background = "var(--k-bg-2)")}
+                onMouseLeave={e => (e.currentTarget.style.background = "none")}
+              >
+                <div style={{ fontWeight: 600, fontSize: "0.88rem", color: "var(--k-fg)" }}>{name}</div>
+                <div style={{ fontSize: "0.75rem", color: "var(--k-fg-muted)", marginTop: "0.1rem" }}>{u.email}</div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ──────────────────────────────────────────────────────────────────────────
 export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
   const { lang } = useLanguage();
   const ar = lang === "ar";
@@ -66,19 +197,17 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
   // Assign modal
   const [assignModal, setAssignModal] = useState({
     open: false, positionId: null as number | null,
-    email: "", resolvedName: null as string | null,
-    resolvedUserId: null as number | null, resolvedEmail: null as string | null,
-    loading: false, error: "", saving: false,
+    resolvedUser: null as ApiUserPublic | null,
+    saving: false, error: "", resetKey: 0,
   });
 
-  // Add modal (combined create + optional assign)
+  // Add modal (combined create + assign)
   const [addModal, setAddModal] = useState({
     open: false, layer: 2 as 1 | 2 | 3,
     parentId: null as number | null,
     title: "", titleEn: "",
-    email: "", resolvedName: null as string | null,
-    resolvedUserId: null as number | null, resolvedEmail: null as string | null,
-    lookingUp: false, saving: false, error: "",
+    resolvedUser: null as ApiUserPublic | null,
+    saving: false, error: "", resetKey: 0,
   });
 
   const [editModal, setEditModal] = useState({
@@ -122,38 +251,28 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
   };
 
   const openAssignModal = (p: ApiTeamPosition) =>
-    setAssignModal({ open: true, positionId: p.id, email: "", resolvedName: null, resolvedUserId: null, resolvedEmail: null, loading: false, error: "", saving: false });
+    setAssignModal(m => ({ open: true, positionId: p.id, resolvedUser: null, saving: false, error: "", resetKey: m.resetKey + 1 }));
 
   const openAddModal = (parentPos?: ApiTeamPosition) => {
-    const layer = parentPos ? Math.min(3, (parentPos.layer + 1) as 1 | 2 | 3) as 1 | 2 | 3 : 1;
-    setAddModal({ open: true, layer, parentId: parentPos?.id ?? null, title: "", titleEn: "", email: "", resolvedName: null, resolvedUserId: null, resolvedEmail: null, lookingUp: false, saving: false, error: "" });
+    const layer = parentPos ? Math.min(3, parentPos.layer + 1) as 1 | 2 | 3 : 1;
+    setAddModal(m => ({ open: true, layer, parentId: parentPos?.id ?? null, title: "", titleEn: "", resolvedUser: null, saving: false, error: "", resetKey: m.resetKey + 1 }));
   };
 
-  // Assign modal handlers
-  async function handleAssignEmailBlur() {
-    const email = assignModal.email.trim();
-    if (!email || !email.includes("@")) return;
-    setAssignModal(m => ({ ...m, loading: true, error: "", resolvedName: null, resolvedUserId: null, resolvedEmail: null }));
-    try {
-      const user = await lookupUserByEmail(email);
-      const name = [user.firstName, user.lastName].filter(Boolean).join(" ") || [user.firstNameEn, user.lastNameEn].filter(Boolean).join(" ");
-      setAssignModal(m => ({ ...m, loading: false, resolvedName: name, resolvedUserId: user.id, resolvedEmail: user.email }));
-    } catch {
-      setAssignModal(m => ({ ...m, loading: false, error: ar ? "المستخدم غير موجود" : "User not found" }));
-    }
-  }
-
   async function handleAssignSave() {
-    if (!assignModal.positionId || !assignModal.resolvedUserId) return;
-    setAssignModal(m => ({ ...m, saving: true }));
+    if (!assignModal.positionId || !assignModal.resolvedUser) {
+      setAssignModal(m => ({ ...m, error: ar ? "يجب اختيار شخص أولاً" : "Please select a person first" }));
+      return;
+    }
+    setAssignModal(m => ({ ...m, saving: true, error: "" }));
     try {
+      const u = assignModal.resolvedUser;
       const updated = await updateTeamPosition(dashboard.id, assignModal.positionId, {
-        email: assignModal.resolvedEmail ?? undefined,
-        assignedUserId: assignModal.resolvedUserId,
+        email: u.email,
+        assignedUserId: u.id,
         assignedNameOverride: null,
       });
       setPositions(prev => prev.map(p => p.id === assignModal.positionId ? updated : p));
-      setAssignModal({ open: false, positionId: null, email: "", resolvedName: null, resolvedUserId: null, resolvedEmail: null, loading: false, error: "", saving: false });
+      setAssignModal(m => ({ ...m, open: false }));
     } catch {
       setAssignModal(m => ({ ...m, saving: false, error: ar ? "حدث خطأ أثناء الحفظ" : "Failed to save" }));
     }
@@ -166,23 +285,13 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
     } catch { /* silent */ }
   }
 
-  // Add modal handlers
-  async function handleAddEmailBlur() {
-    const email = addModal.email.trim();
-    if (!email || !email.includes("@")) return;
-    setAddModal(m => ({ ...m, lookingUp: true, resolvedName: null, resolvedUserId: null, resolvedEmail: null }));
-    try {
-      const user = await lookupUserByEmail(email);
-      const name = [user.firstName, user.lastName].filter(Boolean).join(" ") || [user.firstNameEn, user.lastNameEn].filter(Boolean).join(" ");
-      setAddModal(m => ({ ...m, lookingUp: false, resolvedName: name, resolvedUserId: user.id, resolvedEmail: user.email }));
-    } catch {
-      setAddModal(m => ({ ...m, lookingUp: false, error: ar ? "المستخدم غير موجود" : "User not found" }));
-    }
-  }
-
   async function handleAddSave() {
     if (!addModal.title.trim()) {
-      setAddModal(m => ({ ...m, error: ar ? "المسمى مطلوب" : "Title is required" }));
+      setAddModal(m => ({ ...m, error: ar ? "المسمى الوظيفي مطلوب" : "Position title is required" }));
+      return;
+    }
+    if (!addModal.resolvedUser) {
+      setAddModal(m => ({ ...m, error: ar ? "يجب تحديد الشخص المعيّن" : "Please select the person to assign" }));
       return;
     }
     setAddModal(m => ({ ...m, saving: true, error: "" }));
@@ -194,18 +303,14 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
         parentId: addModal.parentId ?? undefined,
         order: positions.filter(p => p.layer === addModal.layer).length,
       });
-      // Optionally assign right away
-      if (addModal.resolvedUserId) {
-        const assigned = await updateTeamPosition(dashboard.id, created.id, {
-          assignedUserId: addModal.resolvedUserId,
-          email: addModal.resolvedEmail ?? undefined,
-          assignedNameOverride: null,
-        });
-        setPositions(prev => [...prev, assigned]);
-      } else {
-        setPositions(prev => [...prev, created]);
-      }
-      setAddModal({ open: false, layer: 2, parentId: null, title: "", titleEn: "", email: "", resolvedName: null, resolvedUserId: null, resolvedEmail: null, lookingUp: false, saving: false, error: "" });
+      const u = addModal.resolvedUser;
+      const assigned = await updateTeamPosition(dashboard.id, created.id, {
+        assignedUserId: u.id,
+        email: u.email,
+        assignedNameOverride: null,
+      });
+      setPositions(prev => [...prev, assigned]);
+      setAddModal(m => ({ ...m, open: false }));
     } catch {
       setAddModal(m => ({ ...m, saving: false, error: ar ? "حدث خطأ أثناء الإضافة" : "Failed to add" }));
     }
@@ -264,18 +369,15 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
 
     return (
       <div key={pos.id}>
-        <div
-          style={{
-            display: "flex", alignItems: "center", gap: "0.6rem",
-            padding: "0.65rem 0.9rem",
-            paddingInlineStart: `${0.9 + depth * 1.5}rem`,
-            background: depth === 0 ? "var(--k-bg-2)" : "var(--k-bg)",
-            border: "1px solid var(--k-divider)",
-            borderRadius: "0.6rem",
-            marginBottom: "0.35rem",
-          }}
-        >
-          {/* Expand arrow */}
+        <div style={{
+          display: "flex", alignItems: "center", gap: "0.6rem",
+          padding: "0.65rem 0.9rem",
+          paddingInlineStart: `${0.9 + depth * 1.5}rem`,
+          background: depth === 0 ? "var(--k-bg-2)" : "var(--k-bg)",
+          border: "1px solid var(--k-divider)",
+          borderRadius: "0.6rem",
+          marginBottom: "0.35rem",
+        }}>
           <button
             onClick={() => toggleNode(pos.id)}
             style={{
@@ -290,7 +392,6 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
             {viewMode === "tree-expanded" || isExpanded ? "▼" : "▶"}
           </button>
 
-          {/* Layer badge */}
           <span style={{
             padding: "0.1rem 0.55rem",
             background: bg, color,
@@ -301,7 +402,6 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
             {layerLabel}
           </span>
 
-          {/* Position title */}
           <span style={{
             fontWeight: 600, fontSize: "0.88rem", color: "var(--k-fg)",
             flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
@@ -309,7 +409,6 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
             {ar ? pos.title : (pos.titleEn || pos.title)}
           </span>
 
-          {/* Assigned person */}
           {assignedName ? (
             <span style={{ fontSize: "0.82rem", color: "var(--k-teal)", fontWeight: 500, whiteSpace: "nowrap", flexShrink: 0 }}>
               {assignedName}
@@ -320,48 +419,46 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
             </span>
           )}
 
-          {/* Action buttons */}
           {isLeader && (
             <div style={{ display: "flex", gap: "0.25rem", flexShrink: 0 }}>
-              {/* Assign */}
               <button
                 onClick={() => openAssignModal(pos)}
-                title={ar ? "تعيين شخص" : "Assign"}
                 style={{ ...btnBase, padding: "0.25rem 0.5rem", background: "var(--k-teal-18)", color: "var(--k-teal)", fontSize: "0.75rem", borderRadius: "0.4rem" }}
               >
                 {ar ? "تعيين" : "Assign"}
               </button>
-              {/* Add child */}
+              {assignedName && (
+                <button
+                  onClick={() => handleUnassign(pos.id)}
+                  style={{ ...btnBase, padding: "0.25rem 0.45rem", background: "rgba(239,68,68,0.08)", color: "#ef4444", fontSize: "0.75rem", borderRadius: "0.4rem" }}
+                >
+                  ✕
+                </button>
+              )}
               {pos.layer < 3 && (
                 <button
                   onClick={() => openAddModal(pos)}
-                  title={ar ? "إضافة تابع" : "Add child"}
                   style={{ ...btnBase, padding: "0.25rem 0.5rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.75rem", borderRadius: "0.4rem" }}
                 >
                   +
                 </button>
               )}
-              {/* Edit */}
               <button
                 onClick={() => setEditModal({ open: true, positionId: pos.id, title: pos.title, titleEn: pos.titleEn, saving: false, error: "" })}
-                title={ar ? "تعديل" : "Edit"}
                 style={{ ...btnBase, padding: "0.25rem 0.5rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.75rem", borderRadius: "0.4rem" }}
               >
                 ✎
               </button>
-              {/* Delete */}
               <button
                 onClick={() => handleDelete(pos.id)}
-                title={ar ? "حذف" : "Delete"}
-                style={{ ...btnBase, padding: "0.25rem 0.5rem", background: "var(--k-c-red-bg, rgba(239,68,68,0.1))", border: "1px solid rgba(239,68,68,0.25)", color: "#ef4444", fontSize: "0.75rem", borderRadius: "0.4rem" }}
+                style={{ ...btnBase, padding: "0.25rem 0.45rem", background: "rgba(239,68,68,0.08)", color: "#ef4444", fontSize: "0.75rem", borderRadius: "0.4rem" }}
               >
-                ✕
+                🗑
               </button>
             </div>
           )}
         </div>
 
-        {/* Children */}
         {(viewMode === "tree-expanded" || isExpanded) && hasChildren && (
           <div style={{ paddingInlineStart: "1.25rem", marginBottom: "0.25rem" }}>
             {children.map(child => renderTreeNode(child, depth + 1))}
@@ -380,7 +477,6 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
       const isOpen = expandedTeams.has(id);
       return (
         <div style={{ border: "1px solid var(--k-divider)", borderRadius: "0.85rem", overflow: "hidden", marginBottom: "0.65rem" }}>
-          {/* Card header */}
           <div
             onClick={() => toggleTeam(id)}
             style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "1rem 1.25rem", background: bg, cursor: "pointer", userSelect: "none" }}
@@ -395,7 +491,6 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
             <span style={{ color, fontSize: "0.72rem", fontWeight: 700 }}>{isOpen ? "▲" : "▼"}</span>
           </div>
 
-          {/* Member list */}
           {isOpen && (
             <div style={{ padding: "0.75rem 1.25rem", display: "flex", flexDirection: "column", gap: "0.5rem", background: "var(--k-bg)" }}>
               {members.length === 0 ? (
@@ -407,7 +502,6 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
                 const initial = name ? name[0].toUpperCase() : "?";
                 return (
                   <div key={m.id} style={{ display: "flex", alignItems: "center", gap: "0.75rem", padding: "0.55rem 0.75rem", background: "var(--k-bg-2)", borderRadius: "0.55rem", border: "1px solid var(--k-divider)" }}>
-                    {/* Avatar */}
                     <div style={{
                       width: 34, height: 34, borderRadius: "50%", flexShrink: 0,
                       background: LAYER_BG[m.layer] ?? "var(--k-bg-2)",
@@ -448,8 +542,7 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
                 );
               })}
 
-              {/* Add child member button inside expanded card */}
-              {isLeader && id !== 0 && (
+              {isLeader && id > 0 && (
                 <button
                   onClick={() => {
                     const parentPos = positions.find(p => p.id === id);
@@ -468,7 +561,6 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
 
     return (
       <div>
-        {/* Leadership */}
         {layer1.length > 0 && (
           <TeamCard
             id={-1}
@@ -478,8 +570,6 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
             members={layer1}
           />
         )}
-
-        {/* Teams (layer 2 as team headers, layer 3 as members) */}
         {layer2.map(lead => (
           <TeamCard
             key={lead.id}
@@ -491,7 +581,6 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
             members={childrenOf(lead.id)}
           />
         ))}
-
         {layer1.length === 0 && layer2.length === 0 && (
           <div style={{ textAlign: "center", padding: "2.5rem", color: "var(--k-fg-faint)", fontSize: "0.9rem" }}>
             {ar ? "لا توجد فرق بعد — أضف مناصب لبناء الهيكل" : "No teams yet — add positions to build the structure"}
@@ -588,11 +677,9 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
           renderByTeams()
         ) : (
           <div style={{ display: "flex", flexDirection: "column" }}>
-            {rootPositions.length > 0 ? (
-              rootPositions.map(root => renderTreeNode(root, 0))
-            ) : (
-              positions.map(p => renderTreeNode(p, 0))
-            )}
+            {rootPositions.length > 0
+              ? rootPositions.map(root => renderTreeNode(root, 0))
+              : positions.map(p => renderTreeNode(p, 0))}
           </div>
         )}
       </div>
@@ -605,35 +692,29 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
               {ar ? "تعيين عضو" : "Assign Member"}
             </h3>
             <div>
-              <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-muted)", display: "block", marginBottom: "0.4rem" }}>
-                {ar ? "البريد الإلكتروني" : "Email"}
+              <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-muted)", display: "block", marginBottom: "0.5rem" }}>
+                {ar ? "ابحث عن الشخص" : "Search for person"}
               </label>
-              <input
-                type="email" value={assignModal.email}
-                onChange={e => setAssignModal(m => ({ ...m, email: e.target.value, resolvedName: null, resolvedUserId: null, resolvedEmail: null }))}
-                onBlur={handleAssignEmailBlur}
-                placeholder={ar ? "أدخل البريد الإلكتروني…" : "Enter email…"}
-                style={inputStyle}
+              <UserSearchInput
+                ar={ar}
+                resolvedUser={assignModal.resolvedUser}
+                onSelect={u => setAssignModal(m => ({ ...m, resolvedUser: u, error: "" }))}
+                onClear={() => setAssignModal(m => ({ ...m, resolvedUser: null }))}
+                resetKey={assignModal.resetKey}
               />
             </div>
-            {assignModal.loading && <div style={{ color: "var(--k-fg-muted)", fontSize: "0.84rem" }}>{ar ? "جاري البحث…" : "Looking up…"}</div>}
-            {assignModal.resolvedName && (
-              <div style={{ padding: "0.65rem 0.9rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", borderRadius: "0.5rem", color: "var(--k-teal)", fontSize: "0.88rem" }}>
-                ✓ {assignModal.resolvedName} — {assignModal.resolvedEmail}
-              </div>
-            )}
             {assignModal.error && <div style={{ color: "var(--k-c-orange)", fontSize: "0.84rem" }}>{assignModal.error}</div>}
             <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
               <button
-                onClick={() => setAssignModal({ open: false, positionId: null, email: "", resolvedName: null, resolvedUserId: null, resolvedEmail: null, loading: false, error: "", saving: false })}
+                onClick={() => setAssignModal(m => ({ ...m, open: false }))}
                 style={{ ...btnBase, padding: "0.55rem 1.1rem", background: "var(--k-bg-2)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.84rem" }}
               >
                 {ar ? "إلغاء" : "Cancel"}
               </button>
               <button
                 onClick={handleAssignSave}
-                disabled={!assignModal.resolvedUserId || assignModal.saving}
-                style={{ ...btnBase, padding: "0.55rem 1.1rem", background: assignModal.resolvedUserId ? "var(--k-teal)" : "var(--k-bg-3)", color: "#fff", fontSize: "0.84rem", opacity: assignModal.saving ? 0.7 : 1 }}
+                disabled={assignModal.saving}
+                style={{ ...btnBase, padding: "0.55rem 1.25rem", background: "var(--k-teal)", color: "#fff", fontSize: "0.84rem", opacity: assignModal.saving ? 0.7 : 1 }}
               >
                 {assignModal.saving ? (ar ? "جاري الحفظ…" : "Saving…") : (ar ? "تعيين" : "Assign")}
               </button>
@@ -647,7 +728,7 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
         <div style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: "1rem" }}>
           <div style={{ background: "var(--k-bg)", border: "1px solid var(--k-divider)", borderRadius: "1.25rem", padding: "1.75rem", width: "100%", maxWidth: 500, display: "flex", flexDirection: "column", gap: "1rem", maxHeight: "90vh", overflowY: "auto" }}>
             <h3 style={{ fontFamily: "'KFUPM Display', sans-serif", fontWeight: 800, fontSize: "1.1rem", color: "var(--k-fg)", margin: 0 }}>
-              {ar ? "إضافة منصب / عضو" : "Add Position / Member"}
+              {ar ? "إضافة عضو للفريق" : "Add Team Member"}
             </h3>
 
             {/* Layer selector */}
@@ -678,7 +759,7 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
               </div>
             </div>
 
-            {/* Parent picker (required for Layer 2+3) */}
+            {/* Parent picker */}
             {addModal.layer > 1 && (
               <div>
                 <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-muted)", display: "block", marginBottom: "0.4rem" }}>
@@ -704,7 +785,7 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
             <div style={{ display: "flex", gap: "0.65rem" }}>
               <div style={{ flex: 1 }}>
                 <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-muted)", display: "block", marginBottom: "0.3rem" }}>
-                  {ar ? "المسمى (عربي)" : "Title (Arabic)"}
+                  {ar ? "المسمى الوظيفي (عربي)" : "Title (Arabic)"}
                 </label>
                 <input
                   value={addModal.title}
@@ -715,7 +796,7 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
               </div>
               <div style={{ flex: 1 }}>
                 <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-muted)", display: "block", marginBottom: "0.3rem" }}>
-                  {ar ? "المسمى (إنجليزي)" : "Title (English)"}
+                  {ar ? "المسمى الوظيفي (إنجليزي)" : "Title (English)"}
                 </label>
                 <input
                   value={addModal.titleEn}
@@ -726,28 +807,26 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
               </div>
             </div>
 
-            {/* Optional assign by email */}
+            {/* Person search — required */}
             <div>
-              <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-muted)", display: "block", marginBottom: "0.4rem" }}>
-                {ar ? "تعيين شخص (اختياري)" : "Assign Someone (optional)"}
+              <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-muted)", display: "block", marginBottom: "0.5rem" }}>
+                {ar ? "الشخص المعيّن" : "Assign To"}
+                <span style={{ color: "#ef4444", marginInlineStart: "0.2rem" }}>*</span>
               </label>
-              <input
-                type="email"
-                value={addModal.email}
-                onChange={e => setAddModal(m => ({ ...m, email: e.target.value, resolvedName: null, resolvedUserId: null, resolvedEmail: null }))}
-                onBlur={handleAddEmailBlur}
-                placeholder={ar ? "البريد الإلكتروني…" : "Email address…"}
-                style={inputStyle}
+              <UserSearchInput
+                ar={ar}
+                resolvedUser={addModal.resolvedUser}
+                onSelect={u => setAddModal(m => ({ ...m, resolvedUser: u, error: "" }))}
+                onClear={() => setAddModal(m => ({ ...m, resolvedUser: null }))}
+                resetKey={addModal.resetKey}
               />
-              {addModal.lookingUp && <div style={{ fontSize: "0.8rem", color: "var(--k-fg-muted)", marginTop: "0.3rem" }}>{ar ? "جاري البحث…" : "Looking up…"}</div>}
-              {addModal.resolvedName && (
-                <div style={{ marginTop: "0.4rem", padding: "0.5rem 0.8rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", borderRadius: "0.45rem", color: "var(--k-teal)", fontSize: "0.84rem" }}>
-                  ✓ {addModal.resolvedName}
-                </div>
-              )}
             </div>
 
-            {addModal.error && <div style={{ color: "var(--k-c-orange)", fontSize: "0.84rem" }}>{addModal.error}</div>}
+            {addModal.error && (
+              <div style={{ padding: "0.55rem 0.8rem", background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.25)", borderRadius: "0.45rem", color: "#ef4444", fontSize: "0.84rem" }}>
+                {addModal.error}
+              </div>
+            )}
 
             <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
               <button
@@ -761,7 +840,7 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
                 disabled={addModal.saving}
                 style={{ ...btnBase, padding: "0.55rem 1.25rem", background: "var(--k-teal)", color: "#fff", fontSize: "0.84rem", opacity: addModal.saving ? 0.7 : 1 }}
               >
-                {addModal.saving ? (ar ? "جاري الحفظ…" : "Saving…") : (ar ? "إضافة" : "Add")}
+                {addModal.saving ? (ar ? "جاري الإضافة…" : "Adding…") : (ar ? "إضافة" : "Add")}
               </button>
             </div>
           </div>
@@ -780,21 +859,13 @@ export default function TeamSection({ dashboard, userRole }: TeamSectionProps) {
                 <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-muted)", display: "block", marginBottom: "0.3rem" }}>
                   {ar ? "المسمى (عربي)" : "Title (Arabic)"}
                 </label>
-                <input
-                  value={editModal.title}
-                  onChange={e => setEditModal(m => ({ ...m, title: e.target.value }))}
-                  style={inputStyle}
-                />
+                <input value={editModal.title} onChange={e => setEditModal(m => ({ ...m, title: e.target.value }))} style={inputStyle} />
               </div>
               <div style={{ flex: 1 }}>
                 <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--k-fg-muted)", display: "block", marginBottom: "0.3rem" }}>
                   {ar ? "المسمى (إنجليزي)" : "Title (English)"}
                 </label>
-                <input
-                  value={editModal.titleEn}
-                  onChange={e => setEditModal(m => ({ ...m, titleEn: e.target.value }))}
-                  style={inputStyle}
-                />
+                <input value={editModal.titleEn} onChange={e => setEditModal(m => ({ ...m, titleEn: e.target.value }))} style={inputStyle} />
               </div>
             </div>
             {editModal.error && <div style={{ color: "var(--k-c-orange)", fontSize: "0.84rem" }}>{editModal.error}</div>}

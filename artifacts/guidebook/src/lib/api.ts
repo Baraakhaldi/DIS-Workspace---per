@@ -224,6 +224,15 @@ export async function lookupUserByEmail(email: string): Promise<ApiUserPublic> {
   }));
 }
 
+export async function searchUsers(q: string): Promise<ApiUserPublic[]> {
+  if (q.trim().length < 2) return [];
+  const res = await fetch(`${BASE}/users/search?q=${encodeURIComponent(q.trim())}`, {
+    headers: { "x-user-token": getUserToken() },
+  });
+  if (!res.ok) return [];
+  return res.json() as Promise<ApiUserPublic[]>;
+}
+
 export interface CreateUserPayload {
   firstName: string;
   lastName: string;

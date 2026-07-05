@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import { db, usersTable } from "@workspace/db";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, ilike, or } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { requireAdminAuth, requireRole } from "./adminAuth";
@@ -323,6 +323,38 @@ router.get("/users/by-email", requireAdminAuth, async (req, res) => {
     res.json(userRow(rows[0]));
   } catch {
     res.status(500).json({ error: "Failed to fetch user" });
+  }
+});
+
+router.get("/users/search", async (req: Request, res: Response) => {
+  const token = req.headers["x-user-token"];
+  const session = lookupUserSession(token);
+  if (!session) { res.status(401).json({ error: "Unauthorized" }); return; }
+
+  const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+  if (q.length < 2) { res.json([]); return; }
+
+  try {
+    const pattern = `%${q}%`;
+    const rows = await db.select({
+      id: usersTable.id,
+      firstName: usersTable.firstName,
+      lastName: usersTable.lastName,
+      firstNameEn: usersTable.firstNameEn,
+      lastNameEn: usersTable.lastNameEn,
+      email: usersTable.email,
+    }).from(usersTable)
+      .where(or(
+        ilike(usersTable.email, pattern),
+        ilike(usersTable.firstName, pattern),
+        ilike(usersTable.lastName, pattern),
+        ilike(usersTable.firstNameEn, pattern),
+        ilike(usersTable.lastNameEn, pattern),
+      ))
+      .limit(8);
+    res.json(rows);
+  } catch {
+    res.status(500).json({ error: "Search failed" });
   }
 });
 
