@@ -43,15 +43,15 @@ const TRACKS = [
   { key: "other",                ar: "أخرى",                 en: "Other" },
 ];
 
-const BASE_NAV_LINKS = [
-  { key: "overview",      ar: "نظرة عامة",         en: "Overview",     path: "" },
-  { key: "timeline",      ar: "الجدول الزمني",       en: "Timeline",     path: "/timeline" },
-  { key: "tracks",        ar: "المسارات",            en: "Tracks",       path: "/tracks" },
-  { key: "finance",       ar: "المالية",             en: "Finance",      path: "/finance" },
-  { key: "team",          ar: "الفريق",              en: "Team",         path: "/team" },
-  { key: "logs",          ar: "السجلات",             en: "Logs",         path: "/logs" },
-  { key: "chat",          ar: "المحادثة",            en: "Chat",         path: "/chat" },
-  { key: "resources",     ar: "المكتبة",             en: "Resources",    path: "/resources" },
+const BASE_NAV_LINKS: Array<{ key: string; ar: string; en: string; path: string; hidden?: boolean }> = [
+  { key: "overview",   ar: "نظرة عامة",    en: "Overview",   path: "" },
+  { key: "timeline",   ar: "الجدول الزمني", en: "Timeline",   path: "/timeline" },
+  { key: "tracks",     ar: "المسارات",      en: "Tracks",     path: "/tracks",   hidden: true },
+  { key: "finance",    ar: "المالية",       en: "Finance",    path: "/finance",  hidden: true },
+  { key: "team",       ar: "الفريق",        en: "Team",       path: "/team" },
+  { key: "logs",       ar: "السجلات",       en: "Logs",       path: "/logs",     hidden: true },
+  { key: "chat",       ar: "المحادثة",      en: "Chat",       path: "/chat",     hidden: true },
+  { key: "resources",  ar: "المكتبة",       en: "Resources",  path: "/resources" },
 ];
 
 const DELIVERABLES_NAV_LINK = { key: "deliverables", ar: "المتطلبات الإلزامية", en: "Deliverables", path: "/deliverables" };
@@ -67,7 +67,7 @@ export default function InitiativeDashboardPage() {
 
   function buildNavLinks(userRole?: string) {
     const isLeader = isAdmin || userRole === "leader" || userRole === "submitter";
-    const links = [...BASE_NAV_LINKS];
+    const links = BASE_NAV_LINKS.filter(l => !l.hidden);
     if (isLeader) links.push(DELIVERABLES_NAV_LINK);
     if (isAdmin) links.push(ADMIN_NAV_LINK);
     return links;
