@@ -1,0 +1,215 @@
+import { Router, type Request, type Response } from "express";
+import { eq, asc } from "drizzle-orm";
+import { db } from "@workspace/db";
+import { conversations, messages } from "@workspace/db/schema";
+import { openai } from "@workspace/integrations-openai-ai-server";
+import { buildSystemPrompt } from "../lib/knowledgeBase";
+import { lookupUserSession } from "./users";
+import {
+  initiativeDashboardsTable,
+  initiativesTable,
+  initiativeTeamPositionsTable,
+  initiativeFinanceEntriesTable,
+} from "@workspace/db/schema";
+
+const router = Router();
+
+function getUserSession(req: Request) {
+  const raw = req.headers["x-user-token"];
+  const token = Array.isArray(raw) ? raw[0] : raw;
+  if (!token) return null;
+  return lookupUserSession(token);
+}
+
+async function buildDashboardContext(slug: string, userId: number): Promise<string | undefined> {
+  try {
+    const [dashboard] = await db
+      .select()
+      .from(initiativeDashboardsTable)
+      .innerJoin(initiativesTable, eq(initiativeDashboardsTable.initiativeId, initiativesTable.id))
+      .where(eq(initiativeDashboardsTable.slug, slug))
+      .limit(1);
+
+    if (!dashboard) return undefined;
+
+    const positions = await db
+      .select()
+      .from(initiativeTeamPositionsTable)
+      .where(eq(initiativeTeamPositionsTable.dashboardId, dashboard.initiative_dashboards.id));
+
+    const financeEntries = await db
+      .select()
+      .from(initiativeFinanceEntriesTable)
+      .where(eq(initiativeFinanceEntriesTable.dashboardId, dashboard.initiative_dashboards.id))
+      .limit(20);
+
+    const d = dashboard.initiative_dashboards;
+    const init = dashboard.initiatives;
+
+    const teamSummary = positions
+      .map((p) => `  - ${p.title} (${p.titleEn ?? ""})${p.assignedNameOverride ? `: ${p.assignedNameOverride}` : " (unassigned)"}`)
+      .join("\n");
+
+    const financeSummary = financeEntries
+      .map(
+        (f) =>
+          `  - ${f.itemName} | ${f.category} | Qty: ${f.quantity} | Cost: ${f.cost} | Status: ${f.paymentStatus}`
+      )
+      .join("\n");
+
+    const dashboardStatus = d.adminRejected ? "Rejected" : d.setupComplete ? "Active" : "Setup in Progress";
+
+    return `Initiative: ${init.name}
+Description: ${init.description ?? "N/A"}
+Status: ${dashboardStatus}
+Finance Rejected: ${d.adminRejected ? "Yes" : "No"}
+Dashboard Locked: ${d.editingLocked ? "Yes" : "No"}
+Admin Notes: ${d.adminNotes ?? "None"}
+
+Team Positions (${positions.length}):
+${teamSummary || "  No positions set up yet"}
+
+Recent Finance Entries (${financeEntries.length}):
+${financeSummary || "  No finance entries yet"}`;
+  } catch {
+    return undefined;
+  }
+}
+
+router.post("/chat/conversations", async (req: Request, res: Response) => {
+  const session = getUserSession(req);
+  if (!session) {
+    res.status(401).json({ error: "Authentication required" });
+    return;
+  }
+
+  const { dashboardSlug, language = "ar" } = req.body as {
+    dashboardSlug?: string;
+    language?: string;
+  };
+
+  const lang = language === "en" ? "en" : "ar";
+
+  const [conv] = await db
+    .insert(conversations)
+    .values({
+      title: dashboardSlug ? `Dashboard: ${dashboardSlug}` : "Platform Chat",
+      userId: session.userId,
+      dashboardSlug: dashboardSlug ?? null,
+      language: lang,
+    })
+    .returning();
+
+  res.status(201).json(conv);
+});
+
+router.get("/chat/conversations/:id", async (req: Request, res: Response) => {
+  const session = getUserSession(req);
+  if (!session) {
+    res.status(401).json({ error: "Authentication required" });
+    return;
+  }
+
+  const id = parseInt(req.params.id as string);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Invalid conversation id" });
+    return;
+  }
+
+  const [conv] = await db.select().from(conversations).where(eq(conversations.id, id)).limit(1);
+  if (!conv || conv.userId !== session.userId) {
+    res.status(404).json({ error: "Conversation not found" });
+    return;
+  }
+
+  const msgs = await db
+    .select()
+    .from(messages)
+    .where(eq(messages.conversationId, id))
+    .orderBy(asc(messages.createdAt));
+
+  res.json({ ...conv, messages: msgs });
+});
+
+router.post("/chat/conversations/:id/messages", async (req: Request, res: Response) => {
+  const session = getUserSession(req);
+  if (!session) {
+    res.status(401).json({ error: "Authentication required" });
+    return;
+  }
+
+  const id = parseInt(req.params.id as string);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Invalid conversation id" });
+    return;
+  }
+
+  const { content, language } = req.body as { content?: string; language?: string };
+  if (!content?.trim()) {
+    res.status(400).json({ error: "Message content is required" });
+    return;
+  }
+
+  const [conv] = await db.select().from(conversations).where(eq(conversations.id, id)).limit(1);
+  if (!conv || conv.userId !== session.userId) {
+    res.status(404).json({ error: "Conversation not found" });
+    return;
+  }
+
+  const lang = (language === "en" ? "en" : conv.language === "en" ? "en" : "ar") as "ar" | "en";
+
+  await db.insert(messages).values({ conversationId: id, role: "user", content: content.trim() });
+
+  const history = await db
+    .select()
+    .from(messages)
+    .where(eq(messages.conversationId, id))
+    .orderBy(asc(messages.createdAt));
+
+  const dashboardContext = conv.dashboardSlug
+    ? await buildDashboardContext(conv.dashboardSlug, session.userId)
+    : undefined;
+
+  const systemPrompt = buildSystemPrompt(lang, dashboardContext);
+
+  const chatMessages = [
+    { role: "system" as const, content: systemPrompt },
+    ...history.map((m) => ({ role: m.role as "user" | "assistant", content: m.content })),
+  ];
+
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Connection", "keep-alive");
+
+  let fullResponse = "";
+  try {
+    const stream = await openai.chat.completions.create({
+      model: "gpt-5.4",
+      max_completion_tokens: 8192,
+      messages: chatMessages,
+      stream: true,
+    });
+
+    for await (const chunk of stream) {
+      const token = chunk.choices[0]?.delta?.content;
+      if (token) {
+        fullResponse += token;
+        res.write(`data: ${JSON.stringify({ content: token })}\n\n`);
+      }
+    }
+
+    await db.insert(messages).values({
+      conversationId: id,
+      role: "assistant",
+      content: fullResponse,
+    });
+
+    res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+  } catch (err) {
+    res.write(`data: ${JSON.stringify({ error: "Failed to get AI response" })}\n\n`);
+  } finally {
+    res.end();
+  }
+});
+
+export default router;

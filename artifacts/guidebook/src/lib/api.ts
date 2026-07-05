@@ -5,7 +5,7 @@ const BASE = "/api";
 
 const USER_AUTH_KEY = "k_user_auth";
 
-function getUserToken(): string {
+export function getUserToken(): string {
   try {
     const raw = localStorage.getItem(USER_AUTH_KEY);
     if (!raw) return "";

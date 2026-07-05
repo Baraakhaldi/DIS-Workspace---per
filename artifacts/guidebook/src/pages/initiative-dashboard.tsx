@@ -15,6 +15,7 @@ import ChatSection from "./initiative-dashboard/chat";
 import ResourcesSection from "./initiative-dashboard/resources";
 import DeliverablesSection from "./initiative-dashboard/deliverables";
 import AdminSection from "./initiative-dashboard/admin";
+import { ChatWidget } from "@/components/chat-widget";
 
 const INITIATIVE_TYPES = [
   { key: "conference",  ar: "مؤتمر",      en: "Conference" },
@@ -519,6 +520,7 @@ export default function InitiativeDashboardPage() {
           )}
         </div>
       </div>
+      <ChatWidget />
     </div>
   );
 }

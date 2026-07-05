@@ -384,3 +384,6 @@ export const adminAuditLogsTable = pgTable("admin_audit_logs", {
 export const insertAdminAuditLogSchema = createInsertSchema(adminAuditLogsTable).omit({ id: true, createdAt: true });
 export type InsertAdminAuditLog = z.infer<typeof insertAdminAuditLogSchema>;
 export type AdminAuditLog = typeof adminAuditLogsTable.$inferSelect;
+
+export * from "./conversations";
+export * from "./messages";

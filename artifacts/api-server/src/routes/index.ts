@@ -9,6 +9,7 @@ import storageRouter from "./storage";
 import initiativeDashboardRouter from "./initiative-dashboard";
 import draftsRouter from "./drafts";
 import adminDatabasesRouter from "./admin-databases";
+import chatRouter from "./chat";
 
 const router: IRouter = Router();
 
@@ -22,5 +23,6 @@ router.use(storageRouter);
 router.use(initiativeDashboardRouter);
 router.use(draftsRouter);
 router.use(adminDatabasesRouter);
+router.use(chatRouter);
 
 export default router;

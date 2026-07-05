@@ -1,0 +1,2 @@
+- [AI chat integration](ai-chat.md) — OpenAI text chat via Replit proxy; db schema field names differ from replit.md docs; req.params typed as string|string[] in Express 5.
+- [DB schema real field names](db-schema-fields.md) — dashboard table uses editingLocked/adminRejected not isLocked/status; team positions use assignedNameOverride not assignedName.
