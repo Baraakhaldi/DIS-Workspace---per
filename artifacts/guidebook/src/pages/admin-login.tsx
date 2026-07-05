@@ -175,7 +175,7 @@ export default function AdminLoginPage() {
         <div style={{ padding: "0.75rem 1rem", background: "var(--k-bg)", border: "1px solid var(--k-divider)", borderRadius: "0.65rem", fontSize: "0.78rem", color: "var(--k-fg-faint)", lineHeight: 1.7 }}>
           <div style={{ fontWeight: 700, color: "var(--k-fg-60)", marginBottom: "0.25rem" }}>{t("adminLogin.testAccounts")}</div>
           <div>{t("adminLogin.generalAdmin")} <span style={{ direction: "ltr", display: "inline-block" }}>removed@example.test</span></div>
-          <div>{t("adminLogin.evaluator")} <span style={{ direction: "ltr", display: "inline-block" }}>removed@example.test</span></div>
+
         </div>
       </div>
     </div>

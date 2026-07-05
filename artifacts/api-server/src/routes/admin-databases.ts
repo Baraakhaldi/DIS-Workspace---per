@@ -301,7 +301,7 @@ function getFkReverseMap(): Map<string, FkReference[]> {
   return map;
 }
 
-router.get("/admin/databases", requireRole("super_admin", "admin"), async (req: Request, res: Response) => {
+router.get("/admin/databases", requireRole("admin"), async (req: Request, res: Response) => {
   try {
     const result = [];
     for (const [name, entry] of Object.entries(TABLE_REGISTRY)) {
@@ -333,7 +333,7 @@ router.get("/admin/databases", requireRole("super_admin", "admin"), async (req: 
   }
 });
 
-router.get("/admin/databases/:table", requireRole("super_admin", "admin"), async (req: Request, res: Response) => {
+router.get("/admin/databases/:table", requireRole("admin"), async (req: Request, res: Response) => {
   const tableName = String(req.params.table);
   const entry = TABLE_REGISTRY[tableName];
   if (!entry) { res.status(404).json({ error: "Unknown table" }); return; }
@@ -464,7 +464,7 @@ router.get("/admin/databases/:table", requireRole("super_admin", "admin"), async
   }
 });
 
-router.get("/admin/databases/:table/:id/dependents", requireRole("super_admin", "admin"), async (req: Request, res: Response) => {
+router.get("/admin/databases/:table/:id/dependents", requireRole("admin"), async (req: Request, res: Response) => {
   const tableName = String(req.params.table);
   const entry = TABLE_REGISTRY[tableName];
   if (!entry) { res.status(404).json({ error: "Unknown table" }); return; }
@@ -643,7 +643,7 @@ async function buildPayload(
   return { payload: data };
 }
 
-router.post("/admin/databases/:table", requireRole("super_admin", "admin"), async (req: Request, res: Response) => {
+router.post("/admin/databases/:table", requireRole("admin"), async (req: Request, res: Response) => {
   const tableName = String(req.params.table);
   const entry = TABLE_REGISTRY[tableName];
   if (!entry) { res.status(404).json({ error: "Unknown table" }); return; }
@@ -670,7 +670,7 @@ router.post("/admin/databases/:table", requireRole("super_admin", "admin"), asyn
   }
 });
 
-router.patch("/admin/databases/:table/:id", requireRole("super_admin", "admin"), async (req: Request, res: Response) => {
+router.patch("/admin/databases/:table/:id", requireRole("admin"), async (req: Request, res: Response) => {
   const tableName = String(req.params.table);
   const entry = TABLE_REGISTRY[tableName];
   if (!entry) { res.status(404).json({ error: "Unknown table" }); return; }
@@ -717,7 +717,7 @@ router.patch("/admin/databases/:table/:id", requireRole("super_admin", "admin"),
   }
 });
 
-router.delete("/admin/databases/:table/:id", requireRole("super_admin", "admin"), async (req: Request, res: Response) => {
+router.delete("/admin/databases/:table/:id", requireRole("admin"), async (req: Request, res: Response) => {
   const tableName = String(req.params.table);
   const entry = TABLE_REGISTRY[tableName];
   if (!entry) { res.status(404).json({ error: "Unknown table" }); return; }

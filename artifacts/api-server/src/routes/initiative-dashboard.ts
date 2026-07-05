@@ -371,7 +371,7 @@ router.get("/initiative-dashboard/by-slug/:slug", async (req: AuthedRequest, res
 
     const initiative = await db.select().from(initiativesTable).where(eq(initiativesTable.id, dashboard.initiativeId)).limit(1);
 
-    if (adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin")) {
+    if (adminSession) {
       res.json({ ...dashboardRow(dashboard), initiativeName: initiative[0]?.name ?? "", initiativeBudget: initiative[0]?.budget ?? "", initiativeStatus: initiative[0]?.status ?? "", userRole: "admin" });
       return;
     }
@@ -559,7 +559,7 @@ router.get("/initiative-dashboard/:dashboardId/phases", async (req: AuthedReques
   const adminToken = req.headers["x-admin-token"];
   const session = lookupUserSession(token);
   const adminSession = lookupAdminSession(adminToken);
-  const isAdminAccess = !!(adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin"));
+  const isAdminAccess = !!(adminSession);
 
   if (!session && !isAdminAccess) { res.status(401).json({ error: "Unauthorized" }); return; }
 
@@ -621,7 +621,7 @@ router.post("/initiative-dashboard/:dashboardId/phases", async (req: AuthedReque
 
   try {
     let actorUserId: number | null = null;
-    if (adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin")) {
+    if (adminSession) {
       actorUserId = adminSession.userId ?? null;
     } else if (userSession) {
       const member = await getDashboardMembership(dashboardId, userSession.userId);
@@ -679,7 +679,7 @@ router.patch("/initiative-dashboard/:dashboardId/phases/:phaseId", async (req: A
 
   try {
     let actorUserId: number | null = null;
-    if (adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin")) {
+    if (adminSession) {
       actorUserId = adminSession.userId ?? null;
     } else if (userSession) {
       const member = await getDashboardMembership(dashboardId, userSession.userId);
@@ -732,7 +732,7 @@ router.post("/initiative-dashboard/:dashboardId/tasks", async (req: AuthedReques
 
   try {
     let actorUserId: number | null = null;
-    if (adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin")) {
+    if (adminSession) {
       actorUserId = adminSession.userId ?? null;
     } else if (userSession) {
       const member = await getDashboardMembership(dashboardId, userSession.userId);
@@ -834,7 +834,7 @@ router.patch("/initiative-dashboard/:dashboardId/tasks/:taskId", async (req: Aut
   let actorUserId: number | null = null;
 
   try {
-    if (adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin")) {
+    if (adminSession) {
       actorUserId = adminSession.userId ?? null;
     } else if (userSession) {
       const member = await getDashboardMembership(dashboardId, userSession.userId);
@@ -910,7 +910,7 @@ router.delete("/initiative-dashboard/:dashboardId/tasks/:taskId", async (req: Au
 
   try {
     let actorUserId: number | null = null;
-    if (adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin")) {
+    if (adminSession) {
       actorUserId = adminSession.userId ?? null;
     } else if (userSession) {
       const member = await getDashboardMembership(dashboardId, userSession.userId);
@@ -956,7 +956,7 @@ router.delete("/initiative-dashboard/:dashboardId/phases/:phaseId", async (req: 
 
   try {
     let actorUserId: number | null = null;
-    if (adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin")) {
+    if (adminSession) {
       actorUserId = adminSession.userId ?? null;
     } else if (userSession) {
       const member = await getDashboardMembership(dashboardId, userSession.userId);
@@ -1568,9 +1568,7 @@ router.get("/initiative-dashboard/:dashboardId/logs", async (req: AuthedRequest,
     if (!dashRows[0]) { res.status(404).json({ error: "Dashboard not found" }); return; }
 
     if (adminSession) {
-      if (adminSession.role !== "admin" && adminSession.role !== "super_admin") {
-        res.status(403).json({ error: "Insufficient admin role" }); return;
-      }
+      // admin has full access
     } else {
       const initiative = await db.select().from(initiativesTable).where(eq(initiativesTable.id, dashRows[0].initiativeId)).limit(1);
       const isSubmitter = initiative[0]?.userId === userSession!.userId;
@@ -1618,7 +1616,7 @@ router.get("/initiative-dashboard/:dashboardId/logs", async (req: AuthedRequest,
 
 // ─── Admin initiative dashboard endpoints ───────────────────────────────────
 
-router.get("/admin/initiative-dashboards", requireRole("super_admin", "admin"), async (req, res) => {
+router.get("/admin/initiative-dashboards", requireRole("admin"), async (req, res) => {
   try {
     // Source of truth is the initiatives table filtered by Accepted status, so
     // every accepted initiative is guaranteed to show up here — even before a
@@ -1704,7 +1702,7 @@ router.get("/admin/initiative-dashboards", requireRole("super_admin", "admin"), 
   }
 });
 
-router.get("/admin/initiative-dashboards/by-slug/:slug", requireRole("super_admin", "admin"), async (req, res) => {
+router.get("/admin/initiative-dashboards/by-slug/:slug", requireRole("admin"), async (req, res) => {
   const slug = String(req.params.slug ?? "");
   try {
     const rows = await db.select().from(initiativeDashboardsTable).where(eq(initiativeDashboardsTable.slug, slug)).limit(1);
@@ -1753,7 +1751,7 @@ router.get("/admin/initiative-dashboards/by-slug/:slug", requireRole("super_admi
   }
 });
 
-router.patch("/admin/initiative-dashboards/:dashboardId/status", requireRole("super_admin", "admin"), async (req, res) => {
+router.patch("/admin/initiative-dashboards/:dashboardId/status", requireRole("admin"), async (req, res) => {
   const dashboardId = Number(req.params.dashboardId);
   const { status } = (req.body ?? {}) as Record<string, unknown>;
   if (typeof status !== "string") { res.status(400).json({ error: "status required" }); return; }
@@ -1806,7 +1804,7 @@ router.patch("/admin/initiative-dashboards/:dashboardId/status", requireRole("su
   }
 });
 
-router.post("/admin/initiative-dashboards/:dashboardId/notes", requireRole("super_admin", "admin"), async (req, res) => {
+router.post("/admin/initiative-dashboards/:dashboardId/notes", requireRole("admin"), async (req, res) => {
   const dashboardId = Number(req.params.dashboardId);
   const { note } = (req.body ?? {}) as Record<string, unknown>;
   if (typeof note !== "string") { res.status(400).json({ error: "note required" }); return; }
@@ -1832,7 +1830,7 @@ router.post("/admin/initiative-dashboards/:dashboardId/notes", requireRole("supe
   }
 });
 
-router.post("/admin/initiative-dashboards/:dashboardId/lock", requireRole("super_admin", "admin"), async (req, res) => {
+router.post("/admin/initiative-dashboards/:dashboardId/lock", requireRole("admin"), async (req, res) => {
   const dashboardId = Number(req.params.dashboardId);
   const { locked } = (req.body ?? {}) as Record<string, unknown>;
 
@@ -1861,7 +1859,7 @@ router.post("/admin/initiative-dashboards/:dashboardId/lock", requireRole("super
 
 const VALID_LIFECYCLE = new Set(["before_event", "during_event", "after_event"]);
 
-router.patch("/admin/initiative-dashboards/:dashboardId/lifecycle", requireRole("super_admin", "admin"), async (req, res) => {
+router.patch("/admin/initiative-dashboards/:dashboardId/lifecycle", requireRole("admin"), async (req, res) => {
   const dashboardId = Number(req.params.dashboardId);
   const { lifecycle } = (req.body ?? {}) as Record<string, unknown>;
   if (typeof lifecycle !== "string" || !VALID_LIFECYCLE.has(lifecycle)) {
@@ -1927,7 +1925,7 @@ router.get("/initiative-dashboard/:dashboardId/budget-sources", async (req: Auth
   }
 });
 
-router.post("/admin/initiative-dashboards/:dashboardId/budget-sources", requireRole("super_admin", "admin"), async (req, res) => {
+router.post("/admin/initiative-dashboards/:dashboardId/budget-sources", requireRole("admin"), async (req, res) => {
   const dashboardId = Number(req.params.dashboardId);
   const { sourceType, sourceName, amount } = (req.body ?? {}) as Record<string, unknown>;
 
@@ -2000,7 +1998,7 @@ router.get("/initiative-dashboard/:dashboardId/budget-distributions", async (req
   }
 });
 
-router.put("/admin/initiative-dashboards/:dashboardId/budget-distributions", requireRole("super_admin", "admin"), async (req, res) => {
+router.put("/admin/initiative-dashboards/:dashboardId/budget-distributions", requireRole("admin"), async (req, res) => {
   const dashboardId = Number(req.params.dashboardId);
   const body = (req.body ?? {}) as Record<string, unknown>;
   const distributions = body.distributions;
@@ -2088,7 +2086,7 @@ async function checkDistOverAlloc(dashboardId: number, excludeId: number | null,
   return null;
 }
 
-router.post("/admin/initiative-dashboards/:dashboardId/budget-distributions", requireRole("super_admin", "admin"), async (req, res) => {
+router.post("/admin/initiative-dashboards/:dashboardId/budget-distributions", requireRole("admin"), async (req, res) => {
   const dashboardId = Number(req.params.dashboardId);
   const parsed = parseDistBody((req.body ?? {}) as Record<string, unknown>);
   if ("error" in parsed) { res.status(400).json({ error: parsed.error }); return; }
@@ -2108,7 +2106,7 @@ router.post("/admin/initiative-dashboards/:dashboardId/budget-distributions", re
   }
 });
 
-router.patch("/admin/initiative-dashboards/:dashboardId/budget-distributions/:distId", requireRole("super_admin", "admin"), async (req, res) => {
+router.patch("/admin/initiative-dashboards/:dashboardId/budget-distributions/:distId", requireRole("admin"), async (req, res) => {
   const dashboardId = Number(req.params.dashboardId);
   const distId = Number(req.params.distId);
   const body = (req.body ?? {}) as Record<string, unknown>;
@@ -2132,7 +2130,7 @@ router.patch("/admin/initiative-dashboards/:dashboardId/budget-distributions/:di
   }
 });
 
-router.delete("/admin/initiative-dashboards/:dashboardId/budget-distributions/:distId", requireRole("super_admin", "admin"), async (req, res) => {
+router.delete("/admin/initiative-dashboards/:dashboardId/budget-distributions/:distId", requireRole("admin"), async (req, res) => {
   const dashboardId = Number(req.params.dashboardId);
   const distId = Number(req.params.distId);
   try {
@@ -2221,7 +2219,7 @@ router.patch("/initiative-dashboard/:dashboardId/finance/:entryId/reject", async
   }
 });
 
-router.patch("/admin/initiative-dashboards/:dashboardId/budget-sources/:sourceId", requireRole("super_admin", "admin"), async (req, res) => {
+router.patch("/admin/initiative-dashboards/:dashboardId/budget-sources/:sourceId", requireRole("admin"), async (req, res) => {
   const dashboardId = Number(req.params.dashboardId);
   const sourceId = Number(req.params.sourceId);
   const body = (req.body ?? {}) as Record<string, unknown>;
@@ -2254,7 +2252,7 @@ router.patch("/admin/initiative-dashboards/:dashboardId/budget-sources/:sourceId
   }
 });
 
-router.delete("/admin/initiative-dashboards/:dashboardId/budget-sources/:sourceId", requireRole("super_admin", "admin"), async (req, res) => {
+router.delete("/admin/initiative-dashboards/:dashboardId/budget-sources/:sourceId", requireRole("admin"), async (req, res) => {
   const dashboardId = Number(req.params.dashboardId);
   const sourceId = Number(req.params.sourceId);
 
@@ -2279,7 +2277,7 @@ router.delete("/admin/initiative-dashboards/:dashboardId/budget-sources/:sourceI
   }
 });
 
-router.post("/admin/initiative-dashboards/:dashboardId/mark-reviewed", requireRole("super_admin", "admin"), async (req, res) => {
+router.post("/admin/initiative-dashboards/:dashboardId/mark-reviewed", requireRole("admin"), async (req, res) => {
   const dashboardId = Number(req.params.dashboardId);
 
   try {
@@ -2304,7 +2302,7 @@ router.post("/admin/initiative-dashboards/:dashboardId/mark-reviewed", requireRo
   }
 });
 
-router.patch("/admin/initiative-dashboards/:dashboardId/finance/:entryId/approve", requireRole("super_admin", "admin"), async (req, res) => {
+router.patch("/admin/initiative-dashboards/:dashboardId/finance/:entryId/approve", requireRole("admin"), async (req, res) => {
   const dashboardId = Number(req.params.dashboardId);
   const entryId = Number(req.params.entryId);
 
@@ -2330,7 +2328,7 @@ router.patch("/admin/initiative-dashboards/:dashboardId/finance/:entryId/approve
   }
 });
 
-router.patch("/admin/initiative-dashboards/:dashboardId/finance/:entryId/reject", requireRole("super_admin", "admin"), async (req, res) => {
+router.patch("/admin/initiative-dashboards/:dashboardId/finance/:entryId/reject", requireRole("admin"), async (req, res) => {
   const dashboardId = Number(req.params.dashboardId);
   const entryId = Number(req.params.entryId);
   const { reason } = (req.body ?? {}) as Record<string, unknown>;
@@ -2359,7 +2357,7 @@ router.patch("/admin/initiative-dashboards/:dashboardId/finance/:entryId/reject"
   }
 });
 
-router.get("/admin/initiative-dashboards/:dashboardId/finance", requireRole("super_admin", "admin"), async (req, res) => {
+router.get("/admin/initiative-dashboards/:dashboardId/finance", requireRole("admin"), async (req, res) => {
   const dashboardId = Number(req.params.dashboardId);
 
   try {
@@ -2378,7 +2376,7 @@ router.get("/admin/initiative-dashboards/:dashboardId/finance", requireRole("sup
   }
 });
 
-router.post("/admin/initiative-dashboards/:dashboardId/finance", requireRole("super_admin", "admin"), async (req, res) => {
+router.post("/admin/initiative-dashboards/:dashboardId/finance", requireRole("admin"), async (req, res) => {
   const dashboardId = Number(req.params.dashboardId);
 
   try {
@@ -2425,7 +2423,7 @@ router.post("/admin/initiative-dashboards/:dashboardId/finance", requireRole("su
   }
 });
 
-router.post("/admin/initiative-dashboards/:dashboardId/reject", requireRole("super_admin", "admin"), async (req, res) => {
+router.post("/admin/initiative-dashboards/:dashboardId/reject", requireRole("admin"), async (req, res) => {
   const dashboardId = Number(req.params.dashboardId);
   const { reason } = (req.body ?? {}) as Record<string, unknown>;
 
@@ -2456,7 +2454,7 @@ router.post("/admin/initiative-dashboards/:dashboardId/reject", requireRole("sup
   }
 });
 
-router.get("/admin/initiative-dashboards/:dashboardId/phases", requireRole("super_admin", "admin"), async (req, res) => {
+router.get("/admin/initiative-dashboards/:dashboardId/phases", requireRole("admin"), async (req, res) => {
   const dashboardId = Number(req.params.dashboardId);
 
   try {
@@ -2488,7 +2486,7 @@ router.get("/initiative-dashboard/:dashboardId/notes", async (req: AuthedRequest
   let authorized = false;
   if (adminToken) {
     const session = lookupAdminSession(adminToken);
-    if (session && (session.role === "super_admin" || session.role === "admin")) authorized = true;
+    if (session) authorized = true;
   }
   if (!authorized && token) {
     const userSession = lookupUserSession(token);
@@ -2538,7 +2536,7 @@ async function getDashboardTracks(dashboardId: number): Promise<string[]> {
   try { return JSON.parse(rows[0].tracks) as string[]; } catch { return []; }
 }
 
-router.post("/initiative-dashboard/:dashboardId/notes", requireRole("super_admin", "admin"), async (req, res) => {
+router.post("/initiative-dashboard/:dashboardId/notes", requireRole("admin"), async (req, res) => {
   const dashboardId = Number(req.params.dashboardId);
   if (!Number.isInteger(dashboardId) || dashboardId <= 0) { res.status(400).json({ error: "Invalid dashboardId" }); return; }
   const { content, context } = (req.body ?? {}) as { content?: unknown; context?: unknown };
@@ -2569,7 +2567,7 @@ router.post("/initiative-dashboard/:dashboardId/notes", requireRole("super_admin
   }
 });
 
-router.patch("/initiative-dashboard/:dashboardId/notes/:noteId", requireRole("super_admin", "admin"), async (req, res) => {
+router.patch("/initiative-dashboard/:dashboardId/notes/:noteId", requireRole("admin"), async (req, res) => {
   const dashboardId = Number(req.params.dashboardId);
   const noteId = Number(req.params.noteId);
   if (!Number.isInteger(dashboardId) || dashboardId <= 0 || !Number.isInteger(noteId) || noteId <= 0) {
@@ -2596,7 +2594,7 @@ router.patch("/initiative-dashboard/:dashboardId/notes/:noteId", requireRole("su
   }
 });
 
-router.delete("/initiative-dashboard/:dashboardId/notes/:noteId", requireRole("super_admin", "admin"), async (req, res) => {
+router.delete("/initiative-dashboard/:dashboardId/notes/:noteId", requireRole("admin"), async (req, res) => {
   const dashboardId = Number(req.params.dashboardId);
   const noteId = Number(req.params.noteId);
   if (!Number.isInteger(dashboardId) || dashboardId <= 0 || !Number.isInteger(noteId) || noteId <= 0) {
@@ -2618,7 +2616,7 @@ async function assertChatAccess(dashboardId: number, req: Request, res: Response
   const token = req.headers["x-user-token"];
   const adminToken = req.headers["x-admin-token"];
   const adminSession = lookupAdminSession(adminToken);
-  if (adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin")) {
+  if (adminSession) {
     return { senderId: adminSession.userId ?? null, senderRole: "admin" };
   }
   const userSession = lookupUserSession(token);
@@ -2781,7 +2779,7 @@ async function assertReadAccess(dashboardId: number, req: Request, res: Response
   const token = req.headers["x-user-token"];
   const adminToken = req.headers["x-admin-token"];
   const adminSession = lookupAdminSession(adminToken);
-  if (adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin")) return true;
+  if (adminSession) return true;
   const userSession = lookupUserSession(token);
   if (!userSession) { res.status(401).json({ error: "Unauthorized" }); return false; }
   const dashRows = await db.select({ initiativeId: initiativeDashboardsTable.initiativeId })
@@ -2827,7 +2825,7 @@ router.post("/initiative-dashboard/:dashboardId/alerts", async (req: AuthedReque
   const token = req.headers["x-user-token"];
   const adminToken = req.headers["x-admin-token"];
   const adminSession = lookupAdminSession(adminToken);
-  const isAdminUser = !!(adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin"));
+  const isAdminUser = !!(adminSession);
   const userSession = lookupUserSession(token);
 
   let actorUserId: number | null = null;
@@ -2892,7 +2890,7 @@ router.patch("/initiative-dashboard/:dashboardId/alerts/:alertId/resolve", async
   const token = req.headers["x-user-token"];
   const adminToken = req.headers["x-admin-token"];
   const adminSession = lookupAdminSession(adminToken);
-  const isAdminUser = !!(adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin"));
+  const isAdminUser = !!(adminSession);
   const userSession = lookupUserSession(token);
 
   let resolverUserId: number | null = null;
@@ -3023,7 +3021,7 @@ router.get("/initiative-dashboard/:dashboardId/resources", async (req: AuthedReq
   const adminToken = req.headers["x-admin-token"];
   const session = lookupUserSession(token);
   const adminSession = lookupAdminSession(adminToken);
-  const isAdminAccess = !!(adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin"));
+  const isAdminAccess = !!(adminSession);
 
   if (!session && !isAdminAccess) { res.status(401).json({ error: "Unauthorized" }); return; }
 
@@ -3057,7 +3055,7 @@ router.post("/initiative-dashboard/:dashboardId/resources", async (req: AuthedRe
 
   const adminToken = req.headers["x-admin-token"];
   const adminSession = lookupAdminSession(adminToken);
-  if (!adminSession || (adminSession.role !== "admin" && adminSession.role !== "super_admin")) {
+  if (!adminSession) {
     res.status(403).json({ error: "Admin access required" });
     return;
   }
@@ -3170,7 +3168,7 @@ router.get("/initiative-dashboard/:dashboardId/deliverables", async (req: Authed
   const adminToken = req.headers["x-admin-token"];
   const session = lookupUserSession(token);
   const adminSession = lookupAdminSession(adminToken);
-  const isAdminAccess = !!(adminSession && (adminSession.role === "admin" || adminSession.role === "super_admin"));
+  const isAdminAccess = !!(adminSession);
 
   if (!session && !isAdminAccess) { res.status(401).json({ error: "Unauthorized" }); return; }
 
@@ -3225,7 +3223,7 @@ router.post("/admin/initiative-dashboards/:id/deliverables", async (req: AuthedR
 
   const adminToken = req.headers["x-admin-token"];
   const adminSession = lookupAdminSession(adminToken);
-  if (!adminSession || (adminSession.role !== "admin" && adminSession.role !== "super_admin")) {
+  if (!adminSession) {
     res.status(403).json({ error: "Admin access required" }); return;
   }
 
@@ -3285,7 +3283,7 @@ router.patch("/admin/initiative-dashboards/:id/deliverables/:deliverableId", asy
 
   const adminToken = req.headers["x-admin-token"];
   const adminSession = lookupAdminSession(adminToken);
-  if (!adminSession || (adminSession.role !== "admin" && adminSession.role !== "super_admin")) {
+  if (!adminSession) {
     res.status(403).json({ error: "Admin access required" }); return;
   }
 
@@ -3335,7 +3333,7 @@ router.delete("/admin/initiative-dashboards/:id/deliverables/:deliverableId", as
 
   const adminToken = req.headers["x-admin-token"];
   const adminSession = lookupAdminSession(adminToken);
-  if (!adminSession || (adminSession.role !== "admin" && adminSession.role !== "super_admin")) {
+  if (!adminSession) {
     res.status(403).json({ error: "Admin access required" }); return;
   }
 
@@ -3480,7 +3478,7 @@ router.patch("/admin/initiative-dashboards/:dashboardId/deliverables/:deliverabl
 
   const adminToken = req.headers["x-admin-token"];
   const adminSession = lookupAdminSession(adminToken);
-  if (!adminSession || (adminSession.role !== "admin" && adminSession.role !== "super_admin")) {
+  if (!adminSession) {
     res.status(403).json({ error: "Admin access required" }); return;
   }
 
@@ -3538,7 +3536,7 @@ router.patch("/admin/initiative-dashboards/:dashboardId/deliverables/:deliverabl
 
 // ─── Finance Sheet URL (admin only) ─────────────────────────────────────────
 
-router.patch("/admin/initiative-dashboards/:id/finance-sheet", requireRole("super_admin", "admin"), async (req, res) => {
+router.patch("/admin/initiative-dashboards/:id/finance-sheet", requireRole("admin"), async (req, res) => {
   const dashboardId = Number(req.params.id);
   if (!Number.isInteger(dashboardId) || dashboardId <= 0) { res.status(400).json({ error: "Invalid id" }); return; }
 

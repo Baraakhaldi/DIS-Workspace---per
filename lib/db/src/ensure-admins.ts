@@ -9,7 +9,7 @@ const ADMIN_ACCOUNTS = [
     lastName: "الخلود",
     phone: "0501234567",
     password: "[removed]",
-    role: "super_admin" as const,
+    role: "admin" as const,
   },
   {
     email: "removed@example.test",
@@ -18,15 +18,6 @@ const ADMIN_ACCOUNTS = [
     phone: "0502345678",
     password: "[removed]",
     role: "admin" as const,
-  },
-  {
-    email: "removed@example.test",
-    firstName: "مقيّم",
-    lastName: "تجريبي",
-    phone: "0503456789",
-    password: "[removed]",
-    role: "evaluator" as const,
-    studentId: "202012345",
   },
 ];
 

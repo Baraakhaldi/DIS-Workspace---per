@@ -7,7 +7,7 @@ import { requireAdminAuth, requireRole, lookupAdminSession } from "./adminAuth";
 
 const router: IRouter = Router();
 
-const ALLOWED_ROLES = new Set(["super_admin", "admin", "evaluator", "user"]);
+const ALLOWED_ROLES = new Set(["admin", "user"]);
 
 interface UserSession {
   userId: number;
@@ -392,7 +392,7 @@ router.get("/users/lookup", async (req: Request & { userSession?: UserSession },
   }
 });
 
-router.get("/admin/users", requireRole("super_admin", "admin"), async (_req, res) => {
+router.get("/admin/users", requireRole("admin"), async (_req, res) => {
   try {
     const rows = await db.select().from(usersTable).orderBy(desc(usersTable.createdAt));
     res.json(rows.map(userRow));
@@ -401,7 +401,7 @@ router.get("/admin/users", requireRole("super_admin", "admin"), async (_req, res
   }
 });
 
-router.patch("/admin/users/:id", requireRole("super_admin", "admin"), async (req, res) => {
+router.patch("/admin/users/:id", requireRole("admin"), async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) {
     res.status(400).json({ error: "Invalid user id" });
@@ -537,7 +537,7 @@ router.patch("/users/:id", requireUserAuth, async (req, res) => {
   }
 });
 
-router.delete("/admin/users/:id", requireRole("super_admin", "admin"), async (req, res) => {
+router.delete("/admin/users/:id", requireRole("admin"), async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) {
     res.status(400).json({ error: "Invalid user id" });

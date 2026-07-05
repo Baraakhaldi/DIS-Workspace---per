@@ -67,7 +67,7 @@ router.get("/initiatives/check-user", async (req, res) => {
   }
 });
 
-router.get("/initiatives", requireRole("super_admin", "admin", "evaluator"), async (_req, res) => {
+router.get("/initiatives", requireRole("admin"), async (_req, res) => {
   try {
     const rows = await db
       .select({
@@ -207,7 +207,7 @@ router.patch("/initiatives/:id", requireUserAuth, async (req, res) => {
   }
 });
 
-router.patch("/admin/initiatives/:id", requireRole("super_admin", "admin"), async (req, res) => {
+router.patch("/admin/initiatives/:id", requireRole("admin"), async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) {
     res.status(400).json({ error: "Invalid initiative id" });
@@ -276,7 +276,7 @@ router.patch("/admin/initiatives/:id", requireRole("super_admin", "admin"), asyn
   }
 });
 
-router.delete("/admin/initiatives/:id", requireRole("super_admin", "admin"), async (req, res) => {
+router.delete("/admin/initiatives/:id", requireRole("admin"), async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) {
     res.status(400).json({ error: "Invalid initiative id" });
