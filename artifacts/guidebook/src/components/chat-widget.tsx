@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { MessageSquare, Send, X, Minus, Bot, Globe } from "lucide-react";
 import { useLocation } from "wouter";
-import { getUserToken } from "@/lib/api";
+import { getUserToken, getAdminToken } from "@/lib/api";
 import { getUserSession } from "@/pages/sign-in-up";
 import { useLanguage } from "@/lib/i18n";
 
@@ -14,12 +14,22 @@ interface Message {
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
+function authHeaders(): Record<string, string> {
+  const h: Record<string, string> = {};
+  const u = getUserToken();
+  if (u) h["x-user-token"] = u;
+  const a = getAdminToken();
+  if (a) h["x-admin-token"] = a;
+  return h;
+}
+
 async function createConversation(dashboardSlug: string | null, language: string): Promise<number> {
   const res = await fetch(`${BASE}/api/chat/conversations`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "x-user-token": getUserToken() },
+    headers: { "Content-Type": "application/json", ...authHeaders() },
     body: JSON.stringify({ dashboardSlug, language }),
   });
+  if (res.status === 401) throw new Error("session_expired");
   if (!res.ok) throw new Error("Failed to create conversation");
   const data = await res.json() as { id: number };
   return data.id;
@@ -27,7 +37,7 @@ async function createConversation(dashboardSlug: string | null, language: string
 
 async function loadHistory(conversationId: number): Promise<Message[]> {
   const res = await fetch(`${BASE}/api/chat/conversations/${conversationId}`, {
-    headers: { "x-user-token": getUserToken() },
+    headers: { ...authHeaders() },
   });
   if (!res.ok) return [];
   const data = await res.json() as { messages: Array<{ role: string; content: string; createdAt: string }> };
@@ -49,6 +59,7 @@ export function ChatWidget() {
   const [loading, setLoading] = useState(false);
   const [convId, setConvId] = useState<number | null>(null);
   const [initializing, setInitializing] = useState(false);
+  const [initFailed, setInitFailed] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -62,7 +73,7 @@ export function ChatWidget() {
 
   const isDashboardPage = !!dashboardSlug;
   const session = getUserSession();
-  const isLoggedIn = !!session;
+  const isLoggedIn = !!session || !!getAdminToken();
 
   const shouldShow = isDashboardPage && isLoggedIn;
 
@@ -71,29 +82,33 @@ export function ChatWidget() {
   }, [lang]);
 
   const initConversation = useCallback(async () => {
-    if (convId || initializing) return;
+    if (convId || initializing || initFailed) return;
     setInitializing(true);
     try {
       const id = await createConversation(dashboardSlug, chatLang);
       setConvId(id);
       const history = await loadHistory(id);
       if (history.length > 0) setMessages(history);
-    } catch {
+    } catch (err) {
+      setInitFailed(true);
+      const isExpired = err instanceof Error && err.message === "session_expired";
       setMessages([{
         role: "system",
-        content: chatLang === "ar" ? "تعذّر الاتصال. يرجى المحاولة لاحقاً." : "Could not connect. Please try again later.",
+        content: isExpired
+          ? (chatLang === "ar" ? "انتهت جلستك. يرجى تسجيل الدخول مجدداً." : "Your session has expired. Please sign in again.")
+          : (chatLang === "ar" ? "تعذّر الاتصال. يرجى المحاولة لاحقاً." : "Could not connect. Please try again later."),
         timestamp: Date.now(),
       }]);
     } finally {
       setInitializing(false);
     }
-  }, [convId, initializing, dashboardSlug, chatLang]);
+  }, [convId, initializing, initFailed, dashboardSlug, chatLang]);
 
   useEffect(() => {
-    if (open && !convId && !initializing) {
+    if (open && !convId && !initializing && !initFailed) {
       initConversation();
     }
-  }, [open, convId, initializing, initConversation]);
+  }, [open, convId, initializing, initFailed, initConversation]);
 
   useEffect(() => {
     if (open && !minimized) {
@@ -118,7 +133,7 @@ export function ChatWidget() {
     try {
       const res = await fetch(`${BASE}/api/chat/conversations/${convId}/messages`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-user-token": getUserToken() },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({ content: text, language: chatLang }),
         signal: abortRef.current.signal,
       });
