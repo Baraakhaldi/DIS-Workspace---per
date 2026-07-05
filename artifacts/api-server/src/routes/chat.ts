@@ -1,16 +1,27 @@
 import { Router, type Request, type Response } from "express";
 import { eq, asc } from "drizzle-orm";
+import OpenAI from "openai";
 import { db } from "@workspace/db";
 import { conversations, messages } from "@workspace/db/schema";
-import { openai } from "@workspace/integrations-openai-ai-server";
-import { buildSystemPrompt } from "../lib/knowledgeBase";
-import { lookupUserSession } from "./users";
 import {
   initiativeDashboardsTable,
   initiativesTable,
   initiativeTeamPositionsTable,
   initiativeFinanceEntriesTable,
 } from "@workspace/db/schema";
+import { buildSystemPrompt } from "../lib/knowledgeBase";
+import { lookupUserSession } from "./users";
+
+if (!process.env.MINIMAX_API_KEY) {
+  throw new Error("MINIMAX_API_KEY is not set. Add it to Replit Secrets.");
+}
+
+const minimax = new OpenAI({
+  apiKey: process.env.MINIMAX_API_KEY,
+  baseURL: process.env.MINIMAX_BASE_URL ?? "https://api.minimax.io/v1",
+});
+
+const MINIMAX_MODEL = process.env.MINIMAX_MODEL ?? "minimax-m3";
 
 const router = Router();
 
@@ -183,9 +194,8 @@ router.post("/chat/conversations/:id/messages", async (req: Request, res: Respon
 
   let fullResponse = "";
   try {
-    const stream = await openai.chat.completions.create({
-      model: "gpt-5.4",
-      max_completion_tokens: 8192,
+    const stream = await minimax.chat.completions.create({
+      model: MINIMAX_MODEL,
       messages: chatMessages,
       stream: true,
     });
