@@ -3,7 +3,7 @@ import { db, usersTable } from "@workspace/db";
 import { desc, eq, ilike, or } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
-import { requireAdminAuth, requireRole } from "./adminAuth";
+import { requireAdminAuth, requireRole, lookupAdminSession } from "./adminAuth";
 
 const router: IRouter = Router();
 
@@ -327,9 +327,9 @@ router.get("/users/by-email", requireAdminAuth, async (req, res) => {
 });
 
 router.get("/users/search", async (req: Request, res: Response) => {
-  const token = req.headers["x-user-token"];
-  const session = lookupUserSession(token);
-  if (!session) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const userSession = lookupUserSession(req.headers["x-user-token"]);
+  const adminSession = lookupAdminSession(req.headers["x-admin-token"]);
+  if (!userSession && !adminSession) { res.status(401).json({ error: "Unauthorized" }); return; }
 
   const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
   if (q.length < 2) { res.json([]); return; }
