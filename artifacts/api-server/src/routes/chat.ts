@@ -11,6 +11,7 @@ import {
 } from "@workspace/db/schema";
 import { buildSystemPrompt } from "../lib/knowledgeBase";
 import { lookupUserSession } from "./users";
+import { lookupAdminSession } from "./adminAuth";
 
 if (!process.env.MINIMAX_API_KEY) {
   throw new Error("MINIMAX_API_KEY is not set. Add it to Replit Secrets.");
@@ -25,11 +26,20 @@ const MINIMAX_MODEL = process.env.MINIMAX_MODEL ?? "minimax-m3";
 
 const router = Router();
 
-function getUserSession(req: Request) {
-  const raw = req.headers["x-user-token"];
-  const token = Array.isArray(raw) ? raw[0] : raw;
-  if (!token) return null;
-  return lookupUserSession(token);
+function getChatIdentity(req: Request): { userId: number } | null {
+  const userRaw = req.headers["x-user-token"];
+  const userToken = Array.isArray(userRaw) ? userRaw[0] : userRaw;
+  if (userToken) {
+    const userSession = lookupUserSession(userToken);
+    if (userSession) return { userId: userSession.userId };
+  }
+  const adminRaw = req.headers["x-admin-token"];
+  const adminToken = Array.isArray(adminRaw) ? adminRaw[0] : adminRaw;
+  if (adminToken) {
+    const adminSession = lookupAdminSession(adminToken);
+    if (adminSession) return { userId: -(adminSession.userId ?? 0) };
+  }
+  return null;
 }
 
 async function buildDashboardContext(slug: string, userId: number): Promise<string | undefined> {
@@ -88,9 +98,9 @@ ${financeSummary || "  No finance entries yet"}`;
 }
 
 router.post("/chat/conversations", async (req: Request, res: Response) => {
-  const session = getUserSession(req);
-  if (!session) {
-    res.status(401).json({ error: "Authentication required" });
+  const identity = getChatIdentity(req);
+  if (!identity) {
+    res.status(401).json({ error: "session_expired" });
     return;
   }
 
@@ -105,7 +115,7 @@ router.post("/chat/conversations", async (req: Request, res: Response) => {
     .insert(conversations)
     .values({
       title: dashboardSlug ? `Dashboard: ${dashboardSlug}` : "Platform Chat",
-      userId: session.userId,
+      userId: identity.userId,
       dashboardSlug: dashboardSlug ?? null,
       language: lang,
     })
@@ -115,9 +125,9 @@ router.post("/chat/conversations", async (req: Request, res: Response) => {
 });
 
 router.get("/chat/conversations/:id", async (req: Request, res: Response) => {
-  const session = getUserSession(req);
-  if (!session) {
-    res.status(401).json({ error: "Authentication required" });
+  const identity = getChatIdentity(req);
+  if (!identity) {
+    res.status(401).json({ error: "session_expired" });
     return;
   }
 
@@ -128,7 +138,7 @@ router.get("/chat/conversations/:id", async (req: Request, res: Response) => {
   }
 
   const [conv] = await db.select().from(conversations).where(eq(conversations.id, id)).limit(1);
-  if (!conv || conv.userId !== session.userId) {
+  if (!conv || conv.userId !== identity.userId) {
     res.status(404).json({ error: "Conversation not found" });
     return;
   }
@@ -143,9 +153,9 @@ router.get("/chat/conversations/:id", async (req: Request, res: Response) => {
 });
 
 router.post("/chat/conversations/:id/messages", async (req: Request, res: Response) => {
-  const session = getUserSession(req);
-  if (!session) {
-    res.status(401).json({ error: "Authentication required" });
+  const identity = getChatIdentity(req);
+  if (!identity) {
+    res.status(401).json({ error: "session_expired" });
     return;
   }
 
@@ -162,7 +172,7 @@ router.post("/chat/conversations/:id/messages", async (req: Request, res: Respon
   }
 
   const [conv] = await db.select().from(conversations).where(eq(conversations.id, id)).limit(1);
-  if (!conv || conv.userId !== session.userId) {
+  if (!conv || conv.userId !== identity.userId) {
     res.status(404).json({ error: "Conversation not found" });
     return;
   }
@@ -178,7 +188,7 @@ router.post("/chat/conversations/:id/messages", async (req: Request, res: Respon
     .orderBy(asc(messages.createdAt));
 
   const dashboardContext = conv.dashboardSlug
-    ? await buildDashboardContext(conv.dashboardSlug, session.userId)
+    ? await buildDashboardContext(conv.dashboardSlug, identity.userId)
     : undefined;
 
   const systemPrompt = buildSystemPrompt(lang, dashboardContext);
