@@ -53,8 +53,8 @@ export default function SignUpPage() {
     } catch { return "/apply"; }
   })();
 
-  const [step, setStep]           = useState<1 | 2 | 3>(1);
-  const [category, setCategory]   = useState<Category>(null);
+  const [step, setStep]           = useState<1 | 2 | 3>(2);
+  const [category, setCategory]   = useState<Category>("petroleum");
   const [showPopup, setShowPopup] = useState(false);
 
   const [firstName, setFirstName]       = useState("");
@@ -485,7 +485,7 @@ export default function SignUpPage() {
         )}
       </AnimatePresence>
 
-      <div style={{ width: "100%", maxWidth: step === 1 ? 560 : 460 }}>
+      <div style={{ width: "100%", maxWidth: 460 }}>
         {/* Step indicators */}
         <div style={{
           display: "flex",
@@ -494,7 +494,7 @@ export default function SignUpPage() {
           gap: "0.5rem",
           marginBottom: "2rem",
         }}>
-          {([1, 2, ...(category === "petroleum" ? [3] : [])] as number[]).map((s) => (
+          {([2, 3] as number[]).map((s) => (
             <div key={s} style={{
               width: s === step ? 28 : 8,
               height: 8,
@@ -699,7 +699,7 @@ export default function SignUpPage() {
                 }}>
                   <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--k-teal)", display: "block" }} />
                   <span style={{ fontSize: "0.78rem", color: "var(--k-teal)", fontWeight: 600 }}>
-                    {category === "petroleum" ? t("signup.step2of3") : t("signup.step2of2")}
+                    {t("signup.step1of2")}
                   </span>
                 </div>
                 <h1 style={{
@@ -710,7 +710,7 @@ export default function SignUpPage() {
                   {t("signup.personalTitle")}
                 </h1>
                 <p style={{ fontSize: "0.84rem", color: "var(--k-fg-60)", margin: 0 }}>
-                  {category === "petroleum" ? t("signup.asStudent") : t("signup.asVisitor")}
+                  {t("signup.asStudent")}
                 </p>
               </div>
 
@@ -964,7 +964,7 @@ export default function SignUpPage() {
                 {error && <ErrorBox msg={error} />}
 
                 <div style={{ display: "flex", gap: "0.75rem", marginTop: "0.15rem" }}>
-                  <button type="button" onClick={() => { setStep(1); setError(""); setEmailError(""); setPhoneError(""); }}
+                  <button type="button" onClick={() => { setLocation("/sign-in"); }}
                     style={{
                       flex: "0 0 auto",
                       padding: "0.78rem 1.2rem",
@@ -976,7 +976,7 @@ export default function SignUpPage() {
                       color: "var(--k-fg-60)",
                       cursor: "pointer",
                     }}>
-                    {t("signup.back")}
+                    {t("signup.signIn")}
                   </button>
                   <button
                     type="submit"
@@ -1028,7 +1028,7 @@ export default function SignUpPage() {
                   marginBottom: "1rem",
                 }}>
                   <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--k-teal)", display: "block" }} />
-                  <span style={{ fontSize: "0.78rem", color: "var(--k-teal)", fontWeight: 600 }}>{t("signup.step3of3")}</span>
+                  <span style={{ fontSize: "0.78rem", color: "var(--k-teal)", fontWeight: 600 }}>{t("signup.step2of2")}</span>
                 </div>
                 <h1 style={{
                   fontFamily: "'KFUPM Display', sans-serif",
