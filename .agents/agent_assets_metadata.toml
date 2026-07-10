@@ -54,3 +54,9 @@ id = "Q0sMLw5EONK_CCI-yMngV"
 uri = "file://db-export/frontend-entry-and-env.zip"
 type = "unspecified"
 title = "App.tsx + main.tsx + .env.example (sanitized)"
+
+[[outputs]]
+id = "SFnkb99_AMyens5x3OVK0"
+uri = "file://library-section-workflow.md"
+type = "text"
+title = "Library Section Workflow — Initiative Dashboard"
