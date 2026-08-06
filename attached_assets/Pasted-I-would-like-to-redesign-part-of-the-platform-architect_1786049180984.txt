@@ -1,0 +1,149 @@
+I would like to redesign part of the platform architecture regarding the Initiative Dashboard and the Admin Dashboard.
+
+This task is NOT about creating the learning content itself.
+
+Instead, it is about building the infrastructure that allows administrators to manage the content and allows Initiative Dashboards to display personalized content automatically.
+
+## Overall Goal
+
+There are now two connected sides to this feature:
+
+1. Initiative Dashboard (Initiative Leader)
+2. Admin Dashboard - library section page (Platform Administrator)
+
+The Initiative Dashboard should display a personalized Library.
+
+The Admin Dashboard should become the place where administrators manage both:
+
+- the Setup configuration 
+- the Library curriculum and learning resources
+
+---
+
+# 1. Initiative Dashboard
+
+Inside every Initiative Dashboard there should be a dedicated Library section.
+
+The Library is read-only for initiative leaders.
+
+Its purpose is to display learning resources that are personalized based on the Setup answers.
+
+The initiative leader never configures the Library manually.
+
+Instead, the Library is automatically generated according to the Setup completed by that initiative.
+
+The Library architecture should support:
+
+- General Resources
+- Personalized Resources
+Same as we discussed and you displayed before
+
+The UI should be built so it can easily scale as more content is added.
+
+Do NOT hardcode learning content.
+
+Instead, build it so everything comes from the admin configuration based on the answers that the user has answered in the setup configuration (where the admin can edit the questions in the setup configuration and the relation between the setup and the library).
+
+---
+
+# 2. Admin Dashboard
+
+Create a dedicated Library Management area inside the Admin Dashboard.
+
+This area is responsible for managing all learning resources.
+
+Administrators should be able to:
+
+- Create curriculum sections
+- Edit curriculum sections
+- Delete curriculum sections
+- Organize curriculum hierarchy
+- Add learning resources
+- Edit learning resources
+- Remove learning resources
+
+Resources may later include:
+
+- texts
+- videos (direct inserted links from youtube)
+- links (templates, documents, or - PDFs)
+- external resources (templates, documents, or - PDFs)
+
+For now, focus on building the management architecture rather than the content itself.
+The content will be filled manually by the admin
+
+---
+
+# 3. Setup Management in the library section in the admin dashboard side
+
+Inside the Admin Dashboard there should also be a Setup Management section.
+
+Administrators should be able to manage the Setup without modifying code.
+
+Eventually this section should support editing:
+
+- Setup questions
+- Initiative Types
+- Program Blocks
+- Tracks
+- Related entities 
+- Related learning modules
+- Relationships between all of them
+
+Each answer can be related to a learning module, where some modules wont appear based on the chosen answer (where the admin can choose every learning module that can appear for each answer)
+Note that this will only affect the Personalized Resources, the general Resources is default learning modules.
+Design the architecture with this flexibility in mind.
+
+---
+
+# 4. Resource Relationships
+
+Every learning resource should be able to define relationships.
+
+Examples include:
+
+- Related Initiative Type(s)
+- Related Track(s)
+- Related Program Block(s)
+- Related Entity / Functions (Guests, Sponsors, etc.)
+
+These relationships are what allow the Initiative Dashboard Library to become personalized.
+
+The Initiative Leader should only see resources that are relevant to their initiative.
+
+---
+
+# 5. Automatic Personalization
+
+After an initiative leader completes the Setup:
+
+The system should automatically determine which Library resources should appear.
+
+The Initiative Leader should never manually choose their curriculum.
+
+Instead:
+
+Setup Answers
+        ↓
+Determine Initiative Structure
+        ↓
+Match Related Types
+        ↓
+Generate Personalized Library
+
+---
+
+# 6. Architecture Requirements
+
+Please design this as a scalable architecture.
+
+Avoid hardcoding categories or relationships.
+
+Everything should be driven by data that administrators manage through the Admin Dashboard.
+
+The goal is to allow future expansion without requiring code changes whenever new initiative types, tracks, or learning resources are introduced.
+
+For now, build the management infrastructure and the relationship model.
+
+Do not focus on populating the Library with actual content yet.
+
