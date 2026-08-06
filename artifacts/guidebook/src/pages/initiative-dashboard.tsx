@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useRoute, useLocation } from "wouter";
-import { fetchDashboardBySlug, setupInitiativeDashboard, getAdminRole, type ApiInitiativeDashboard } from "@/lib/api";
+import { fetchDashboardBySlug, setupInitiativeDashboard, getAdminRole, fetchSetupConfig, type ApiInitiativeDashboard, type SetupConfig } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LanguageToggle } from "@/components/language-toggle";
@@ -17,30 +17,31 @@ import DeliverablesSection from "./initiative-dashboard/deliverables";
 import AdminSection from "./initiative-dashboard/admin";
 import { ChatWidget } from "@/components/chat-widget";
 
-const INITIATIVE_TYPES = [
-  { key: "conference",  ar: "مؤتمر",      en: "Conference" },
-  { key: "forum",       ar: "ملتقى",      en: "Forum" },
-  { key: "competition", ar: "مسابقة",     en: "Competition" },
-  { key: "exhibition",  ar: "معرض",       en: "Exhibition" },
-  { key: "campaign",    ar: "حملة",       en: "Campaign" },
-  { key: "other",       ar: "أخرى",       en: "Other" },
+// Fallback hardcoded values used only if the API hasn't responded yet
+const FALLBACK_TYPES = [
+  { key: "conference",  labelAr: "مؤتمر",      labelEn: "Conference" },
+  { key: "forum",       labelAr: "ملتقى",      labelEn: "Forum" },
+  { key: "competition", labelAr: "مسابقة",     labelEn: "Competition" },
+  { key: "exhibition",  labelAr: "معرض",       labelEn: "Exhibition" },
+  { key: "campaign",    labelAr: "حملة",       labelEn: "Campaign" },
+  { key: "other",       labelAr: "أخرى",       labelEn: "Other" },
 ];
 
-const TRACKS = [
-  { key: "marketing",            ar: "التسويق",              en: "Marketing" },
-  { key: "operations",           ar: "العمليات",             en: "Operations" },
-  { key: "logistics",            ar: "اللوجستيات",           en: "Logistics" },
-  { key: "finance",              ar: "المالية",              en: "Finance" },
-  { key: "public_relations",     ar: "العلاقات العامة",      en: "Public Relations" },
-  { key: "tech",                 ar: "التقنية",              en: "Tech" },
-  { key: "event_design",         ar: "تصميم الفعاليات",      en: "Event Design" },
-  { key: "sponsorship",          ar: "الرعاية",              en: "Sponsorship" },
-  { key: "ticketing",            ar: "التذاكر",              en: "Ticketing" },
-  { key: "volunteer_management", ar: "إدارة المتطوعين",      en: "Volunteer Management" },
-  { key: "media",                ar: "الإعلام",              en: "Media" },
-  { key: "content",              ar: "المحتوى",              en: "Content" },
-  { key: "partnerships",         ar: "الشراكات",             en: "Partnerships" },
-  { key: "other",                ar: "أخرى",                 en: "Other" },
+const FALLBACK_TRACKS = [
+  { key: "marketing",            labelAr: "التسويق",              labelEn: "Marketing" },
+  { key: "operations",           labelAr: "العمليات",             labelEn: "Operations" },
+  { key: "logistics",            labelAr: "اللوجستيات",           labelEn: "Logistics" },
+  { key: "finance",              labelAr: "المالية",              labelEn: "Finance" },
+  { key: "public_relations",     labelAr: "العلاقات العامة",      labelEn: "Public Relations" },
+  { key: "tech",                 labelAr: "التقنية",              labelEn: "Tech" },
+  { key: "event_design",         labelAr: "تصميم الفعاليات",      labelEn: "Event Design" },
+  { key: "sponsorship",          labelAr: "الرعاية",              labelEn: "Sponsorship" },
+  { key: "ticketing",            labelAr: "التذاكر",              labelEn: "Ticketing" },
+  { key: "volunteer_management", labelAr: "إدارة المتطوعين",      labelEn: "Volunteer Management" },
+  { key: "media",                labelAr: "الإعلام",              labelEn: "Media" },
+  { key: "content",              labelAr: "المحتوى",              labelEn: "Content" },
+  { key: "partnerships",         labelAr: "الشراكات",             labelEn: "Partnerships" },
+  { key: "other",                labelAr: "أخرى",                 labelEn: "Other" },
 ];
 
 const BASE_NAV_LINKS: Array<{ key: string; ar: string; en: string; path: string; hidden?: boolean }> = [
@@ -93,6 +94,14 @@ export default function InitiativeDashboardPage() {
   const [wizardTracks, setWizardTracks] = useState<string[]>([]);
   const [wizardSubmitting, setWizardSubmitting] = useState(false);
   const [wizardError, setWizardError] = useState("");
+  const [setupConfig, setSetupConfig] = useState<SetupConfig | null>(null);
+
+  // Fetch setup config for wizard (types + tracks)
+  useEffect(() => {
+    fetchSetupConfig()
+      .then(cfg => setSetupConfig(cfg))
+      .catch(() => { /* fall back to FALLBACK_TYPES / FALLBACK_TRACKS */ });
+  }, []);
 
   useEffect(() => {
     if (!slug) return;
@@ -182,7 +191,7 @@ export default function InitiativeDashboardPage() {
               ١. ما نوع المبادرة؟
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: "0.65rem" }}>
-              {INITIATIVE_TYPES.map(t => (
+              {(setupConfig?.types?.length ? setupConfig.types : FALLBACK_TYPES).map(t => (
                 <button
                   key={t.key}
                   onClick={() => setWizardType(t.key)}
@@ -196,8 +205,8 @@ export default function InitiativeDashboardPage() {
                     textAlign: "center" as const,
                   }}
                 >
-                  <div>{t.ar}</div>
-                  <div style={{ fontSize: "0.72rem", color: wizardType === t.key ? "var(--k-teal)" : "var(--k-fg-faint)", marginTop: "0.2rem" }}>{t.en}</div>
+                  <div>{t.labelAr}</div>
+                  <div style={{ fontSize: "0.72rem", color: wizardType === t.key ? "var(--k-teal)" : "var(--k-fg-faint)", marginTop: "0.2rem" }}>{t.labelEn}</div>
                 </button>
               ))}
             </div>
@@ -208,7 +217,7 @@ export default function InitiativeDashboardPage() {
               ٢. ما المسارات التي ستفعّلها في مبادرتك؟ (اختر واحدًا أو أكثر)
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-              {TRACKS.map(tr => {
+              {(setupConfig?.tracks?.length ? setupConfig.tracks : FALLBACK_TRACKS).map(tr => {
                 const selected = wizardTracks.includes(tr.key);
                 return (
                   <button
@@ -224,7 +233,7 @@ export default function InitiativeDashboardPage() {
                       borderRadius: "999px",
                     }}
                   >
-                    {tr.ar}
+                    {tr.labelAr}
                   </button>
                 );
               })}
