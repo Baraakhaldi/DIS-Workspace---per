@@ -14,7 +14,12 @@ import {
   adminDeleteInitiative, adminDeleteUser,
   fetchEvaluations, submitEvaluation, fetchAdminStats, fetchInitiativeScores,
   getAdminUserId,
+  adminFetchSetupTypes, adminCreateSetupType, adminUpdateSetupType, adminDeleteSetupType,
+  adminFetchSetupTracks, adminCreateSetupTrack, adminUpdateSetupTrack, adminDeleteSetupTrack,
+  adminFetchLibrarySections, adminCreateLibrarySection, adminUpdateLibrarySection, adminDeleteLibrarySection,
+  adminCreateLibraryResource, adminUpdateLibraryResource, adminDeleteLibraryResource,
   type ApiInitiative, type ApiUser, type ApiEvaluation, type AdminStats, type InitiativeScores,
+  type SetupInitiativeType, type SetupTrack, type ApiLibrarySection, type ApiLibraryResource,
 } from "@/lib/api";
 import { isAdminAuthenticated, getStoredAdminRole } from "./admin-login";
 import { LanguageToggle } from "@/components/language-toggle";
@@ -244,12 +249,14 @@ function formatDate(iso: string, lang = "ar") {
   } catch { return iso; }
 }
 
-type Section = "overview" | "submissions" | "users";
+type Section = "overview" | "submissions" | "users" | "library" | "setup";
 type AdminRole = "admin" | "";
 
 function getSectionFromPath(path: string): Section {
   if (path.includes("/users")) return "users";
   if (path.includes("/submit")) return "submissions";
+  if (path.includes("/library")) return "library";
+  if (path.includes("/setup")) return "setup";
   return "overview";
 }
 
@@ -319,7 +326,9 @@ export default function AdminDashboardPage() {
   const navigate = useCallback((s: Section) => {
     if (s === "overview") setLocation("/admin/dashboard");
     else if (s === "submissions") setLocation("/admin/dashboard/submit");
-    else setLocation("/admin/dashboard/users");
+    else if (s === "users") setLocation("/admin/dashboard/users");
+    else if (s === "library") setLocation("/admin/dashboard/library");
+    else if (s === "setup") setLocation("/admin/dashboard/setup");
     setSidebarOpen(false);
   }, [setLocation]);
 
@@ -387,6 +396,25 @@ export default function AdminDashboardPage() {
           <path d="M1 14c0-2.761 2.239-5 5-5s5 2.239 5 5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
           <path d="M11 7c1.105 0 2 .895 2 2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
           <path d="M13 14c0-1.657-1.343-3-3-3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
+        </svg>
+      ),
+    }] : []),
+    ...(isAdminOrSuper ? [{
+      id: "library" as Section,
+      label: lang === "ar" ? "إدارة المكتبة" : "Library Management",
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <path d="M2 3h4v10H2zM6 3h4v10H6zM10 3l3 1v9l-3-1z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"/>
+        </svg>
+      ),
+    }] : []),
+    ...(isAdminOrSuper ? [{
+      id: "setup" as Section,
+      label: lang === "ar" ? "إدارة الإعداد" : "Setup Management",
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <circle cx="8" cy="8" r="2" stroke="currentColor" strokeWidth="1.4"/>
+          <path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.42 1.42M11.53 11.53l1.42 1.42M11.53 4.47l1.42-1.42M3.05 12.95l1.42-1.42" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
         </svg>
       ),
     }] : []),
@@ -655,6 +683,8 @@ export default function AdminDashboardPage() {
               adminRole={adminRole}
             />
           )}
+          {section === "library" && isAdminOrSuper && <LibraryManagementSection />}
+          {section === "setup" && isAdminOrSuper && <SetupManagementSection />}
         </main>
       </div>
     </div>
@@ -1968,5 +1998,512 @@ function UserDetailModal({ user, initiatives, onClose, onSave, onDelete, onNavig
         )}
       </motion.div>
     </motion.div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SETUP MANAGEMENT SECTION
+// ═══════════════════════════════════════════════════════════════════════════
+
+function SetupManagementSection() {
+  const { lang } = useLanguage();
+  const ar = lang === "ar";
+
+  const [types, setTypes] = useState<SetupInitiativeType[]>([]);
+  const [tracks, setTracks] = useState<SetupTrack[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<"types" | "tracks">("types");
+
+  const [showForm, setShowForm] = useState(false);
+  const [editingTypeId, setEditingTypeId] = useState<number | null>(null);
+  const [editingTrackId, setEditingTrackId] = useState<number | null>(null);
+  const [formKey, setFormKey] = useState("");
+  const [formLabelAr, setFormLabelAr] = useState("");
+  const [formLabelEn, setFormLabelEn] = useState("");
+  const [formOrder, setFormOrder] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
+
+  useEffect(() => {
+    Promise.all([adminFetchSetupTypes(), adminFetchSetupTracks()])
+      .then(([t, tr]) => { setTypes(t); setTracks(tr); setLoading(false); })
+      .catch(() => setLoading(false));
+  }, []);
+
+  function openAdd() {
+    setFormKey(""); setFormLabelAr(""); setFormLabelEn(""); setFormOrder(""); setFormError("");
+    setEditingTypeId(null); setEditingTrackId(null); setShowForm(true);
+  }
+  function openEditType(t: SetupInitiativeType) {
+    setFormKey(t.key); setFormLabelAr(t.labelAr); setFormLabelEn(t.labelEn); setFormOrder(String(t.order));
+    setFormError(""); setEditingTypeId(t.id); setEditingTrackId(null); setShowForm(true);
+  }
+  function openEditTrack(t: SetupTrack) {
+    setFormKey(t.key); setFormLabelAr(t.labelAr); setFormLabelEn(t.labelEn); setFormOrder(String(t.order));
+    setFormError(""); setEditingTrackId(t.id); setEditingTypeId(null); setShowForm(true);
+  }
+
+  async function saveForm() {
+    if (!formKey.trim()) { setFormError(ar ? "المفتاح مطلوب" : "Key is required"); return; }
+    if (!formLabelAr.trim()) { setFormError(ar ? "الاسم بالعربي مطلوب" : "Arabic label required"); return; }
+    setSaving(true); setFormError("");
+    const payload = { key: formKey.trim(), labelAr: formLabelAr.trim(), labelEn: formLabelEn.trim(), order: parseInt(formOrder) || 0 };
+    try {
+      if (activeTab === "types") {
+        if (editingTypeId) {
+          const u = await adminUpdateSetupType(editingTypeId, payload);
+          setTypes(prev => prev.map(t => t.id === editingTypeId ? u : t));
+        } else {
+          const c = await adminCreateSetupType(payload);
+          setTypes(prev => [...prev, c]);
+        }
+      } else {
+        if (editingTrackId) {
+          const u = await adminUpdateSetupTrack(editingTrackId, payload);
+          setTracks(prev => prev.map(t => t.id === editingTrackId ? u : t));
+        } else {
+          const c = await adminCreateSetupTrack(payload);
+          setTracks(prev => [...prev, c]);
+        }
+      }
+      setShowForm(false);
+    } catch (e) { setFormError(e instanceof Error ? e.message : "Error"); }
+    finally { setSaving(false); }
+  }
+
+  async function deleteItem(id: number) {
+    if (!confirm(ar ? "حذف هذا العنصر؟" : "Delete this item?")) return;
+    if (activeTab === "types") {
+      await adminDeleteSetupType(id).catch(() => {});
+      setTypes(prev => prev.filter(t => t.id !== id));
+    } else {
+      await adminDeleteSetupTrack(id).catch(() => {});
+      setTracks(prev => prev.filter(t => t.id !== id));
+    }
+    if (editingTypeId === id || editingTrackId === id) setShowForm(false);
+  }
+
+  const inputStyle: React.CSSProperties = {
+    width: "100%", padding: "0.5rem 0.75rem",
+    background: "var(--k-bg)", border: "1px solid var(--k-border)",
+    borderRadius: "0.5rem", color: "var(--k-fg)",
+    fontFamily: "'IBM Plex Sans Arabic', sans-serif", fontSize: "0.84rem", boxSizing: "border-box",
+  };
+  const btnS: React.CSSProperties = {
+    fontFamily: "'IBM Plex Sans Arabic', sans-serif", cursor: "pointer",
+    border: "none", borderRadius: "0.65rem", fontWeight: 700, transition: "all 0.15s",
+  };
+
+  const list = activeTab === "types" ? types : tracks;
+
+  return (
+    <div>
+      <SectionHeading
+        title={ar ? "إدارة الإعداد" : "Setup Management"}
+        subtitle={ar ? "أنواع المبادرات والمسارات المتاحة في معالج الإعداد" : "Initiative types and tracks shown in the setup wizard"}
+      />
+      <div style={{ display: "flex", gap: "0.5rem", marginBottom: "1.5rem" }}>
+        {(["types", "tracks"] as const).map(tab => (
+          <button key={tab} onClick={() => { setActiveTab(tab); setShowForm(false); }} style={{
+            ...btnS, padding: "0.45rem 1.1rem",
+            background: activeTab === tab ? "var(--k-teal-18)" : "transparent",
+            border: `1.5px solid ${activeTab === tab ? "var(--k-teal-45)" : "transparent"}`,
+            color: activeTab === tab ? "var(--k-teal)" : "var(--k-fg-60)",
+            fontSize: "0.85rem", fontWeight: activeTab === tab ? 700 : 500, borderRadius: "999px",
+          }}>
+            {tab === "types" ? (ar ? "أنواع المبادرات" : "Initiative Types") : (ar ? "المسارات" : "Tracks")}
+            <span style={{ marginInlineStart: "0.4rem", background: activeTab === tab ? "var(--k-teal)" : "var(--k-bg-3)", color: activeTab === tab ? "#fff" : "var(--k-fg-muted)", borderRadius: "999px", fontSize: "0.68rem", fontWeight: 700, padding: "0.05rem 0.4rem" }}>
+              {tab === "types" ? types.length : tracks.length}
+            </span>
+          </button>
+        ))}
+      </div>
+      {loading ? (
+        <div style={{ padding: "2rem", textAlign: "center", color: "var(--k-fg-faint)", fontSize: "0.9rem" }}>{ar ? "جاري التحميل…" : "Loading…"}</div>
+      ) : (
+        <div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
+            <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--k-fg-muted)" }}>
+              {activeTab === "types" ? (ar ? "الأنواع المتاحة" : "Available Types") : (ar ? "المسارات المتاحة" : "Available Tracks")}
+            </div>
+            <button onClick={openAdd} style={{ ...btnS, padding: "0.4rem 1rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", color: "var(--k-teal)", fontSize: "0.82rem" }}>
+              {activeTab === "types" ? (ar ? "+ إضافة نوع" : "+ Add Type") : (ar ? "+ إضافة مسار" : "+ Add Track")}
+            </button>
+          </div>
+          {showForm && (
+            <div style={{ background: "var(--k-bg-2)", border: "1px solid var(--k-teal-45)", borderRadius: "0.85rem", padding: "1rem 1.25rem", display: "flex", flexDirection: "column", gap: "0.65rem", marginBottom: "0.75rem" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 80px", gap: "0.5rem", alignItems: "end" }}>
+                <div>
+                  <label style={{ fontSize: "0.72rem", color: "var(--k-fg-faint)", display: "block", marginBottom: "0.2rem" }}>{ar ? "المفتاح *" : "Key *"}</label>
+                  <input value={formKey} onChange={e => setFormKey(e.target.value)} placeholder="conference" dir="ltr" style={inputStyle} />
+                </div>
+                <div>
+                  <label style={{ fontSize: "0.72rem", color: "var(--k-fg-faint)", display: "block", marginBottom: "0.2rem" }}>{ar ? "الاسم (عربي) *" : "Label (AR) *"}</label>
+                  <input value={formLabelAr} onChange={e => setFormLabelAr(e.target.value)} placeholder="مؤتمر" style={inputStyle} />
+                </div>
+                <div>
+                  <label style={{ fontSize: "0.72rem", color: "var(--k-fg-faint)", display: "block", marginBottom: "0.2rem" }}>{ar ? "الاسم (إنجليزي)" : "Label (EN)"}</label>
+                  <input value={formLabelEn} onChange={e => setFormLabelEn(e.target.value)} placeholder="Conference" dir="ltr" style={inputStyle} />
+                </div>
+                <div>
+                  <label style={{ fontSize: "0.72rem", color: "var(--k-fg-faint)", display: "block", marginBottom: "0.2rem" }}>{ar ? "الترتيب" : "Order"}</label>
+                  <input value={formOrder} onChange={e => setFormOrder(e.target.value)} type="number" placeholder="0" dir="ltr" style={inputStyle} />
+                </div>
+              </div>
+              {formError && <div style={{ fontSize: "0.78rem", color: "var(--k-c-orange)", padding: "0.35rem 0.6rem", background: "var(--k-c-orange-bg)", borderRadius: "0.4rem", border: "1px solid var(--k-c-orange-border)" }}>{formError}</div>}
+              <div style={{ display: "flex", gap: "0.5rem" }}>
+                <button onClick={saveForm} disabled={saving} style={{ ...btnS, padding: "0.45rem 1.1rem", background: "var(--k-teal)", color: "#fff", fontSize: "0.82rem", opacity: saving ? 0.7 : 1 }}>
+                  {saving ? (ar ? "حفظ…" : "Saving…") : (ar ? "حفظ" : "Save")}
+                </button>
+                <button onClick={() => setShowForm(false)} style={{ ...btnS, padding: "0.45rem 1rem", background: "var(--k-bg-3)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.82rem" }}>
+                  {ar ? "إلغاء" : "Cancel"}
+                </button>
+              </div>
+            </div>
+          )}
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+            {list.map(item => (
+              <div key={item.id} style={{ display: "flex", alignItems: "center", gap: "0.75rem", padding: "0.65rem 1rem", background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", borderRadius: "0.65rem" }}>
+                <span style={{ fontSize: "0.72rem", color: "var(--k-fg-faint)", fontFamily: "monospace", background: "var(--k-bg)", padding: "0.1rem 0.4rem", borderRadius: "0.3rem", border: "1px solid var(--k-border)" }}>{item.key}</span>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontWeight: 600, fontSize: "0.88rem", color: "var(--k-fg)" }}>{item.labelAr}</div>
+                  {item.labelEn && <div style={{ fontSize: "0.72rem", color: "var(--k-fg-faint)" }}>{item.labelEn}</div>}
+                </div>
+                <span style={{ fontSize: "0.72rem", color: "var(--k-fg-faint)" }}>#{item.order}</span>
+                <button onClick={() => activeTab === "types" ? openEditType(item as SetupInitiativeType) : openEditTrack(item as SetupTrack)} style={{ ...btnS, padding: "0.3rem 0.75rem", background: "var(--k-bg)", border: "1px solid var(--k-border)", color: "var(--k-fg-60)", fontSize: "0.78rem" }}>
+                  {ar ? "تعديل" : "Edit"}
+                </button>
+                <button onClick={() => deleteItem(item.id)} style={{ ...btnS, padding: "0.3rem 0.65rem", background: "none", border: "1px solid var(--k-c-orange-border)", color: "var(--k-c-orange)", fontSize: "0.78rem" }}>✕</button>
+              </div>
+            ))}
+            {list.length === 0 && !showForm && (
+              <div style={{ padding: "2rem", textAlign: "center", background: "var(--k-bg-2)", border: "1px dashed var(--k-divider)", borderRadius: "0.75rem", color: "var(--k-fg-faint)", fontSize: "0.88rem" }}>
+                {activeTab === "types"
+                  ? (ar ? "لا توجد أنواع بعد" : "No types yet — add the first type")
+                  : (ar ? "لا توجد مسارات بعد" : "No tracks yet — add the first track")}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// LIBRARY MANAGEMENT SECTION
+// ═══════════════════════════════════════════════════════════════════════════
+
+function LibraryManagementSection() {
+  const { lang } = useLanguage();
+  const ar = lang === "ar";
+
+  const [sections, setSections] = useState<ApiLibrarySection[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const [showAddSection, setShowAddSection] = useState(false);
+  const [editingSectionId, setEditingSectionId] = useState<number | null>(null);
+  const [secTitleAr, setSecTitleAr] = useState("");
+  const [secTitleEn, setSecTitleEn] = useState("");
+  const [secIcon, setSecIcon] = useState("📚");
+  const [secColor, setSecColor] = useState("#1abc9c");
+  const [secOrder, setSecOrder] = useState("");
+  const [secIsGeneral, setSecIsGeneral] = useState(false);
+  const [secSaving, setSecSaving] = useState(false);
+  const [secError, setSecError] = useState("");
+
+  const [addResourceSectionId, setAddResourceSectionId] = useState<number | null>(null);
+  const [editingResource, setEditingResource] = useState<ApiLibraryResource | null>(null);
+  const [resTitleAr, setResTitleAr] = useState("");
+  const [resTitleEn, setResTitleEn] = useState("");
+  const [resDesc, setResDesc] = useState("");
+  const [resType, setResType] = useState("link");
+  const [resUrl, setResUrl] = useState("");
+  const [resOrder, setResOrder] = useState("");
+  const [resRelations, setResRelations] = useState<{ relationType: string; relationKey: string }[]>([]);
+  const [resSaving, setResSaving] = useState(false);
+  const [resError, setResError] = useState("");
+
+  useEffect(() => {
+    setLoading(true);
+    adminFetchLibrarySections()
+      .then(data => { setSections(data); setLoading(false); })
+      .catch(() => setLoading(false));
+  }, [refreshKey]);
+
+  function openAddSection() {
+    setSecTitleAr(""); setSecTitleEn(""); setSecIcon("📚"); setSecColor("#1abc9c");
+    setSecOrder(""); setSecIsGeneral(false); setSecError(""); setEditingSectionId(null); setShowAddSection(true);
+  }
+  function openEditSection(s: ApiLibrarySection) {
+    setSecTitleAr(s.titleAr); setSecTitleEn(s.titleEn); setSecIcon(s.icon); setSecColor(s.color);
+    setSecOrder(String(s.order)); setSecIsGeneral(s.isGeneral); setSecError(""); setEditingSectionId(s.id); setShowAddSection(true);
+  }
+  async function saveSection() {
+    if (!secTitleAr.trim()) { setSecError(ar ? "العنوان مطلوب" : "Title required"); return; }
+    setSecSaving(true); setSecError("");
+    const payload = { titleAr: secTitleAr.trim(), titleEn: secTitleEn.trim(), icon: secIcon || "📚", color: secColor || "#1abc9c", order: parseInt(secOrder) || 0, isGeneral: secIsGeneral };
+    try {
+      if (editingSectionId) {
+        const updated = await adminUpdateLibrarySection(editingSectionId, payload);
+        setSections(prev => prev.map(s => s.id === editingSectionId ? { ...s, ...updated } : s));
+      } else {
+        await adminCreateLibrarySection(payload);
+        setRefreshKey(k => k + 1);
+      }
+      setShowAddSection(false);
+    } catch (e) { setSecError(e instanceof Error ? e.message : "Error"); }
+    finally { setSecSaving(false); }
+  }
+  async function deleteSection(id: number) {
+    if (!confirm(ar ? "حذف هذا القسم وجميع موارده؟" : "Delete this section and all its resources?")) return;
+    await adminDeleteLibrarySection(id).catch(() => {});
+    setSections(prev => prev.filter(s => s.id !== id));
+  }
+
+  function openAddResource(sectionId: number) {
+    setResTitleAr(""); setResTitleEn(""); setResDesc(""); setResType("link"); setResUrl("");
+    setResOrder(""); setResRelations([]); setResError(""); setEditingResource(null); setAddResourceSectionId(sectionId);
+  }
+  function openEditResource(r: ApiLibraryResource) {
+    setResTitleAr(r.titleAr); setResTitleEn(r.titleEn); setResDesc(r.description); setResType(r.resourceType);
+    setResUrl(r.url ?? ""); setResOrder(String(r.order));
+    setResRelations(r.relations.map(rel => ({ relationType: rel.relationType, relationKey: rel.relationKey })));
+    setResError(""); setEditingResource(r); setAddResourceSectionId(null);
+  }
+  async function saveResource(sectionId: number) {
+    if (!resTitleAr.trim()) { setResError(ar ? "العنوان مطلوب" : "Title required"); return; }
+    setResSaving(true); setResError("");
+    const payload = { titleAr: resTitleAr.trim(), titleEn: resTitleEn.trim(), description: resDesc.trim(), resourceType: resType, url: resUrl.trim() || null, order: parseInt(resOrder) || 0, relations: resRelations };
+    try {
+      if (editingResource) {
+        const updated = await adminUpdateLibraryResource(editingResource.id, payload);
+        setSections(prev => prev.map(s => s.id === sectionId ? { ...s, resources: s.resources.map(r => r.id === editingResource.id ? { ...r, ...updated } : r) } : s));
+        setEditingResource(null);
+      } else {
+        const created = await adminCreateLibraryResource({ sectionId, ...payload });
+        setSections(prev => prev.map(s => s.id === sectionId ? { ...s, resources: [...s.resources, created] } : s));
+        setAddResourceSectionId(null);
+      }
+    } catch (e) { setResError(e instanceof Error ? e.message : "Error"); }
+    finally { setResSaving(false); }
+  }
+  async function deleteResource(sectionId: number, resourceId: number) {
+    if (!confirm(ar ? "حذف هذا المورد؟" : "Delete this resource?")) return;
+    await adminDeleteLibraryResource(resourceId).catch(() => {});
+    setSections(prev => prev.map(s => s.id === sectionId ? { ...s, resources: s.resources.filter(r => r.id !== resourceId) } : s));
+  }
+
+  const inputStyle: React.CSSProperties = {
+    padding: "0.5rem 0.75rem", background: "var(--k-bg)", border: "1px solid var(--k-border)",
+    borderRadius: "0.5rem", color: "var(--k-fg)", fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+    fontSize: "0.84rem", boxSizing: "border-box", width: "100%",
+  };
+  const btnL: React.CSSProperties = {
+    fontFamily: "'IBM Plex Sans Arabic', sans-serif", cursor: "pointer",
+    border: "none", borderRadius: "0.65rem", fontWeight: 700, transition: "all 0.15s",
+  };
+
+  function ResourceForm({ sectionId, onCancel }: { sectionId: number; onCancel: () => void }) {
+    return (
+      <div style={{ background: "var(--k-bg)", border: "1px solid var(--k-teal-45)", borderRadius: "0.75rem", padding: "1rem 1.1rem", display: "flex", flexDirection: "column", gap: "0.6rem", margin: "0.5rem 0" }}>
+        <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--k-teal)" }}>{editingResource ? (ar ? "تعديل المورد" : "Edit Resource") : (ar ? "إضافة مورد" : "Add Resource")}</div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
+          <div>
+            <label style={{ fontSize: "0.68rem", color: "var(--k-fg-faint)", display: "block", marginBottom: "0.2rem" }}>{ar ? "العنوان (عربي) *" : "Title (AR) *"}</label>
+            <input value={resTitleAr} onChange={e => setResTitleAr(e.target.value)} placeholder={ar ? "عنوان المورد" : "Resource title"} style={inputStyle} />
+          </div>
+          <div>
+            <label style={{ fontSize: "0.68rem", color: "var(--k-fg-faint)", display: "block", marginBottom: "0.2rem" }}>{ar ? "العنوان (إنجليزي)" : "Title (EN)"}</label>
+            <input value={resTitleEn} onChange={e => setResTitleEn(e.target.value)} placeholder="Resource title" dir="ltr" style={inputStyle} />
+          </div>
+        </div>
+        <textarea value={resDesc} onChange={e => setResDesc(e.target.value)} rows={2} placeholder={ar ? "وصف مختصر…" : "Brief description…"} style={{ ...inputStyle, resize: "vertical" }} />
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 80px", gap: "0.5rem" }}>
+          <div>
+            <label style={{ fontSize: "0.68rem", color: "var(--k-fg-faint)", display: "block", marginBottom: "0.2rem" }}>{ar ? "النوع" : "Type"}</label>
+            <select value={resType} onChange={e => setResType(e.target.value)} style={inputStyle}>
+              {["link","video","text","external"].map(t => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </div>
+          <div>
+            <label style={{ fontSize: "0.68rem", color: "var(--k-fg-faint)", display: "block", marginBottom: "0.2rem" }}>{ar ? "الرابط" : "URL"}</label>
+            <input value={resUrl} onChange={e => setResUrl(e.target.value)} placeholder="https://..." dir="ltr" style={inputStyle} />
+          </div>
+          <div>
+            <label style={{ fontSize: "0.68rem", color: "var(--k-fg-faint)", display: "block", marginBottom: "0.2rem" }}>{ar ? "الترتيب" : "Order"}</label>
+            <input value={resOrder} onChange={e => setResOrder(e.target.value)} type="number" placeholder="0" dir="ltr" style={inputStyle} />
+          </div>
+        </div>
+        <div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.35rem" }}>
+            <label style={{ fontSize: "0.68rem", color: "var(--k-fg-faint)" }}>{ar ? "الارتباطات" : "Relations (initiative_type / track)"}</label>
+            <button onClick={() => setResRelations(prev => [...prev, { relationType: "initiative_type", relationKey: "" }])} style={{ ...btnL, padding: "0.2rem 0.6rem", background: "var(--k-bg-3)", border: "1px solid var(--k-border)", color: "var(--k-fg-60)", fontSize: "0.72rem" }}>
+              + {ar ? "ارتباط" : "Relation"}
+            </button>
+          </div>
+          {resRelations.map((rel, i) => (
+            <div key={i} style={{ display: "flex", gap: "0.35rem", marginBottom: "0.3rem", alignItems: "center" }}>
+              <select value={rel.relationType} onChange={e => setResRelations(prev => prev.map((r, j) => j === i ? { ...r, relationType: e.target.value } : r))} style={{ ...inputStyle, width: "auto" }}>
+                <option value="initiative_type">initiative_type</option>
+                <option value="track">track</option>
+              </select>
+              <input value={rel.relationKey} onChange={e => setResRelations(prev => prev.map((r, j) => j === i ? { ...r, relationKey: e.target.value } : r))} placeholder="e.g. conference" dir="ltr" style={{ ...inputStyle, flex: 1 }} />
+              <button onClick={() => setResRelations(prev => prev.filter((_, j) => j !== i))} style={{ ...btnL, padding: "0.3rem 0.55rem", background: "none", border: "1px solid var(--k-c-orange-border)", color: "var(--k-c-orange)", fontSize: "0.75rem" }}>✕</button>
+            </div>
+          ))}
+        </div>
+        {resError && <div style={{ fontSize: "0.78rem", color: "var(--k-c-orange)", padding: "0.3rem 0.55rem", background: "var(--k-c-orange-bg)", borderRadius: "0.35rem", border: "1px solid var(--k-c-orange-border)" }}>{resError}</div>}
+        <div style={{ display: "flex", gap: "0.5rem" }}>
+          <button onClick={() => saveResource(sectionId)} disabled={resSaving} style={{ ...btnL, padding: "0.4rem 1rem", background: "var(--k-teal)", color: "#fff", fontSize: "0.8rem", opacity: resSaving ? 0.7 : 1 }}>
+            {resSaving ? (ar ? "حفظ…" : "Saving…") : (ar ? "حفظ" : "Save")}
+          </button>
+          <button onClick={onCancel} style={{ ...btnL, padding: "0.4rem 0.9rem", background: "var(--k-bg-3)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.8rem" }}>
+            {ar ? "إلغاء" : "Cancel"}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <SectionHeading
+        title={ar ? "إدارة المكتبة" : "Library Management"}
+        subtitle={ar ? "أقسام وموارد المكتبة المتاحة للوحات المبادرات" : "Library sections and resources available to initiative dashboards"}
+      />
+      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "1.25rem" }}>
+        <button onClick={openAddSection} style={{ ...btnL, padding: "0.5rem 1.1rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", color: "var(--k-teal)", fontSize: "0.85rem" }}>
+          {ar ? "+ إضافة قسم" : "+ Add Section"}
+        </button>
+      </div>
+
+      {showAddSection && (
+        <div style={{ background: "var(--k-bg-2)", border: "1px solid var(--k-teal-45)", borderRadius: "0.85rem", padding: "1rem 1.25rem", display: "flex", flexDirection: "column", gap: "0.65rem", marginBottom: "1.25rem" }}>
+          <div style={{ fontWeight: 700, fontSize: "0.85rem", color: "var(--k-teal)" }}>
+            {editingSectionId ? (ar ? "تعديل القسم" : "Edit Section") : (ar ? "إضافة قسم جديد" : "Add New Section")}
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 56px 1fr 80px", gap: "0.5rem", alignItems: "end" }}>
+            <div>
+              <label style={{ fontSize: "0.68rem", color: "var(--k-fg-faint)", display: "block", marginBottom: "0.15rem" }}>{ar ? "العنوان (عربي) *" : "Title (AR) *"}</label>
+              <input value={secTitleAr} onChange={e => setSecTitleAr(e.target.value)} style={inputStyle} placeholder={ar ? "اسم القسم" : "Section name"} />
+            </div>
+            <div>
+              <label style={{ fontSize: "0.68rem", color: "var(--k-fg-faint)", display: "block", marginBottom: "0.15rem" }}>{ar ? "العنوان (إنجليزي)" : "Title (EN)"}</label>
+              <input value={secTitleEn} onChange={e => setSecTitleEn(e.target.value)} dir="ltr" style={inputStyle} placeholder="Section name" />
+            </div>
+            <div>
+              <label style={{ fontSize: "0.68rem", color: "var(--k-fg-faint)", display: "block", marginBottom: "0.15rem" }}>{ar ? "أيقونة" : "Icon"}</label>
+              <input value={secIcon} onChange={e => setSecIcon(e.target.value)} style={{ ...inputStyle, textAlign: "center" }} />
+            </div>
+            <div>
+              <label style={{ fontSize: "0.68rem", color: "var(--k-fg-faint)", display: "block", marginBottom: "0.15rem" }}>{ar ? "اللون" : "Color"}</label>
+              <div style={{ display: "flex", gap: "0.3rem", alignItems: "center" }}>
+                <input type="color" value={secColor} onChange={e => setSecColor(e.target.value)} style={{ width: 32, height: 32, border: "none", borderRadius: "0.3rem", cursor: "pointer", padding: 0, flexShrink: 0 }} />
+                <input value={secColor} onChange={e => setSecColor(e.target.value)} dir="ltr" style={{ ...inputStyle, flex: 1 }} />
+              </div>
+            </div>
+            <div>
+              <label style={{ fontSize: "0.68rem", color: "var(--k-fg-faint)", display: "block", marginBottom: "0.15rem" }}>{ar ? "الترتيب" : "Order"}</label>
+              <input value={secOrder} onChange={e => setSecOrder(e.target.value)} type="number" dir="ltr" style={inputStyle} placeholder="0" />
+            </div>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+            <input type="checkbox" id="lib-sec-general" checked={secIsGeneral} onChange={e => setSecIsGeneral(e.target.checked)} style={{ width: 15, height: 15, cursor: "pointer" }} />
+            <label htmlFor="lib-sec-general" style={{ fontSize: "0.82rem", color: "var(--k-fg-muted)", cursor: "pointer" }}>
+              {ar ? "قسم عام (يظهر لجميع اللوحات)" : "General section (shown to all dashboards)"}
+            </label>
+          </div>
+          {secError && <div style={{ fontSize: "0.78rem", color: "var(--k-c-orange)", padding: "0.3rem 0.55rem", background: "var(--k-c-orange-bg)", borderRadius: "0.35rem", border: "1px solid var(--k-c-orange-border)" }}>{secError}</div>}
+          <div style={{ display: "flex", gap: "0.5rem" }}>
+            <button onClick={saveSection} disabled={secSaving} style={{ ...btnL, padding: "0.45rem 1.1rem", background: "var(--k-teal)", color: "#fff", fontSize: "0.82rem", opacity: secSaving ? 0.7 : 1 }}>
+              {secSaving ? (ar ? "حفظ…" : "Saving…") : (ar ? "حفظ" : "Save")}
+            </button>
+            <button onClick={() => setShowAddSection(false)} style={{ ...btnL, padding: "0.45rem 1rem", background: "var(--k-bg-3)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.82rem" }}>
+              {ar ? "إلغاء" : "Cancel"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {loading ? (
+        <div style={{ padding: "2rem", textAlign: "center", color: "var(--k-fg-faint)", fontSize: "0.9rem" }}>{ar ? "جاري التحميل…" : "Loading…"}</div>
+      ) : sections.length === 0 ? (
+        <div style={{ padding: "3rem", textAlign: "center", background: "var(--k-bg-2)", border: "1px dashed var(--k-divider)", borderRadius: "1rem", color: "var(--k-fg-faint)", fontSize: "0.9rem" }}>
+          📚 {ar ? "لا توجد أقسام — أضف أول قسم" : "No sections yet — add the first section"}
+        </div>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+          {sections.map(sec => {
+            const color = sec.color || "var(--k-teal)";
+            const isAddingHere = addResourceSectionId === sec.id;
+            return (
+              <div key={sec.id} style={{ background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", borderRadius: "1rem", overflow: "hidden" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", padding: "0.85rem 1.1rem", borderBottom: "1px solid var(--k-divider)", background: `${color}0a` }}>
+                  <span style={{ fontSize: "1.3rem", flexShrink: 0 }}>{sec.icon}</span>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontWeight: 700, fontSize: "0.92rem", color: "var(--k-fg)" }}>{sec.titleAr}</div>
+                    {sec.titleEn && <div style={{ fontSize: "0.72rem", color: "var(--k-fg-faint)" }}>{sec.titleEn}</div>}
+                  </div>
+                  {sec.isGeneral && (
+                    <span style={{ fontSize: "0.65rem", fontWeight: 700, padding: "0.1rem 0.45rem", background: "var(--k-teal-18)", color: "var(--k-teal)", border: "1px solid var(--k-teal-30)", borderRadius: "999px" }}>
+                      {ar ? "عام" : "General"}
+                    </span>
+                  )}
+                  <span style={{ fontSize: "0.72rem", color: "var(--k-fg-faint)" }}>{sec.resources.length} {ar ? "مورد" : "resources"}</span>
+                  <div style={{ display: "flex", gap: "0.4rem" }}>
+                    <button onClick={() => openAddResource(sec.id)} style={{ ...btnL, padding: "0.3rem 0.75rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", color: "var(--k-teal)", fontSize: "0.75rem" }}>
+                      {ar ? "+ مورد" : "+ Resource"}
+                    </button>
+                    <button onClick={() => openEditSection(sec)} style={{ ...btnL, padding: "0.3rem 0.65rem", background: "var(--k-bg)", border: "1px solid var(--k-border)", color: "var(--k-fg-60)", fontSize: "0.75rem" }}>
+                      {ar ? "تعديل" : "Edit"}
+                    </button>
+                    <button onClick={() => deleteSection(sec.id)} style={{ ...btnL, padding: "0.3rem 0.55rem", background: "none", border: "1px solid var(--k-c-orange-border)", color: "var(--k-c-orange)", fontSize: "0.75rem" }}>✕</button>
+                  </div>
+                </div>
+                <div style={{ padding: "0.75rem 1.1rem", display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+                  {isAddingHere && <ResourceForm sectionId={sec.id} onCancel={() => setAddResourceSectionId(null)} />}
+                  {sec.resources.map(r => {
+                    const isEditingThis = editingResource?.id === r.id;
+                    return (
+                      <Fragment key={r.id}>
+                        {isEditingThis ? (
+                          <ResourceForm sectionId={sec.id} onCancel={() => setEditingResource(null)} />
+                        ) : (
+                          <div style={{ display: "flex", alignItems: "center", gap: "0.65rem", padding: "0.5rem 0.75rem", background: "var(--k-bg)", border: "1px solid var(--k-border-weak)", borderRadius: "0.55rem" }}>
+                            <span style={{ fontSize: "0.95rem" }}>{r.resourceType === "video" ? "🎬" : r.resourceType === "text" ? "📝" : "🔗"}</span>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ fontWeight: 600, fontSize: "0.82rem", color: "var(--k-fg)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.titleAr}</div>
+                              {r.url && <div style={{ fontSize: "0.68rem", color: "var(--k-fg-faint)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.url}</div>}
+                            </div>
+                            {r.relations.length > 0 && (
+                              <div style={{ display: "flex", gap: "0.25rem", flexShrink: 0 }}>
+                                {r.relations.map((rel, i) => (
+                                  <span key={i} style={{ fontSize: "0.6rem", padding: "0.1rem 0.35rem", background: "var(--k-bg-3)", border: "1px solid var(--k-border)", borderRadius: "999px", color: "var(--k-fg-60)" }}>{rel.relationKey}</span>
+                                ))}
+                              </div>
+                            )}
+                            <button onClick={() => openEditResource(r)} style={{ ...btnL, padding: "0.25rem 0.6rem", background: "var(--k-bg-3)", border: "1px solid var(--k-border)", color: "var(--k-fg-60)", fontSize: "0.72rem" }}>
+                              {ar ? "تعديل" : "Edit"}
+                            </button>
+                            <button onClick={() => deleteResource(sec.id, r.id)} style={{ ...btnL, padding: "0.25rem 0.5rem", background: "none", border: "1px solid var(--k-c-orange-border)", color: "var(--k-c-orange)", fontSize: "0.72rem" }}>✕</button>
+                          </div>
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                  {sec.resources.length === 0 && !isAddingHere && !editingResource && (
+                    <div style={{ padding: "0.75rem", textAlign: "center", color: "var(--k-fg-faint)", fontSize: "0.78rem", fontStyle: "italic" }}>
+                      {ar ? "لا توجد موارد في هذا القسم" : "No resources in this section"}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }

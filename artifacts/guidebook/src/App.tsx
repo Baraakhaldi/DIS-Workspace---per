@@ -60,6 +60,8 @@ function Router() {
       <Route path="/admin/dashboard/submit" component={AdminDashboardPage} />
       <Route path="/admin/dashboard/submit-form" component={AdminDashboardPage} />
       <Route path="/admin/dashboard/users" component={AdminDashboardPage} />
+      <Route path="/admin/dashboard/library" component={AdminDashboardPage} />
+      <Route path="/admin/dashboard/setup" component={AdminDashboardPage} />
       <Route path="/admin/dashboard/initiatives" component={AdminInitiativeListingPage} />
       <Route path="/admin/dashboard/databases" component={AdminDatabasesPage} />
       <Route path="/:slug/:subpage" component={Home} />

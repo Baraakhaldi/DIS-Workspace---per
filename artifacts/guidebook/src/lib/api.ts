@@ -1612,6 +1612,216 @@ export async function adminDeleteDeliverable(dashboardId: number, deliverableId:
   );
 }
 
+// ── Library / Setup types ─────────────────────────────────────────────────
+
+export interface SetupInitiativeType {
+  id: number;
+  key: string;
+  labelAr: string;
+  labelEn: string;
+  order: number;
+}
+
+export interface SetupTrack {
+  id: number;
+  key: string;
+  labelAr: string;
+  labelEn: string;
+  order: number;
+}
+
+export interface SetupConfig {
+  types: SetupInitiativeType[];
+  tracks: SetupTrack[];
+}
+
+export interface ApiLibraryRelation {
+  id: number;
+  resourceId: number;
+  relationType: string;
+  relationKey: string;
+}
+
+export interface ApiLibraryResource {
+  id: number;
+  sectionId: number;
+  titleAr: string;
+  titleEn: string;
+  description: string;
+  resourceType: string;
+  url: string | null;
+  order: number;
+  relations: ApiLibraryRelation[];
+}
+
+export interface ApiLibrarySection {
+  id: number;
+  titleAr: string;
+  titleEn: string;
+  icon: string;
+  color: string;
+  order: number;
+  isGeneral: boolean;
+  resources: ApiLibraryResource[];
+}
+
+export interface ApiLibraryGroup {
+  section: Omit<ApiLibrarySection, "resources">;
+  resources: ApiLibraryResource[];
+}
+
+export interface ApiDashboardLibrary {
+  general: ApiLibraryGroup[];
+  personalized: ApiLibraryGroup[];
+}
+
+// ── Setup config ──────────────────────────────────────────────────────────
+
+export async function fetchSetupConfig(): Promise<SetupConfig> {
+  return json<SetupConfig>(await fetch(`${BASE}/setup/config`));
+}
+
+// ── Admin: setup types ────────────────────────────────────────────────────
+
+export async function adminFetchSetupTypes(): Promise<SetupInitiativeType[]> {
+  return json<SetupInitiativeType[]>(await fetch(`${BASE}/admin/setup/initiative-types`, {
+    headers: { "x-admin-token": getAdminToken() },
+  }));
+}
+
+export async function adminCreateSetupType(payload: { key: string; labelAr: string; labelEn?: string; order?: number }): Promise<SetupInitiativeType> {
+  return json<SetupInitiativeType>(await fetch(`${BASE}/admin/setup/initiative-types`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+    body: JSON.stringify(payload),
+  }));
+}
+
+export async function adminUpdateSetupType(id: number, payload: Partial<{ key: string; labelAr: string; labelEn: string; order: number }>): Promise<SetupInitiativeType> {
+  return json<SetupInitiativeType>(await fetch(`${BASE}/admin/setup/initiative-types/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+    body: JSON.stringify(payload),
+  }));
+}
+
+export async function adminDeleteSetupType(id: number): Promise<void> {
+  const res = await fetch(`${BASE}/admin/setup/initiative-types/${id}`, {
+    method: "DELETE",
+    headers: { "x-admin-token": getAdminToken() },
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+}
+
+// ── Admin: setup tracks ───────────────────────────────────────────────────
+
+export async function adminFetchSetupTracks(): Promise<SetupTrack[]> {
+  return json<SetupTrack[]>(await fetch(`${BASE}/admin/setup/tracks`, {
+    headers: { "x-admin-token": getAdminToken() },
+  }));
+}
+
+export async function adminCreateSetupTrack(payload: { key: string; labelAr: string; labelEn?: string; order?: number }): Promise<SetupTrack> {
+  return json<SetupTrack>(await fetch(`${BASE}/admin/setup/tracks`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+    body: JSON.stringify(payload),
+  }));
+}
+
+export async function adminUpdateSetupTrack(id: number, payload: Partial<{ key: string; labelAr: string; labelEn: string; order: number }>): Promise<SetupTrack> {
+  return json<SetupTrack>(await fetch(`${BASE}/admin/setup/tracks/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+    body: JSON.stringify(payload),
+  }));
+}
+
+export async function adminDeleteSetupTrack(id: number): Promise<void> {
+  const res = await fetch(`${BASE}/admin/setup/tracks/${id}`, {
+    method: "DELETE",
+    headers: { "x-admin-token": getAdminToken() },
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+}
+
+// ── Admin: library sections ───────────────────────────────────────────────
+
+export async function adminFetchLibrarySections(): Promise<ApiLibrarySection[]> {
+  return json<ApiLibrarySection[]>(await fetch(`${BASE}/admin/library/sections`, {
+    headers: { "x-admin-token": getAdminToken() },
+  }));
+}
+
+export async function adminCreateLibrarySection(payload: {
+  titleAr: string; titleEn?: string; icon?: string; color?: string; order?: number; isGeneral?: boolean;
+}): Promise<ApiLibrarySection> {
+  return json<ApiLibrarySection>(await fetch(`${BASE}/admin/library/sections`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+    body: JSON.stringify(payload),
+  }));
+}
+
+export async function adminUpdateLibrarySection(id: number, payload: Partial<{
+  titleAr: string; titleEn: string; icon: string; color: string; order: number; isGeneral: boolean;
+}>): Promise<ApiLibrarySection> {
+  return json<ApiLibrarySection>(await fetch(`${BASE}/admin/library/sections/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+    body: JSON.stringify(payload),
+  }));
+}
+
+export async function adminDeleteLibrarySection(id: number): Promise<void> {
+  const res = await fetch(`${BASE}/admin/library/sections/${id}`, {
+    method: "DELETE",
+    headers: { "x-admin-token": getAdminToken() },
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+}
+
+// ── Admin: library resources ──────────────────────────────────────────────
+
+export async function adminCreateLibraryResource(payload: {
+  sectionId: number; titleAr: string; titleEn?: string; description?: string;
+  resourceType?: string; url?: string | null; order?: number;
+  relations?: { relationType: string; relationKey: string }[];
+}): Promise<ApiLibraryResource> {
+  return json<ApiLibraryResource>(await fetch(`${BASE}/admin/library/resources`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+    body: JSON.stringify(payload),
+  }));
+}
+
+export async function adminUpdateLibraryResource(id: number, payload: Partial<{
+  titleAr: string; titleEn: string; description: string; resourceType: string;
+  url: string | null; order: number; relations: { relationType: string; relationKey: string }[];
+}>): Promise<ApiLibraryResource> {
+  return json<ApiLibraryResource>(await fetch(`${BASE}/admin/library/resources/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+    body: JSON.stringify(payload),
+  }));
+}
+
+export async function adminDeleteLibraryResource(id: number): Promise<void> {
+  const res = await fetch(`${BASE}/admin/library/resources/${id}`, {
+    method: "DELETE",
+    headers: { "x-admin-token": getAdminToken() },
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+}
+
+// ── Dashboard library endpoint ────────────────────────────────────────────
+
+export async function fetchDashboardLibrary(dashboardId: number): Promise<ApiDashboardLibrary> {
+  return json<ApiDashboardLibrary>(await fetch(`${BASE}/initiative-dashboard/${dashboardId}/library`, {
+    headers: { "x-user-token": getUserToken(), "x-admin-token": getAdminToken() },
+  }));
+}
+
 export async function adminSetFinanceSheetUrl(dashboardId: number, url: string | null): Promise<{ financeSheetUrl: string | null }> {
   return json<{ financeSheetUrl: string | null }>(
     await fetch(`${BASE}/admin/initiative-dashboards/${dashboardId}/finance-sheet`, {

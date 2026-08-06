@@ -387,3 +387,66 @@ export type AdminAuditLog = typeof adminAuditLogsTable.$inferSelect;
 
 export * from "./conversations";
 export * from "./messages";
+
+// ── Library / Setup tables ────────────────────────────────────────────────
+
+export const setupInitiativeTypesTable = pgTable("setup_initiative_types", {
+  id: serial("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  labelAr: text("label_ar").notNull(),
+  labelEn: text("label_en").notNull(),
+  order: integer("order").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+export const insertSetupInitiativeTypeSchema = createInsertSchema(setupInitiativeTypesTable).omit({ id: true, createdAt: true });
+export type InsertSetupInitiativeType = z.infer<typeof insertSetupInitiativeTypeSchema>;
+export type SetupInitiativeType = typeof setupInitiativeTypesTable.$inferSelect;
+
+export const setupTracksTable = pgTable("setup_tracks", {
+  id: serial("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  labelAr: text("label_ar").notNull(),
+  labelEn: text("label_en").notNull(),
+  order: integer("order").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+export const insertSetupTrackSchema = createInsertSchema(setupTracksTable).omit({ id: true, createdAt: true });
+export type InsertSetupTrack = z.infer<typeof insertSetupTrackSchema>;
+export type SetupTrack = typeof setupTracksTable.$inferSelect;
+
+export const librarySectionsTable = pgTable("library_sections", {
+  id: serial("id").primaryKey(),
+  titleAr: text("title_ar").notNull(),
+  titleEn: text("title_en").notNull().default(""),
+  icon: text("icon").notNull().default("📚"),
+  color: text("color").notNull().default("#1abc9c"),
+  order: integer("order").notNull().default(0),
+  isGeneral: boolean("is_general").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+export const insertLibrarySectionSchema = createInsertSchema(librarySectionsTable).omit({ id: true, createdAt: true });
+export type InsertLibrarySection = z.infer<typeof insertLibrarySectionSchema>;
+export type LibrarySection = typeof librarySectionsTable.$inferSelect;
+
+export const libraryResourcesTable = pgTable("library_resources", {
+  id: serial("id").primaryKey(),
+  sectionId: integer("section_id").references(() => librarySectionsTable.id, { onDelete: "cascade" }).notNull(),
+  titleAr: text("title_ar").notNull(),
+  titleEn: text("title_en").notNull().default(""),
+  description: text("description").notNull().default(""),
+  resourceType: text("resource_type").notNull().default("link"), // text | video | link | external
+  url: text("url"),
+  order: integer("order").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+export const insertLibraryResourceSchema = createInsertSchema(libraryResourcesTable).omit({ id: true, createdAt: true });
+export type InsertLibraryResource = z.infer<typeof insertLibraryResourceSchema>;
+export type LibraryResource = typeof libraryResourcesTable.$inferSelect;
+
+export const libraryResourceRelationsTable = pgTable("library_resource_relations", {
+  id: serial("id").primaryKey(),
+  resourceId: integer("resource_id").references(() => libraryResourcesTable.id, { onDelete: "cascade" }).notNull(),
+  relationType: text("relation_type").notNull(), // initiative_type | track
+  relationKey: text("relation_key").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
