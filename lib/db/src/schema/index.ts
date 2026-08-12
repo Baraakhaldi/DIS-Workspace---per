@@ -450,3 +450,15 @@ export const libraryResourceRelationsTable = pgTable("library_resource_relations
   relationKey: text("relation_key").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
+
+export const libraryResourceBlocksTable = pgTable("library_resource_blocks", {
+  id: serial("id").primaryKey(),
+  resourceId: integer("resource_id").references(() => libraryResourcesTable.id, { onDelete: "cascade" }).notNull(),
+  blockType: text("block_type").notNull(), // text | video | link | divider
+  content: jsonb("content").notNull().default({}),
+  order: integer("order").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+export const insertLibraryResourceBlockSchema = createInsertSchema(libraryResourceBlocksTable).omit({ id: true, createdAt: true });
+export type InsertLibraryResourceBlock = z.infer<typeof insertLibraryResourceBlockSchema>;
+export type LibraryResourceBlock = typeof libraryResourceBlocksTable.$inferSelect;

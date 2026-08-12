@@ -1642,6 +1642,15 @@ export interface ApiLibraryRelation {
   relationKey: string;
 }
 
+export interface ApiLibraryBlock {
+  id: number;
+  resourceId: number;
+  blockType: "text" | "video" | "link" | "divider";
+  content: Record<string, unknown>;
+  order: number;
+  createdAt: string;
+}
+
 export interface ApiLibraryResource {
   id: number;
   sectionId: number;
@@ -1652,6 +1661,7 @@ export interface ApiLibraryResource {
   url: string | null;
   order: number;
   relations: ApiLibraryRelation[];
+  blocks?: ApiLibraryBlock[];
 }
 
 export interface ApiLibrarySection {
@@ -1808,6 +1818,42 @@ export async function adminUpdateLibraryResource(id: number, payload: Partial<{
 
 export async function adminDeleteLibraryResource(id: number): Promise<void> {
   const res = await fetch(`${BASE}/admin/library/resources/${id}`, {
+    method: "DELETE",
+    headers: { "x-admin-token": getAdminToken() },
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+}
+
+// ── Admin: library resource blocks ────────────────────────────────────────
+
+export async function adminFetchResourceBlocks(resourceId: number): Promise<ApiLibraryBlock[]> {
+  return json<ApiLibraryBlock[]>(await fetch(`${BASE}/admin/library/resources/${resourceId}/blocks`, {
+    headers: { "x-admin-token": getAdminToken() },
+  }));
+}
+
+export async function adminCreateResourceBlock(resourceId: number, payload: {
+  blockType: string; content?: Record<string, unknown>; order?: number;
+}): Promise<ApiLibraryBlock> {
+  return json<ApiLibraryBlock>(await fetch(`${BASE}/admin/library/resources/${resourceId}/blocks`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+    body: JSON.stringify(payload),
+  }));
+}
+
+export async function adminUpdateResourceBlock(resourceId: number, blockId: number, payload: {
+  content?: Record<string, unknown>; order?: number;
+}): Promise<ApiLibraryBlock> {
+  return json<ApiLibraryBlock>(await fetch(`${BASE}/admin/library/resources/${resourceId}/blocks/${blockId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", "x-admin-token": getAdminToken() },
+    body: JSON.stringify(payload),
+  }));
+}
+
+export async function adminDeleteResourceBlock(resourceId: number, blockId: number): Promise<void> {
+  const res = await fetch(`${BASE}/admin/library/resources/${resourceId}/blocks/${blockId}`, {
     method: "DELETE",
     headers: { "x-admin-token": getAdminToken() },
   });

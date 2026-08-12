@@ -6,6 +6,7 @@ import type {
   ApiDashboardLibrary,
   ApiLibraryGroup,
   ApiLibraryResource,
+  ApiLibraryBlock,
 } from "@/lib/api";
 import {
   fetchInitiativeResources,
@@ -32,6 +33,105 @@ function resourceIcon(resourceType: string, fallback = "📄"): string {
   return TYPE_ICON[resourceType] ?? fallback;
 }
 
+function toEmbedUrl(url: string): string | null {
+  try {
+    const u = new URL(url);
+    // YouTube watch
+    if ((u.hostname === "www.youtube.com" || u.hostname === "youtube.com") && u.pathname === "/watch") {
+      const v = u.searchParams.get("v");
+      if (v) return `https://www.youtube.com/embed/${v}`;
+    }
+    // YouTube short link
+    if (u.hostname === "youtu.be") {
+      const v = u.pathname.slice(1);
+      if (v) return `https://www.youtube.com/embed/${v}`;
+    }
+    // YouTube embed already
+    if ((u.hostname === "www.youtube.com" || u.hostname === "youtube.com") && u.pathname.startsWith("/embed/")) {
+      return url;
+    }
+    // Vimeo
+    if (u.hostname === "vimeo.com" || u.hostname === "www.vimeo.com") {
+      const id = u.pathname.split("/").filter(Boolean)[0];
+      if (id) return `https://player.vimeo.com/video/${id}`;
+    }
+  } catch { /* ignore */ }
+  return null;
+}
+
+// ── Block renderer ────────────────────────────────────────────────────────
+
+function BlockRenderer({ block, color, ar }: { block: ApiLibraryBlock; color: string; ar: boolean }) {
+  if (block.blockType === "divider") {
+    return <hr style={{ border: "none", borderTop: "1px solid var(--k-divider)", margin: "0.25rem 0" }} />;
+  }
+
+  if (block.blockType === "text") {
+    const text = String(block.content.text ?? "");
+    if (!text) return null;
+    return (
+      <p style={{ fontSize: "0.82rem", color: "var(--k-fg-muted)", margin: 0, lineHeight: 1.65, whiteSpace: "pre-wrap" }}>
+        {text}
+      </p>
+    );
+  }
+
+  if (block.blockType === "video") {
+    const rawUrl = String(block.content.url ?? "");
+    const caption = String(block.content.caption ?? "");
+    if (!rawUrl) return null;
+    const embedUrl = toEmbedUrl(rawUrl);
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: "0.35rem" }}>
+        {embedUrl ? (
+          <div style={{ position: "relative", paddingBottom: "56.25%", height: 0, borderRadius: "0.5rem", overflow: "hidden", background: "#000" }}>
+            <iframe
+              src={embedUrl}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+              style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", border: "none" }}
+              title={caption || "video"}
+            />
+          </div>
+        ) : (
+          <a href={rawUrl} target="_blank" rel="noopener noreferrer"
+            style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem", alignSelf: "flex-start", padding: "0.3rem 0.85rem", background: `${color}15`, border: `1px solid ${color}50`, borderRadius: "0.45rem", color, fontSize: "0.78rem", fontWeight: 700, textDecoration: "none" }}>
+            🎬 {ar ? "فتح الفيديو ↗" : "Open Video ↗"}
+          </a>
+        )}
+        {caption && (
+          <div style={{ fontSize: "0.72rem", color: "var(--k-fg-faint)", fontStyle: "italic" }}>{caption}</div>
+        )}
+      </div>
+    );
+  }
+
+  if (block.blockType === "link") {
+    const url = String(block.content.url ?? "");
+    const label = String(block.content.label ?? url);
+    const description = String(block.content.description ?? "");
+    if (!url) return null;
+    return (
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        style={{ display: "flex", flexDirection: "column", gap: "0.2rem", padding: "0.55rem 0.75rem", background: `${color}10`, border: `1px solid ${color}35`, borderRadius: "0.5rem", textDecoration: "none" }}
+      >
+        <div style={{ fontSize: "0.82rem", fontWeight: 700, color, display: "flex", alignItems: "center", gap: "0.3rem" }}>
+          🔗 {label}
+          <span style={{ fontSize: "0.7rem", opacity: 0.7 }}>↗</span>
+        </div>
+        {description && (
+          <div style={{ fontSize: "0.72rem", color: "var(--k-fg-faint)" }}>{description}</div>
+        )}
+      </a>
+    );
+  }
+
+  return null;
+}
+
 // ── Library resource card ─────────────────────────────────────────────────
 
 function LibraryCard({
@@ -44,9 +144,13 @@ function LibraryCard({
   ar: boolean;
 }) {
   const color = sectionColor || "var(--k-teal)";
-  const icon = resourceIcon(resource.resourceType);
   const title = ar ? resource.titleAr || resource.titleEn : resource.titleEn || resource.titleAr;
   const subtitle = ar ? resource.titleEn : resource.titleAr;
+  const blocks = resource.blocks ?? [];
+  const hasBlocks = blocks.length > 0;
+
+  // Derive legacy icon only when no blocks
+  const icon = resourceIcon(resource.resourceType);
 
   return (
     <div
@@ -61,6 +165,7 @@ function LibraryCard({
         borderInlineStart: `3px solid ${color}`,
       }}
     >
+      {/* Header */}
       <div style={{ display: "flex", alignItems: "flex-start", gap: "0.65rem" }}>
         <span style={{ fontSize: "1.3rem", flexShrink: 0, marginTop: "0.05rem" }}>{icon}</span>
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -74,12 +179,25 @@ function LibraryCard({
           )}
         </div>
       </div>
+
+      {/* Description (always show if present) */}
       {resource.description && (
         <p style={{ fontSize: "0.8rem", color: "var(--k-fg-muted)", margin: 0, lineHeight: 1.55 }}>
           {resource.description}
         </p>
       )}
-      {resource.url && (
+
+      {/* Block-based body */}
+      {hasBlocks && (
+        <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
+          {blocks.map(block => (
+            <BlockRenderer key={block.id} block={block} color={color} ar={ar} />
+          ))}
+        </div>
+      )}
+
+      {/* Legacy URL (shown only when no blocks) */}
+      {!hasBlocks && resource.url && (
         <a
           href={resource.url}
           target="_blank"
