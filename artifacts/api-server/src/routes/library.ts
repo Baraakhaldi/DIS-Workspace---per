@@ -7,6 +7,7 @@ import {
   librarySectionsTable,
   libraryResourcesTable,
   libraryResourceRelationsTable,
+  libraryResourceBlocksTable,
   initiativeDashboardsTable,
   initiativeMembersTable,
   initiativesTable,
@@ -355,6 +356,81 @@ router.delete("/admin/library/resources/:id", async (req: AuthedRequest, res: Re
   }
 });
 
+// ── Admin: library resource blocks CRUD ───────────────────────────────────
+
+router.get("/admin/library/resources/:resourceId/blocks", async (req: AuthedRequest, res: Response): Promise<void> => {
+  if (!requireAdmin(req, res)) return;
+  const rawId = Array.isArray(req.params.resourceId) ? req.params.resourceId[0] : req.params.resourceId;
+  const resourceId = parseInt(rawId, 10);
+  if (!Number.isFinite(resourceId)) { res.status(400).json({ error: "Invalid resourceId" }); return; }
+  try {
+    const blocks = await db.select().from(libraryResourceBlocksTable)
+      .where(eq(libraryResourceBlocksTable.resourceId, resourceId))
+      .orderBy(asc(libraryResourceBlocksTable.order), asc(libraryResourceBlocksTable.id));
+    res.json(blocks);
+  } catch (e) {
+    req.log.error({ err: e }, "[GET admin/library/resources/:resourceId/blocks]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/admin/library/resources/:resourceId/blocks", async (req: AuthedRequest, res: Response): Promise<void> => {
+  if (!requireAdmin(req, res)) return;
+  const rawId = Array.isArray(req.params.resourceId) ? req.params.resourceId[0] : req.params.resourceId;
+  const resourceId = parseInt(rawId, 10);
+  if (!Number.isFinite(resourceId)) { res.status(400).json({ error: "Invalid resourceId" }); return; }
+  const { blockType, content, order } = (req.body ?? {}) as Record<string, unknown>;
+  if (typeof blockType !== "string" || !["text", "video", "link", "divider"].includes(blockType)) {
+    res.status(400).json({ error: "blockType must be one of: text, video, link, divider" }); return;
+  }
+  try {
+    const [block] = await db.insert(libraryResourceBlocksTable).values({
+      resourceId,
+      blockType,
+      content: (typeof content === "object" && content !== null) ? content as Record<string, unknown> : {},
+      order: typeof order === "number" ? order : 0,
+    }).returning();
+    res.status(201).json(block);
+  } catch (e) {
+    req.log.error({ err: e }, "[POST admin/library/resources/:resourceId/blocks]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.patch("/admin/library/resources/:resourceId/blocks/:blockId", async (req: AuthedRequest, res: Response): Promise<void> => {
+  if (!requireAdmin(req, res)) return;
+  const rawBlockId = Array.isArray(req.params.blockId) ? req.params.blockId[0] : req.params.blockId;
+  const blockId = parseInt(rawBlockId, 10);
+  if (!Number.isFinite(blockId)) { res.status(400).json({ error: "Invalid blockId" }); return; }
+  const { content, order } = (req.body ?? {}) as Record<string, unknown>;
+  const updates: Record<string, unknown> = {};
+  if (typeof content === "object" && content !== null) updates.content = content;
+  if (typeof order === "number") updates.order = order;
+  try {
+    const [block] = await db.update(libraryResourceBlocksTable).set(updates)
+      .where(eq(libraryResourceBlocksTable.id, blockId)).returning();
+    if (!block) { res.status(404).json({ error: "Not found" }); return; }
+    res.json(block);
+  } catch (e) {
+    req.log.error({ err: e }, "[PATCH admin/library/resources/:resourceId/blocks/:blockId]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.delete("/admin/library/resources/:resourceId/blocks/:blockId", async (req: AuthedRequest, res: Response): Promise<void> => {
+  if (!requireAdmin(req, res)) return;
+  const rawBlockId = Array.isArray(req.params.blockId) ? req.params.blockId[0] : req.params.blockId;
+  const blockId = parseInt(rawBlockId, 10);
+  if (!Number.isFinite(blockId)) { res.status(400).json({ error: "Invalid blockId" }); return; }
+  try {
+    await db.delete(libraryResourceBlocksTable).where(eq(libraryResourceBlocksTable.id, blockId));
+    res.status(204).end();
+  } catch (e) {
+    req.log.error({ err: e }, "[DELETE admin/library/resources/:resourceId/blocks/:blockId]");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 // ── Initiative Dashboard: personalized library ────────────────────────────
 
 router.get("/initiative-dashboard/:dashboardId/library", async (req: AuthedRequest, res: Response): Promise<void> => {
@@ -405,10 +481,17 @@ router.get("/initiative-dashboard/:dashboardId/library", async (req: AuthedReque
           .orderBy(asc(libraryResourcesTable.order), asc(libraryResourcesTable.id))
       : [];
     const resourceIds = allResources.map(r => r.id);
-    const allRelations = resourceIds.length
-      ? await db.select().from(libraryResourceRelationsTable)
-          .where(inArray(libraryResourceRelationsTable.resourceId, resourceIds))
-      : [];
+    const [allRelations, allBlocks] = await Promise.all([
+      resourceIds.length
+        ? db.select().from(libraryResourceRelationsTable)
+            .where(inArray(libraryResourceRelationsTable.resourceId, resourceIds))
+        : Promise.resolve([]),
+      resourceIds.length
+        ? db.select().from(libraryResourceBlocksTable)
+            .where(inArray(libraryResourceBlocksTable.resourceId, resourceIds))
+            .orderBy(asc(libraryResourceBlocksTable.order), asc(libraryResourceBlocksTable.id))
+        : Promise.resolve([]),
+    ]);
 
     const relsByResource = new Map<number, { relationType: string; relationKey: string }[]>();
     for (const rel of allRelations) {
@@ -417,12 +500,20 @@ router.get("/initiative-dashboard/:dashboardId/library", async (req: AuthedReque
       relsByResource.set(rel.resourceId, arr);
     }
 
+    const blocksByResource = new Map<number, (typeof allBlocks)[0][]>();
+    for (const blk of allBlocks) {
+      const arr = blocksByResource.get(blk.resourceId) ?? [];
+      arr.push(blk);
+      blocksByResource.set(blk.resourceId, arr);
+    }
+
     const sectionById = new Map(sections.map(s => [s.id, s]));
 
     // Build enriched resources
     const enriched = allResources.map(r => ({
       ...r,
       relations: relsByResource.get(r.id) ?? [],
+      blocks: blocksByResource.get(r.id) ?? [],
       section: sectionById.get(r.sectionId)!,
     }));
 

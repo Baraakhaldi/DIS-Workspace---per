@@ -18,8 +18,9 @@ import {
   adminFetchSetupTracks, adminCreateSetupTrack, adminUpdateSetupTrack, adminDeleteSetupTrack,
   adminFetchLibrarySections, adminCreateLibrarySection, adminUpdateLibrarySection, adminDeleteLibrarySection,
   adminCreateLibraryResource, adminUpdateLibraryResource, adminDeleteLibraryResource,
+  adminFetchResourceBlocks, adminCreateResourceBlock, adminUpdateResourceBlock, adminDeleteResourceBlock,
   type ApiInitiative, type ApiUser, type ApiEvaluation, type AdminStats, type InitiativeScores,
-  type SetupInitiativeType, type SetupTrack, type ApiLibrarySection, type ApiLibraryResource,
+  type SetupInitiativeType, type SetupTrack, type ApiLibrarySection, type ApiLibraryResource, type ApiLibraryBlock,
 } from "@/lib/api";
 import { isAdminAuthenticated, getStoredAdminRole } from "./admin-login";
 import { LanguageToggle } from "@/components/language-toggle";
@@ -2194,6 +2195,253 @@ function SetupManagementSection() {
 // LIBRARY MANAGEMENT SECTION
 // ═══════════════════════════════════════════════════════════════════════════
 
+// ── Block type helpers ────────────────────────────────────────────────────
+
+const BLOCK_TYPE_ICONS: Record<string, string> = {
+  text: "📝",
+  video: "🎬",
+  link: "🔗",
+  divider: "—",
+};
+
+function buildBlockContent(type: string, form: Record<string, string>): Record<string, unknown> {
+  if (type === "text") return { text: form.text ?? "" };
+  if (type === "video") return { url: form.url ?? "", caption: form.caption ?? "" };
+  if (type === "link") return { url: form.url ?? "", label: form.label ?? "", description: form.description ?? "" };
+  return {};
+}
+
+function blockContentToForm(block: ApiLibraryBlock): Record<string, string> {
+  const c = block.content;
+  if (block.blockType === "text") return { text: String(c.text ?? "") };
+  if (block.blockType === "video") return { url: String(c.url ?? ""), caption: String(c.caption ?? "") };
+  if (block.blockType === "link") return { url: String(c.url ?? ""), label: String(c.label ?? ""), description: String(c.description ?? "") };
+  return {};
+}
+
+// ── Block editor component ────────────────────────────────────────────────
+
+function BlockEditor({ resourceId, ar, inputStyle, btnL }: {
+  resourceId: number;
+  ar: boolean;
+  inputStyle: React.CSSProperties;
+  btnL: React.CSSProperties;
+}) {
+  const [blocks, setBlocks] = useState<ApiLibraryBlock[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [addingType, setAddingType] = useState<string | null>(null);
+  const [showTypePicker, setShowTypePicker] = useState(false);
+  const [editingBlockId, setEditingBlockId] = useState<number | null>(null);
+  const [blockForm, setBlockForm] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    setLoading(true);
+    adminFetchResourceBlocks(resourceId)
+      .then(data => { setBlocks(data); setLoading(false); })
+      .catch(() => setLoading(false));
+  }, [resourceId]);
+
+  function openAdd(type: string) {
+    setAddingType(type);
+    setShowTypePicker(false);
+    setBlockForm({});
+    setError("");
+    setEditingBlockId(null);
+  }
+
+  function openEdit(block: ApiLibraryBlock) {
+    setEditingBlockId(block.id);
+    setAddingType(null);
+    setBlockForm(blockContentToForm(block));
+    setError("");
+  }
+
+  async function saveNew() {
+    if (!addingType) return;
+    setSaving(true); setError("");
+    try {
+      const content = buildBlockContent(addingType, blockForm);
+      const maxOrder = blocks.length > 0 ? Math.max(...blocks.map(b => b.order)) : -10;
+      const created = await adminCreateResourceBlock(resourceId, { blockType: addingType, content, order: maxOrder + 10 });
+      setBlocks(prev => [...prev, created]);
+      setAddingType(null);
+      setBlockForm({});
+    } catch (e) { setError(e instanceof Error ? e.message : "Error"); }
+    finally { setSaving(false); }
+  }
+
+  async function saveEdit(block: ApiLibraryBlock) {
+    setSaving(true); setError("");
+    try {
+      const content = buildBlockContent(block.blockType, blockForm);
+      const updated = await adminUpdateResourceBlock(resourceId, block.id, { content });
+      setBlocks(prev => prev.map(b => b.id === block.id ? updated : b));
+      setEditingBlockId(null);
+    } catch (e) { setError(e instanceof Error ? e.message : "Error"); }
+    finally { setSaving(false); }
+  }
+
+  async function deleteBlock(blockId: number) {
+    if (!window.confirm(ar ? "حذف هذه الكتلة؟" : "Delete this block?")) return;
+    await adminDeleteResourceBlock(resourceId, blockId).catch(() => {});
+    setBlocks(prev => prev.filter(b => b.id !== blockId));
+  }
+
+  async function moveBlock(blockId: number, dir: "up" | "down") {
+    const idx = blocks.findIndex(b => b.id === blockId);
+    if (idx < 0) return;
+    const swapIdx = dir === "up" ? idx - 1 : idx + 1;
+    if (swapIdx < 0 || swapIdx >= blocks.length) return;
+    const newBlocks = [...blocks];
+    const tmp = newBlocks[idx];
+    newBlocks[idx] = newBlocks[swapIdx];
+    newBlocks[swapIdx] = tmp;
+    setBlocks(newBlocks);
+    await Promise.all([
+      adminUpdateResourceBlock(resourceId, newBlocks[idx].id, { order: blocks[idx].order }),
+      adminUpdateResourceBlock(resourceId, newBlocks[swapIdx].id, { order: blocks[swapIdx].order }),
+    ]).catch(() => {});
+  }
+
+  function BlockFieldForm({ type }: { type: string }) {
+    const set = (k: string, v: string) => setBlockForm(prev => ({ ...prev, [k]: v }));
+    if (type === "text") return (
+      <textarea
+        value={blockForm.text ?? ""}
+        onChange={e => set("text", e.target.value)}
+        rows={3}
+        placeholder={ar ? "أدخل النص هنا…" : "Enter text here…"}
+        style={{ ...inputStyle, resize: "vertical" }}
+      />
+    );
+    if (type === "video") return (
+      <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+        <input value={blockForm.url ?? ""} onChange={e => set("url", e.target.value)} placeholder="https://youtube.com/watch?v=..." dir="ltr" style={inputStyle} />
+        <input value={blockForm.caption ?? ""} onChange={e => set("caption", e.target.value)} placeholder={ar ? "وصف اختياري…" : "Optional caption…"} style={inputStyle} />
+      </div>
+    );
+    if (type === "link") return (
+      <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+        <input value={blockForm.label ?? ""} onChange={e => set("label", e.target.value)} placeholder={ar ? "نص الرابط" : "Link label"} style={inputStyle} />
+        <input value={blockForm.url ?? ""} onChange={e => set("url", e.target.value)} placeholder="https://..." dir="ltr" style={inputStyle} />
+        <input value={blockForm.description ?? ""} onChange={e => set("description", e.target.value)} placeholder={ar ? "وصف اختياري…" : "Optional description…"} style={inputStyle} />
+      </div>
+    );
+    if (type === "divider") return (
+      <div style={{ fontSize: "0.72rem", color: "var(--k-fg-faint)", fontStyle: "italic" }}>
+        {ar ? "فاصل أفقي — لا توجد حقول" : "Horizontal divider — no fields needed"}
+      </div>
+    );
+    return null;
+  }
+
+  return (
+    <div style={{ background: "var(--k-bg-2)", border: "1px solid var(--k-divider)", borderRadius: "0.65rem", padding: "0.75rem 0.9rem", marginTop: "0.4rem", display: "flex", flexDirection: "column", gap: "0.6rem" }}>
+      <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-teal)", letterSpacing: "0.05em" }}>
+        {ar ? "الكتل" : "BLOCKS"}
+      </div>
+
+      {loading ? (
+        <div style={{ fontSize: "0.78rem", color: "var(--k-fg-faint)" }}>{ar ? "جاري التحميل…" : "Loading…"}</div>
+      ) : (
+        <>
+          {/* Block list */}
+          {blocks.length === 0 && !addingType && (
+            <div style={{ fontSize: "0.78rem", color: "var(--k-fg-faint)", fontStyle: "italic" }}>
+              {ar ? "لا توجد كتل — أضف أول كتلة" : "No blocks yet — add the first block"}
+            </div>
+          )}
+          {blocks.map((block, idx) => (
+            <div key={block.id}>
+              {editingBlockId === block.id ? (
+                <div style={{ background: "var(--k-bg)", border: "1px solid var(--k-teal-45)", borderRadius: "0.5rem", padding: "0.6rem 0.7rem", display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+                  <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-teal)" }}>
+                    {BLOCK_TYPE_ICONS[block.blockType]} {block.blockType}
+                  </div>
+                  <BlockFieldForm type={block.blockType} />
+                  {error && <div style={{ fontSize: "0.72rem", color: "var(--k-c-orange)", background: "var(--k-c-orange-bg)", borderRadius: "0.3rem", padding: "0.25rem 0.45rem", border: "1px solid var(--k-c-orange-border)" }}>{error}</div>}
+                  <div style={{ display: "flex", gap: "0.4rem" }}>
+                    <button onClick={() => saveEdit(block)} disabled={saving} style={{ ...btnL, padding: "0.3rem 0.8rem", background: "var(--k-teal)", color: "#fff", fontSize: "0.75rem", opacity: saving ? 0.7 : 1 }}>
+                      {saving ? (ar ? "حفظ…" : "Saving…") : (ar ? "حفظ" : "Save")}
+                    </button>
+                    <button onClick={() => setEditingBlockId(null)} style={{ ...btnL, padding: "0.3rem 0.7rem", background: "var(--k-bg-3)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.75rem" }}>
+                      {ar ? "إلغاء" : "Cancel"}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", padding: "0.35rem 0.55rem", background: "var(--k-bg)", border: "1px solid var(--k-border-weak)", borderRadius: "0.45rem" }}>
+                  <span style={{ fontSize: "0.9rem", flexShrink: 0 }}>{BLOCK_TYPE_ICONS[block.blockType]}</span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ fontSize: "0.72rem", fontWeight: 600, color: "var(--k-fg-60)" }}>{block.blockType}</span>
+                    {block.blockType === "text" && (
+                      <span style={{ fontSize: "0.68rem", color: "var(--k-fg-faint)", marginInlineStart: "0.4rem" }}>
+                        {String(block.content.text ?? "").slice(0, 50)}{String(block.content.text ?? "").length > 50 ? "…" : ""}
+                      </span>
+                    )}
+                    {(block.blockType === "video" || block.blockType === "link") && (
+                      <span style={{ fontSize: "0.68rem", color: "var(--k-fg-faint)", marginInlineStart: "0.4rem" }}>
+                        {String(block.content.url ?? "").slice(0, 40)}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ display: "flex", gap: "0.2rem", flexShrink: 0 }}>
+                    <button onClick={() => moveBlock(block.id, "up")} disabled={idx === 0} style={{ ...btnL, padding: "0.2rem 0.45rem", background: "var(--k-bg-3)", border: "1px solid var(--k-border)", color: "var(--k-fg-60)", fontSize: "0.72rem", opacity: idx === 0 ? 0.35 : 1 }}>↑</button>
+                    <button onClick={() => moveBlock(block.id, "down")} disabled={idx === blocks.length - 1} style={{ ...btnL, padding: "0.2rem 0.45rem", background: "var(--k-bg-3)", border: "1px solid var(--k-border)", color: "var(--k-fg-60)", fontSize: "0.72rem", opacity: idx === blocks.length - 1 ? 0.35 : 1 }}>↓</button>
+                    {block.blockType !== "divider" && (
+                      <button onClick={() => openEdit(block)} style={{ ...btnL, padding: "0.2rem 0.55rem", background: "var(--k-bg-3)", border: "1px solid var(--k-border)", color: "var(--k-fg-60)", fontSize: "0.68rem" }}>
+                        {ar ? "تعديل" : "Edit"}
+                      </button>
+                    )}
+                    <button onClick={() => deleteBlock(block.id)} style={{ ...btnL, padding: "0.2rem 0.45rem", background: "none", border: "1px solid var(--k-c-orange-border)", color: "var(--k-c-orange)", fontSize: "0.7rem" }}>✕</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ))}
+
+          {/* Add block form */}
+          {addingType && (
+            <div style={{ background: "var(--k-bg)", border: "1px solid var(--k-teal-45)", borderRadius: "0.5rem", padding: "0.6rem 0.7rem", display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+              <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--k-teal)" }}>
+                {ar ? "إضافة كتلة:" : "Add block:"} {BLOCK_TYPE_ICONS[addingType]} {addingType}
+              </div>
+              <BlockFieldForm type={addingType} />
+              {error && <div style={{ fontSize: "0.72rem", color: "var(--k-c-orange)", background: "var(--k-c-orange-bg)", borderRadius: "0.3rem", padding: "0.25rem 0.45rem", border: "1px solid var(--k-c-orange-border)" }}>{error}</div>}
+              <div style={{ display: "flex", gap: "0.4rem" }}>
+                <button onClick={saveNew} disabled={saving} style={{ ...btnL, padding: "0.3rem 0.8rem", background: "var(--k-teal)", color: "#fff", fontSize: "0.75rem", opacity: saving ? 0.7 : 1 }}>
+                  {saving ? (ar ? "إضافة…" : "Adding…") : (ar ? "إضافة" : "Add")}
+                </button>
+                <button onClick={() => { setAddingType(null); setBlockForm({}); }} style={{ ...btnL, padding: "0.3rem 0.7rem", background: "var(--k-bg-3)", border: "1px solid var(--k-border)", color: "var(--k-fg-muted)", fontSize: "0.75rem" }}>
+                  {ar ? "إلغاء" : "Cancel"}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Type picker */}
+          {showTypePicker ? (
+            <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+              {["text", "video", "link", "divider"].map(t => (
+                <button key={t} onClick={() => openAdd(t)} style={{ ...btnL, padding: "0.3rem 0.75rem", background: "var(--k-bg-3)", border: "1px solid var(--k-border)", color: "var(--k-fg-60)", fontSize: "0.75rem" }}>
+                  {BLOCK_TYPE_ICONS[t]} {t}
+                </button>
+              ))}
+              <button onClick={() => setShowTypePicker(false)} style={{ ...btnL, padding: "0.3rem 0.55rem", background: "none", border: "1px solid var(--k-border)", color: "var(--k-fg-faint)", fontSize: "0.75rem" }}>✕</button>
+            </div>
+          ) : !addingType && (
+            <button onClick={() => setShowTypePicker(true)} style={{ ...btnL, padding: "0.3rem 0.8rem", background: "var(--k-teal-18)", border: "1px solid var(--k-teal-45)", color: "var(--k-teal)", fontSize: "0.75rem", alignSelf: "flex-start" }}>
+              + {ar ? "إضافة كتلة" : "Add Block"}
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 function LibraryManagementSection() {
   const { lang } = useLanguage();
   const ar = lang === "ar";
@@ -2212,6 +2460,8 @@ function LibraryManagementSection() {
   const [secIsGeneral, setSecIsGeneral] = useState(false);
   const [secSaving, setSecSaving] = useState(false);
   const [secError, setSecError] = useState("");
+
+  const [expandedBlocksResourceId, setExpandedBlocksResourceId] = useState<number | null>(null);
 
   const [addResourceSectionId, setAddResourceSectionId] = useState<number | null>(null);
   const [editingResource, setEditingResource] = useState<ApiLibraryResource | null>(null);
@@ -2484,11 +2734,19 @@ function LibraryManagementSection() {
                                 ))}
                               </div>
                             )}
+                            <button
+                              onClick={() => setExpandedBlocksResourceId(expandedBlocksResourceId === r.id ? null : r.id)}
+                              style={{ ...btnL, padding: "0.25rem 0.6rem", background: expandedBlocksResourceId === r.id ? "var(--k-teal-18)" : "var(--k-bg-3)", border: `1px solid ${expandedBlocksResourceId === r.id ? "var(--k-teal-45)" : "var(--k-border)"}`, color: expandedBlocksResourceId === r.id ? "var(--k-teal)" : "var(--k-fg-60)", fontSize: "0.72rem" }}>
+                              {ar ? "الكتل" : "Blocks"}
+                            </button>
                             <button onClick={() => openEditResource(r)} style={{ ...btnL, padding: "0.25rem 0.6rem", background: "var(--k-bg-3)", border: "1px solid var(--k-border)", color: "var(--k-fg-60)", fontSize: "0.72rem" }}>
                               {ar ? "تعديل" : "Edit"}
                             </button>
                             <button onClick={() => deleteResource(sec.id, r.id)} style={{ ...btnL, padding: "0.25rem 0.5rem", background: "none", border: "1px solid var(--k-c-orange-border)", color: "var(--k-c-orange)", fontSize: "0.72rem" }}>✕</button>
                           </div>
+                        )}
+                        {expandedBlocksResourceId === r.id && !isEditingThis && (
+                          <BlockEditor resourceId={r.id} ar={ar} inputStyle={inputStyle} btnL={btnL} />
                         )}
                       </Fragment>
                     );
