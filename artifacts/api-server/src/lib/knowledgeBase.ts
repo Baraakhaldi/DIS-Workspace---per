@@ -8,8 +8,7 @@ This is the official platform for KFUPM's Student Initiative Department (SID). I
 - **Students**: can register, submit initiatives, and (if accepted) manage their initiative dashboard.
 - **Initiative Leaders**: have access to their initiative dashboard to manage team, finance, timeline, and tracks.
 - **Finance Leads**: can manage financial entries for their initiative.
-- **Admins / Super Admins**: oversee all submissions, evaluations, dashboards, and platform data.
-- **Evaluators**: review and score submitted initiatives.
+- **Admins**: review and score submissions, and oversee dashboards and platform data.
 
 ---
 
