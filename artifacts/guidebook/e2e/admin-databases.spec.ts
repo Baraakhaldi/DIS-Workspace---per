@@ -1,7 +1,11 @@
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
 
-const ADMIN_EMAIL = "admin@kfupm.edu.sa";
-const ADMIN_PASSWORD = "admin123456";
+const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL ?? "";
+const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? "";
+const USER_EMAIL = process.env.E2E_USER_EMAIL ?? "";
+const USER_PASSWORD = process.env.E2E_USER_PASSWORD ?? "";
+
+if (!ADMIN_EMAIL || !ADMIN_PASSWORD) throw new Error("Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD.");
 
 async function loginAdminViaApi(request: APIRequestContext): Promise<string> {
   const res = await request.post("/api/admin/auth", {
@@ -18,7 +22,7 @@ async function seedAdminSession(page: Page, token: string): Promise<void> {
     ({ token, email }) => {
       window.localStorage.setItem("k_admin_auth", "true");
       window.localStorage.setItem("k_admin_token", token);
-      window.localStorage.setItem("k_admin_role", "super_admin");
+      window.localStorage.setItem("k_admin_role", "admin");
       window.localStorage.setItem("k_admin_name", email);
     },
     { token, email: ADMIN_EMAIL },
@@ -165,15 +169,19 @@ test.describe("Admin Databases page", () => {
     }
   });
 
-  test("evaluator role cannot read /api/admin/databases (403)", async ({ request }) => {
-    const login = await request.post("/api/admin/auth", {
-      data: { username: "eval@kfupm.edu.sa", password: "eval123456" },
+  test("a normal user cannot sign in as admin or read /api/admin/databases", async ({ request }) => {
+    test.skip(!USER_EMAIL || !USER_PASSWORD, "E2E_USER_EMAIL and E2E_USER_PASSWORD not set");
+    const adminLogin = await request.post("/api/admin/auth", {
+      data: { username: USER_EMAIL, password: USER_PASSWORD },
     });
-    if (!login.ok()) test.skip(true, "evaluator account not provisioned in this environment");
+    expect(adminLogin.ok()).toBeFalsy();
+
+    const login = await request.post("/api/auth/user", {
+      data: { email: USER_EMAIL, password: USER_PASSWORD },
+    });
+    expect(login.ok()).toBeTruthy();
     const { token } = (await login.json()) as { token: string };
-    const blocked = await request.get("/api/admin/databases", {
-      headers: { "x-admin-token": token },
-    });
-    expect(blocked.status()).toBe(403);
+    const blocked = await request.get("/api/admin/databases", { headers: { "x-admin-token": token } });
+    expect(blocked.status()).toBe(401);
   });
 });

@@ -35,6 +35,8 @@ export default function AdminLoginPage() {
       const msg = err instanceof Error ? err.message : "";
       if (msg.toLowerCase().includes("insufficient role") || msg.toLowerCase().includes("forbidden")) {
         setError(t("adminLogin.error.forbidden"));
+      } else if (msg === "too_many_attempts") {
+        setError(t("login.error.tooMany"));
       } else {
         setError(t("adminLogin.error.invalid"));
       }
@@ -171,12 +173,6 @@ export default function AdminLoginPage() {
             {loading ? t("adminLogin.loading") : t("adminLogin.submit")}
           </button>
         </form>
-
-        <div style={{ padding: "0.75rem 1rem", background: "var(--k-bg)", border: "1px solid var(--k-divider)", borderRadius: "0.65rem", fontSize: "0.78rem", color: "var(--k-fg-faint)", lineHeight: 1.7 }}>
-          <div style={{ fontWeight: 700, color: "var(--k-fg-60)", marginBottom: "0.25rem" }}>{t("adminLogin.testAccounts")}</div>
-          <div>{t("adminLogin.generalAdmin")} <span style={{ direction: "ltr", display: "inline-block" }}>admin@kfupm.edu.sa</span></div>
-
-        </div>
       </div>
     </div>
   );

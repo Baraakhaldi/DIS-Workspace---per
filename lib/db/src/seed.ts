@@ -2,57 +2,60 @@ import { db, usersTable, initiativesTable, evaluationsTable } from "./index";
 import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 
+/**
+ * Sample data for local development. All people and numbers here are made up.
+ * Every sample account gets the password in SEED_PASSWORD.
+ */
 async function seed() {
+  if (process.env.NODE_ENV === "production") throw new Error("The seed is for local development only.");
+  const seedPassword = process.env.SEED_PASSWORD;
+  if (!seedPassword) throw new Error("Set SEED_PASSWORD to choose the password of the sample accounts.");
+
   console.log("Starting seed...");
 
   const adminAccounts = [
     {
-      email: "buraq@kfupm.edu.sa",
-      firstName: "بُراق",
-      lastName: "الخلود",
+      email: "admin1@example.test",
+      firstName: "مدير",
+      lastName: "تجريبي",
       phone: "0501234567",
-      password: "Abokhloud1122@#",
-      role: "super_admin" as const,
-      studentId: null,
-      major: null,
-    },
-    {
-      email: "admin@kfupm.edu.sa",
-      firstName: "المدير",
-      lastName: "العام",
-      phone: "0502345678",
-      password: "admin123456",
       role: "admin" as const,
       studentId: null,
       major: null,
     },
     {
-      email: "evaluator_test@kfupm.edu.sa",
+      email: "admin2@example.test",
+      firstName: "المدير",
+      lastName: "العام",
+      phone: "0502345678",
+      role: "admin" as const,
+      studentId: null,
+      major: null,
+    },
+    {
+      email: "user1@example.test",
       firstName: "مقيّم",
       lastName: "تجريبي",
       phone: "0503456789",
-      password: "evaluator123",
-      role: "evaluator" as const,
+      role: "user" as const,
       studentId: "202012345",
       major: "Computer Science",
     },
     {
-      email: "evaluator2@kfupm.edu.sa",
+      email: "user2@example.test",
       firstName: "عمر",
       lastName: "الشمري",
       phone: "0504567890",
-      password: "evaluator123",
-      role: "evaluator" as const,
+      role: "user" as const,
       studentId: "202012346",
       major: "Engineering",
     },
     {
-      email: "evaluator3@kfupm.edu.sa",
+      email: "user3@example.test",
       firstName: "سارة",
       lastName: "القحطاني",
       phone: "0505678901",
-      password: "evaluator123",
-      role: "evaluator" as const,
+      role: "user" as const,
       studentId: "202012347",
       major: "Business",
     },
@@ -60,7 +63,7 @@ async function seed() {
 
   const createdAdmins: { id: number; email: string }[] = [];
   for (const acc of adminAccounts) {
-    const hashedPassword = await bcrypt.hash(acc.password, 12);
+    const hashedPassword = await bcrypt.hash(seedPassword, 12);
     const existing = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.email, acc.email));
     if (existing.length > 0) {
       await db.update(usersTable).set({ role: acc.role, password: hashedPassword }).where(eq(usersTable.email, acc.email));
@@ -180,10 +183,7 @@ async function seed() {
   }
 
   console.log(`Seed complete! Created ${insertedInitiatives.length} initiatives, ${evalCount} evaluations`);
-  console.log("\nAdmin accounts:");
-  console.log("  Super Admin: buraq@kfupm.edu.sa / Abokhloud1122@#");
-  console.log("  Admin: admin@kfupm.edu.sa / admin123456");
-  console.log("  Evaluator (test): evaluator_test@kfupm.edu.sa / evaluator123");
+  console.log("Sample accounts: admin1, admin2, user1, user2, user3 @example.test (password: SEED_PASSWORD)");
 }
 
 seed().then(() => {
