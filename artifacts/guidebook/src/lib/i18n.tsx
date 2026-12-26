@@ -539,9 +539,8 @@ const translations: Dict = {
   "adminLogin.submit":        { ar: "دخول",                 en: "Sign In" },
   "adminLogin.loading":       { ar: "جارٍ التحقق…",         en: "Verifying…" },
   "adminLogin.error.forbidden": { ar: "ليس لديك صلاحية الوصول للوحة الإدارة.", en: "You don't have permission to access the admin panel." },
+  "login.error.tooMany":      { ar: "محاولات كثيرة. انتظر 15 دقيقة ثم حاول مرة أخرى.", en: "Too many attempts. Wait 15 minutes and try again." },
   "adminLogin.error.invalid": { ar: "البريد الإلكتروني أو كلمة المرور غير صحيحة.", en: "Invalid email or password." },
-  "adminLogin.testAccounts":  { ar: "حسابات الاختبار",      en: "Test Accounts" },
-  "adminLogin.generalAdmin":  { ar: "المدير العام:",        en: "General Admin:" },
   "adminLogin.evaluator":     { ar: "مقيّم تجريبي:",        en: "Test Evaluator:" },
 
   // ── Admin Dashboard ──────────────────────────────────────────────────────

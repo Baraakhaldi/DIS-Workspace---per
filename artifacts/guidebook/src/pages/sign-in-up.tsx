@@ -118,8 +118,9 @@ export default function SignInPage() {
       localStorage.setItem(USER_KEY, JSON.stringify(session));
       dispatchAuthChange();
       setLocation(returnTo);
-    } catch {
-      setError(t("signIn.error.invalid"));
+    } catch (err) {
+      const tooMany = err instanceof Error && err.message === "too_many_attempts";
+      setError(t(tooMany ? "login.error.tooMany" : "signIn.error.invalid"));
       setLoading(false);
     }
   }
