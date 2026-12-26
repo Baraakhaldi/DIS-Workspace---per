@@ -14,7 +14,7 @@ pnpm workspace monorepo using TypeScript. Student Initiative Department interact
 - **Database**: PostgreSQL + Drizzle ORM
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
 - **API codegen**: Orval (from OpenAPI spec)
-- **External**: Airtable (live two-way Finance Tracker mirror via REST). Target table is **`Initiative Finance Tracker`** (override via `AIRTABLE_FINANCE_TABLE` env var). Each finance row is mirrored with `Entry ID`, `Dashboard ID`, `Initiative Name` (resolved server-side from the dashboard's parent initiative), `Item`, `Category`, `Quantity`, `Cost`, `Total`, `Payment Type`, `Payment Status`, `Paid From`, `IBAN`, `Recipient Name`, `Responsible Person`, `Attachment URL`, `Approval Status`, `Created At`, `Updated At`. **Per-initiative views are NOT created programmatically** — Airtable's public API rejects view creation requests (422 on every payload variant tested). Instead, admins set up the `Initiative Finance Tracker` table to **Group by `Initiative Name`** once in the Airtable UI; every accepted initiative then automatically appears as its own collapsible block as soon as its first finance row is added. A one-time migration script lives at `artifacts/api-server/src/scripts/migrate-finance-airtable.ts` for re-pushing all DB rows into a fresh table.
+- **External**: Airtable (one-way copy of finance rows, from the site to Airtable). Target table is **`Initiative Finance Tracker`** (override via `AIRTABLE_FINANCE_TABLE` env var). Each finance row is mirrored with `Entry ID`, `Dashboard ID`, `Initiative Name` (resolved server-side from the dashboard's parent initiative), `Item`, `Category`, `Quantity`, `Cost`, `Total`, `Payment Type`, `Payment Status`, `Paid From`, `IBAN`, `Recipient Name`, `Responsible Person`, `Attachment URL`, `Approval Status`, `Created At`, `Updated At`. **Per-initiative views are NOT created programmatically** — Airtable's public API rejects view creation requests (422 on every payload variant tested). Instead, admins set up the `Initiative Finance Tracker` table to **Group by `Initiative Name`** once in the Airtable UI; every accepted initiative then automatically appears as its own collapsible block as soon as its first finance row is added. A one-time migration script lives at `artifacts/api-server/src/scripts/migrate-finance-airtable.ts` for re-pushing all DB rows into a fresh table.
 - **Build**: esbuild (CJS bundle)
 - **Frontend**: React + Vite + Tailwind CSS + Framer Motion + Three.js + GSAP
 
@@ -23,7 +23,7 @@ pnpm workspace monorepo using TypeScript. Student Initiative Department interact
 ### `artifacts/guidebook` — Interactive Guidebook (`@workspace/guidebook`)
 - **Preview**: `/` (port 23908 in dev)
 - **Stack**: React 19 + Vite 7 + Tailwind CSS v4 + Wouter routing + Three.js + GSAP
-- **Pages**: Home, Guidebook, Story, News, Apply, Submit, Regulations, Sign In/Up, Admin Dashboard, Initiative Leader, Budget Setup, Initiative Dashboard (Overview, Tracks, Timeline, Finance, Team, Logs), Admin Initiative Listing, Admin Initiative Detail
+- **Pages**: Home, Story, News, Apply, Submit, Regulations, Sign In/Up, Admin Dashboard, Initiative Leader, Initiative Dashboard (Overview, Tracks, Timeline, Finance, Team, Logs), Admin Initiative Listing, Admin Initiative Detail
 - **Features**: Bilingual Arabic/English (RTL/LTR), dark/light theme, custom cursor, WebGL hero, animated intro, scroll story
 
 ### `artifacts/api-server` — API Server (`@workspace/api-server`)
@@ -35,14 +35,13 @@ pnpm workspace monorepo using TypeScript. Student Initiative Department interact
   - `POST /api/initiatives` — submit a new initiative (DB)
   - `PATCH /api/admin/initiatives/:id` — update initiative (admin only)
   - `POST /api/users` — register a user (DB)
-  - `GET /api/users/by-email` — lookup user by email (DB)
-  - `GET /api/admin/users` — list all users (admin/super_admin only)
-  - `PATCH /api/admin/users/:id` — update user (admin/super_admin only)
-  - `DELETE /api/admin/users/:id` — delete user (admin/super_admin only)
+  - `GET /api/admin/users` — list all users (admin only)
+  - `PATCH /api/admin/users/:id` — update user (admin only)
+  - `DELETE /api/admin/users/:id` — delete user (admin only)
   - `POST /api/admin/auth` — admin login (returns {token, role, firstName})
   - `DELETE /api/admin/auth` — admin logout
-  - `POST /api/evaluations` — submit/update an evaluation score (evaluator/admin)
-  - `GET /api/evaluations/:initiativeId` — get evaluations (role-filtered)
+  - `POST /api/evaluations` — submit/update an evaluation score (admin)
+  - `GET /api/evaluations/:initiativeId` — get evaluations
   - `GET /api/admin/stats` — dashboard stats (counts by status, evaluators, coverage)
   - `GET /api/initiative-dashboard/:dashboardId` — get dashboard details (user auth)
   - `POST /api/initiative-dashboard` — create initiative dashboard (user auth)
@@ -55,29 +54,29 @@ pnpm workspace monorepo using TypeScript. Student Initiative Department interact
   - `PATCH /api/initiative-dashboard/:dashboardId/team/positions/:positionId` — update/assign position (user auth)
   - `DELETE /api/initiative-dashboard/:dashboardId/team/positions/:positionId` — delete position (user auth)
   - `GET /api/initiative-dashboard/:dashboardId/logs` — get activity logs, filterable by category (user auth)
-  - `GET /api/admin/initiative-dashboards` — list all initiative dashboards (admin/super_admin)
-  - `GET /api/admin/initiative-dashboards/by-slug/:slug` — get dashboard by slug with admin detail (admin/super_admin)
-  - `PATCH /api/admin/initiative-dashboards/:id/status` — update dashboard status (admin/super_admin, writes audit log)
-  - `PATCH /api/admin/initiative-dashboards/:id/notes` — save admin notes (admin/super_admin, writes audit log)
-  - `PATCH /api/admin/initiative-dashboards/:id/lock` — toggle dashboard lock (admin/super_admin, writes audit log)
-  - `PATCH /api/admin/initiative-dashboards/:id/reviewed` — mark as reviewed (admin/super_admin, writes audit log)
-  - `PATCH /api/admin/initiative-dashboards/:id/finance-approve` — approve finance (admin/super_admin, writes audit log)
-  - `PATCH /api/admin/initiative-dashboards/:id/finance-reject` — reject finance (admin/super_admin, writes audit log)
-  - `POST /api/admin/initiative-dashboards/:id/finance` — admin creates official budget item (admin/super_admin, writes audit log)
+  - `GET /api/admin/initiative-dashboards` — list all initiative dashboards (admin)
+  - `GET /api/admin/initiative-dashboards/by-slug/:slug` — get dashboard by slug with admin detail (admin)
+  - `PATCH /api/admin/initiative-dashboards/:id/status` — update dashboard status (admin, writes audit log)
+  - `PATCH /api/admin/initiative-dashboards/:id/notes` — save admin notes (admin, writes audit log)
+  - `PATCH /api/admin/initiative-dashboards/:id/lock` — toggle dashboard lock (admin, writes audit log)
+  - `PATCH /api/admin/initiative-dashboards/:id/reviewed` — mark as reviewed (admin, writes audit log)
+  - `PATCH /api/admin/initiative-dashboards/:id/finance-approve` — approve finance (admin, writes audit log)
+  - `PATCH /api/admin/initiative-dashboards/:id/finance-reject` — reject finance (admin, writes audit log)
+  - `POST /api/admin/initiative-dashboards/:id/finance` — admin creates official budget item (admin, writes audit log)
 
 ## Initiative Dashboard `/dashboard/[slug]`
 - All sections are DB-backed; no placeholder/seed data on dashboard setup. Empty states are first-class.
-- Admin tab (visible only to admin/super_admin) consolidates: status control (مقبولة/قيد المراجعة/مرفوضة), edit lock toggle, mark-reviewed, master supervision note, pending-finance approve/reject queue, official budget item add (admin-only endpoint), official alerts, official resources, and audit log viewer. All actions persist to DB and reflect in matching normal sections.
+- Admin tab (visible only to admin) consolidates: status control (مقبولة/قيد المراجعة/مرفوضة), edit lock toggle, mark-reviewed, master supervision note, pending-finance approve/reject queue, official budget item add (admin-only endpoint), official alerts, official resources, and audit log viewer. All actions persist to DB and reflect in matching normal sections.
 
-## Admin Roles
-- `super_admin` — full access
-- `admin` — full access except cannot promote others to super_admin (same UI access)
-- `evaluator` — can only view submissions and submit evaluations; cannot see other evaluators' scores
-- `user` — no admin access
+## Roles
+- `admin`: full access
+- `user`: their own account, their own initiative, and dashboards they are a member of
+- Inside a dashboard, access also depends on the member's team role
 
 ## Database Schema
+The source of truth is `lib/db/src/schema/`. Read field names there, not from notes.
 
-### `users` table
+## `users` table
 Fields: id, first_name, last_name, email, phone, position, password, role (super_admin/admin/evaluator/user), gender, avatar_url, student_id, graduation_year, major, hours_term_261, hours_term_262, created_at
 
 ### `initiatives` table
@@ -95,10 +94,8 @@ Fields: id, dashboard_id, title, title_en, layer (1=Leadership/2=Leads/3=Members
 ### `initiative_audit_logs` table
 Fields: id, dashboard_id, actor_admin_id, actor_user_id, action, details (JSONB), created_at
 
-## Admin Test Accounts
-- Super Admin: `removed@example.test` / `[removed]`
-- Admin: `removed@example.test` / `[removed]`
-- Evaluator: `removed@example.test` / `[removed]`
+## Admin account
+- No password is stored in the code. The first admin is created from `ADMIN_EMAIL` and `ADMIN_PASSWORD` (see `.env.example`). Existing accounts are never changed by a deploy.
 
 ## Key Commands
 
@@ -113,6 +110,6 @@ Fields: id, dashboard_id, actor_admin_id, actor_user_id, action, details (JSONB)
 
 - URL: `/admin`
 - Login with email (not username)
-- See Admin Test Accounts section above for credentials
+- The account comes from `ADMIN_EMAIL` / `ADMIN_PASSWORD`
 
 See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
