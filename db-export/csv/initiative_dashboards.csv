@@ -1,6 +1,0 @@
-id,initiative_id,slug,type,tracks,setup_complete,created_at,admin_notes,editing_locked,reviewed_at,reviewed_by_admin_id,admin_rejected,admin_rejection_reason,event_lifecycle,finance_sheet_url
-1,19,mbadrh-mqbwlh-19,conference,"[""marketing"",""tech"",""event_design"",""logistics""]",t,2026-04-30 11:35:56.096861,حيهم,f,2026-05-02T20:55:31.594Z,5,f,,before_event,
-4,25,sdsd-25,conference,"[""marketing"",""operations"",""event_design"",""logistics"",""sponsorship"",""finance""]",t,2026-05-03 07:44:19.730597,"",f,2026-05-05T18:10:23.889Z,5,f,,before_event,
-3,24,hellooooo-24,campaign,"[""ticketing"",""sponsorship"",""other"",""event_design"",""operations""]",t,2026-05-02 20:53:23.491639,"",f,2026-05-04T14:53:04.546Z,5,f,,before_event,https://docs.google.com/spreadsheets/d/1l2DS-Zjfgclli-SD8D1E7V8GOFcRB-Aa-EYqcJlDMh8/edit?usp=sharing
-5,26,baraa-26,forum,"[""finance"",""logistics"",""operations"",""marketing""]",t,2026-05-06 19:03:41.87558,sadsd,f,2026-05-06T19:14:25.652Z,5,f,,before_event,
-6,52,read-the-arabic-one-52,"",[],f,2026-05-19 16:06:21.603324,"",f,,,f,,before_event,

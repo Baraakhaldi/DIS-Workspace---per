@@ -1,6 +1,0 @@
-id,dashboard_id,name,name_en,start_date,end_date,status,track_key,order,is_placeholder,created_at,description
-1,1,التخطيط,Planning,2025-02-01,2025-02-28,completed,,1,t,2026-04-30 11:36:19.264408,""
-3,1,التنفيذ,Execution,2025-04-01,2025-04-30,upcoming,,3,t,2026-04-30 11:36:19.285093,""
-4,1,ما بعد الفعالية,Post-Event,2025-05-01,2025-05-15,upcoming,,4,t,2026-04-30 11:36:19.295026,""
-2,1,التحضير,Preparation,2025-03-01,2025-03-31,active,,2,t,2026-04-30 11:36:19.274934,""
-9,4,test,test1,2027-02-04,2028-03-05,upcoming,media,1,f,2026-05-05 21:17:15.27037,asasa
