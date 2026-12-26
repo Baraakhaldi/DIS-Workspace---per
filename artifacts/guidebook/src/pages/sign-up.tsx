@@ -1,8 +1,9 @@
 import { useState, useRef } from "react";
 import { useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import { registerUser, checkEmail, checkPhone, checkStudentId, loginUser, uploadAvatarFile } from "@/lib/api";
+import { registerUser, checkEmail, checkPhone, checkStudentId, loginUser, uploadAvatarFile, updateUserSelf } from "@/lib/api";
 import { type UserSession, dispatchAuthChange } from "@/pages/sign-in-up";
+import { useToast } from "@/hooks/use-toast";
 import { useTheme } from "@/lib/theme-context";
 import { useLanguage } from "@/lib/i18n";
 
@@ -43,6 +44,7 @@ function isValidEmail(email: string): boolean {
 }
 
 export default function SignUpPage() {
+  const { toast } = useToast();
   const { isDark } = useTheme();
   const { t, lang, dir } = useLanguage();
   const [, setLocation] = useLocation();
@@ -255,17 +257,6 @@ export default function SignUpPage() {
     setLoading(true);
     setError("");
     try {
-      let resolvedAvatarUrl: string | undefined;
-      if (avatarFile) {
-        try {
-          resolvedAvatarUrl = await uploadAvatarFile(avatarFile);
-        } catch {
-          setError(t("signup.errAvatarUpload"));
-          setLoading(false);
-          return;
-        }
-      }
-
       const categoryRoleMap: Record<string, string> = {
         petroleum: "بتروي",
         visitor: "زائر",
@@ -280,7 +271,6 @@ export default function SignUpPage() {
         password,
         role: category ? (categoryRoleMap[category] ?? category) : undefined,
         gender: gender || undefined,
-        avatarUrl: resolvedAvatarUrl,
         studentId: studentId.trim() || undefined,
         graduationYear: gradYear || undefined,
         major: major || undefined,
@@ -308,6 +298,17 @@ export default function SignUpPage() {
         avatarUrl: loginAvatarUrl ?? user.avatarUrl ?? null,
       };
       localStorage.setItem(USER_KEY, JSON.stringify(session));
+      // Uploading needs a login, so the picture is added once the account exists.
+      // If it fails the account still stands; it can be added from the profile page.
+      if (avatarFile && token) {
+        try {
+          const avatarUrl = await uploadAvatarFile(avatarFile);
+          await updateUserSelf(user.id, { avatarUrl });
+          localStorage.setItem(USER_KEY, JSON.stringify({ ...session, avatarUrl }));
+        } catch {
+          toast({ title: t("signup.errAvatarUpload"), description: "", variant: "destructive" });
+        }
+      }
       dispatchAuthChange();
       setLocation(returnTo);
     } catch (err) {

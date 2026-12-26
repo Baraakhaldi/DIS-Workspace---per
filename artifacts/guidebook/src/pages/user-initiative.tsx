@@ -2,7 +2,7 @@ import React, { useState, useRef } from "react";
 import { useLocation } from "wouter";
 import { Navbar } from "@/components/Navbar";
 import { useUserInitiativeContext } from "@/contexts/UserInitiativeContext";
-import { userUpdateInitiative, SessionExpiredError } from "@/lib/api";
+import { userUpdateInitiative, SessionExpiredError, getAuthHeaders } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { useUpload } from "@workspace/object-storage-web";
 
@@ -218,7 +218,7 @@ export default function UserInitiativePage() {
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [q8Error, setQ8Error] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { uploadFile: uploadEditFile } = useUpload();
+  const { uploadFile: uploadEditFile } = useUpload({ getHeaders: getAuthHeaders });
 
   const pal = initiative
     ? (STATUS_PAL[initiative.status] ?? { c: "var(--k-fg-muted)", bg: "var(--k-bg-2)", b: "var(--k-divider)" })

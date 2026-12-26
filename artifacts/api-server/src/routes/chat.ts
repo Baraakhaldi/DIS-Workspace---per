@@ -12,6 +12,7 @@ import {
 import { buildSystemPrompt } from "../lib/knowledgeBase";
 import { lookupUserSession } from "./users";
 import { lookupAdminSession } from "./adminAuth";
+import { canUserReadDashboard } from "../lib/dashboardAccess";
 
 if (!process.env.MINIMAX_API_KEY) {
   throw new Error("MINIMAX_API_KEY is not set. Add it to Replit Secrets.");
@@ -42,7 +43,12 @@ function getChatIdentity(req: Request): { userId: number } | null {
   return null;
 }
 
-async function buildDashboardContext(slug: string, userId: number): Promise<string | undefined> {
+function hasAdminSession(req: Request): boolean {
+  return !!lookupAdminSession(req.headers["x-admin-token"]);
+}
+
+/** Live dashboard data for the chatbot, or undefined if this person may not see the dashboard. */
+async function buildDashboardContext(slug: string, userId: number, isAdmin: boolean): Promise<string | undefined> {
   try {
     const [dashboard] = await db
       .select()
@@ -52,6 +58,7 @@ async function buildDashboardContext(slug: string, userId: number): Promise<stri
       .limit(1);
 
     if (!dashboard) return undefined;
+    if (!isAdmin && !(await canUserReadDashboard(dashboard.initiative_dashboards.id, userId))) return undefined;
 
     const positions = await db
       .select()
@@ -84,8 +91,7 @@ async function buildDashboardContext(slug: string, userId: number): Promise<stri
 Description: ${init.description ?? "N/A"}
 Status: ${dashboardStatus}
 Finance Rejected: ${d.adminRejected ? "Yes" : "No"}
-Dashboard Locked: ${d.editingLocked ? "Yes" : "No"}
-Admin Notes: ${d.adminNotes ?? "None"}
+Dashboard Locked: ${d.editingLocked ? "Yes" : "No"}${isAdmin ? `\nAdmin Notes: ${d.adminNotes || "None"}` : ""}
 
 Team Positions (${positions.length}):
 ${teamSummary || "  No positions set up yet"}
@@ -249,7 +255,7 @@ router.post("/chat/conversations/:id/messages", async (req: Request, res: Respon
   }
 
   const dashboardContext = conv.dashboardSlug
-    ? await buildDashboardContext(conv.dashboardSlug, identity.userId)
+    ? await buildDashboardContext(conv.dashboardSlug, identity.userId, hasAdminSession(req))
     : undefined;
 
   const systemPrompt = buildSystemPrompt(lang, dashboardContext);

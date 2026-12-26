@@ -11,6 +11,7 @@ import {
   approveFinanceEntry,
   rejectFinanceEntry,
   getAdminToken,
+  getAuthHeaders, resolveFileUrl,
 } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { useUpload } from "@workspace/object-storage-web";
@@ -169,6 +170,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
   const isAdmin = !!getAdminToken();
 
   const { uploadFile, isUploading } = useUpload({
+    getHeaders: getAuthHeaders,
     onError: (err) => setFormError(err.message),
   });
 
@@ -1179,7 +1181,7 @@ export default function FinanceSection({ dashboard, userRole }: FinanceProps) {
                     <input type="file" onChange={handleAttachmentSelect} disabled={isUploading} style={{ flex: "1 1 220px", fontSize: "0.82rem" }} />
                     {isUploading && <span style={{ fontSize: "0.78rem", color: "var(--k-fg-muted)" }}>{ar ? "جاري الرفع…" : "Uploading…"}</span>}
                     {form.attachmentUrl && !isUploading && (
-                      <a href={form.attachmentUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: "0.78rem", color: "var(--k-teal)" }}>
+                      <a href={resolveFileUrl(form.attachmentUrl)} target="_blank" rel="noopener noreferrer" style={{ fontSize: "0.78rem", color: "var(--k-teal)" }}>
                         {ar ? "عرض الملف الحالي" : "View current file"}
                       </a>
                     )}
