@@ -1,8 +1,9 @@
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
-import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
+import { ADMIN_FILE_COOKIE, SessionStore, clearFileCookie, setFileCookie } from "../lib/sessions";
+import { clearLoginFailures, isLoginBlocked, recordLoginFailure } from "../lib/loginLimit";
 
 const router: IRouter = Router();
 
@@ -23,11 +24,7 @@ declare global {
   }
 }
 
-const sessions = new Map<string, AdminSession>();
-
-function generateToken(): string {
-  return crypto.randomBytes(32).toString("hex");
-}
+const sessions = new SessionStore<AdminSession>(12 * 60 * 60 * 1000);
 
 const ALLOWED_ROLES: AdminRole[] = ["admin"];
 
@@ -68,7 +65,6 @@ export function requireRole(...roles: AdminRole[]) {
 }
 
 export function lookupAdminSession(token: unknown): AdminSession | undefined {
-  if (typeof token !== "string") return undefined;
   return sessions.get(token);
 }
 
@@ -78,6 +74,7 @@ router.post("/admin/auth", async (req, res) => {
     res.status(400).json({ error: "username and password required" });
     return;
   }
+  if (isLoginBlocked(req, res, username)) return;
 
   try {
     const rows = await db
@@ -89,16 +86,19 @@ router.post("/admin/auth", async (req, res) => {
     const user = rows[0];
 
     if (!user) {
+      recordLoginFailure(req, username);
       res.status(401).json({ error: "Invalid credentials" });
       return;
     }
 
     if (!user.password) {
+      recordLoginFailure(req, username);
       res.status(401).json({ error: "Invalid credentials" });
       return;
     }
     const passwordMatch = await bcrypt.compare(password, user.password);
     if (!passwordMatch) {
+      recordLoginFailure(req, username);
       res.status(401).json({ error: "Invalid credentials" });
       return;
     }
@@ -109,14 +109,15 @@ router.post("/admin/auth", async (req, res) => {
       return;
     }
 
-    const token = generateToken();
+    clearLoginFailures(req, username);
     const session: AdminSession = {
       userId: user.id,
       email: user.email,
       firstName: user.firstName,
       role,
     };
-    sessions.set(token, session);
+    const token = sessions.create(session);
+    setFileCookie(req, res, ADMIN_FILE_COOKIE, token, sessions.ttlMs);
 
     res.json({ token, role, firstName: user.firstName, userId: user.id });
   } catch (e) {
@@ -126,10 +127,8 @@ router.post("/admin/auth", async (req, res) => {
 });
 
 router.delete("/admin/auth", (req, res) => {
-  const token = req.headers["x-admin-token"];
-  if (typeof token === "string") {
-    sessions.delete(token);
-  }
+  sessions.delete(req.headers["x-admin-token"]);
+  clearFileCookie(req, res, ADMIN_FILE_COOKIE);
   res.json({ ok: true });
 });
 

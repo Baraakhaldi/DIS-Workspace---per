@@ -58,7 +58,8 @@ function makeSlug(name: string, id: number): string {
   return `${result}-${id}`;
 }
 
-function dashboardRow(d: typeof initiativeDashboardsTable.$inferSelect) {
+// Admin notes are private to admins, so they are only included when asked for.
+function dashboardRow(d: typeof initiativeDashboardsTable.$inferSelect, forAdmin = false) {
   return {
     id: d.id,
     initiativeId: d.initiativeId,
@@ -69,7 +70,7 @@ function dashboardRow(d: typeof initiativeDashboardsTable.$inferSelect) {
     })(),
     setupComplete: d.setupComplete,
     editingLocked: d.editingLocked ?? false,
-    adminNotes: d.adminNotes ?? "",
+    adminNotes: forAdmin ? d.adminNotes ?? "" : "",
     reviewedAt: d.reviewedAt ?? null,
     eventLifecycle: d.eventLifecycle ?? "before_event",
     financeSheetUrl: d.financeSheetUrl ?? null,
@@ -194,169 +195,6 @@ async function assertNotLocked(dashboardId: number, res: Response): Promise<bool
   return true;
 }
 
-async function _unusedSeedPlaceholderData_REMOVED(dashboardId: number) {
-  const existingPhases = await db.select({ id: initiativePhasesTable.id })
-    .from(initiativePhasesTable)
-    .where(and(eq(initiativePhasesTable.dashboardId, dashboardId), eq(initiativePhasesTable.isPlaceholder, true)))
-    .limit(1);
-
-  if (existingPhases.length === 0) {
-  const phases = [
-    { name: "التخطيط", nameEn: "Planning", startDate: "2025-02-01", endDate: "2025-02-28", status: "completed", order: 1 },
-    { name: "التحضير", nameEn: "Preparation", startDate: "2025-03-01", endDate: "2025-03-31", status: "active", order: 2 },
-    { name: "التنفيذ", nameEn: "Execution", startDate: "2025-04-01", endDate: "2025-04-30", status: "upcoming", order: 3 },
-    { name: "ما بعد الفعالية", nameEn: "Post-Event", startDate: "2025-05-01", endDate: "2025-05-15", status: "upcoming", order: 4 },
-  ];
-
-  for (const phase of phases) {
-    const [insertedPhase] = await db.insert(initiativePhasesTable).values({
-      dashboardId,
-      name: phase.name,
-      nameEn: phase.nameEn,
-      startDate: phase.startDate,
-      endDate: phase.endDate,
-      status: phase.status,
-      order: phase.order,
-      isPlaceholder: true,
-    }).returning();
-
-    const taskSets: Array<{ title: string; titleEn: string; status: string; assigneeName: string; trackKey: string; dueDate: string }[]> = [
-      [
-        { title: "تحديد أهداف المبادرة", titleEn: "Define initiative objectives", status: "done", assigneeName: "قائد المبادرة", trackKey: "operations", dueDate: "2025-02-10" },
-        { title: "إعداد الميزانية الأولية", titleEn: "Prepare initial budget", status: "done", assigneeName: "قائد المالية", trackKey: "finance", dueDate: "2025-02-20" },
-        { title: "تحديد المسارات والفرق", titleEn: "Define tracks and teams", status: "done", assigneeName: "قائد المبادرة", trackKey: "operations", dueDate: "2025-02-28" },
-      ],
-      [
-        { title: "إعداد خطة التسويق", titleEn: "Prepare marketing plan", status: "done", assigneeName: "قائد التسويق", trackKey: "marketing", dueDate: "2025-03-10" },
-        { title: "حجز قاعة الفعالية", titleEn: "Book event venue", status: "in-progress", assigneeName: "قائد اللوجستيات", trackKey: "logistics", dueDate: "2025-03-20" },
-        { title: "إطلاق منصة التسجيل", titleEn: "Launch registration platform", status: "pending", assigneeName: "قائد التقنية", trackKey: "tech", dueDate: "2025-03-31" },
-      ],
-      [
-        { title: "إدارة يوم الفعالية", titleEn: "Manage event day", status: "pending", assigneeName: "قائد العمليات", trackKey: "operations", dueDate: "2025-04-15" },
-        { title: "تنسيق البث المباشر", titleEn: "Coordinate live streaming", status: "pending", assigneeName: "قائد الإعلام", trackKey: "media", dueDate: "2025-04-15" },
-        { title: "استقبال الحضور", titleEn: "Receive attendees", status: "pending", assigneeName: "قائد المتطوعين", trackKey: "volunteer_management", dueDate: "2025-04-15" },
-      ],
-      [
-        { title: "إعداد تقرير ختامي", titleEn: "Prepare final report", status: "pending", assigneeName: "قائد المبادرة", trackKey: "operations", dueDate: "2025-05-10" },
-        { title: "تقييم أداء الفريق", titleEn: "Evaluate team performance", status: "pending", assigneeName: "قائد المبادرة", trackKey: "operations", dueDate: "2025-05-12" },
-      ],
-    ];
-
-    const tasksForPhase = taskSets[phase.order - 1] ?? [];
-    for (const task of tasksForPhase) {
-      await db.insert(initiativeTasksTable).values({
-        phaseId: insertedPhase.id,
-        dashboardId,
-        title: task.title,
-        titleEn: task.titleEn,
-        status: task.status,
-        assigneeName: task.assigneeName,
-        trackKey: task.trackKey,
-        dueDate: task.dueDate,
-        isPlaceholder: true,
-      });
-    }
-  }
-
-  const financeEntries = [
-    { itemName: "إيجار قاعة الفعالية", category: "logistics", quantity: "1", estimatedCost: "5000", actualCost: "5000", paymentType: "university", paid: true, paidBy: "إدارة الجامعة", approvalStatus: "approved" },
-    { itemName: "تصميم المطبوعات والهوية البصرية", category: "marketing", quantity: "1", estimatedCost: "2000", actualCost: null, paymentType: "custody", paid: false, paidBy: null, approvalStatus: "approved" },
-    { itemName: "معدات الصوت والإضاءة", category: "logistics", quantity: "1", estimatedCost: "3500", actualCost: null, paymentType: "direct", paid: false, paidBy: null, approvalStatus: "pending" },
-    { itemName: "ضيافة المشاركين", category: "operations", quantity: "200", estimatedCost: "4000", actualCost: null, paymentType: "custody", paid: false, paidBy: null, approvalStatus: "pending" },
-    { itemName: "جوائز المسابقات", category: "sponsorship", quantity: "5", estimatedCost: "1500", actualCost: null, paymentType: "direct", paid: false, paidBy: null, approvalStatus: "rejected", rejectionReason: "يرجى الحصول على موافقة إضافية من الإدارة" },
-  ];
-
-  for (const entry of financeEntries) {
-    await db.insert(initiativeFinanceEntriesTable).values({
-      dashboardId,
-      itemName: entry.itemName,
-      category: entry.category,
-      quantity: entry.quantity,
-      estimatedCost: entry.estimatedCost,
-      actualCost: entry.actualCost ?? undefined,
-      paymentType: entry.paymentType,
-      paid: entry.paid,
-      paidBy: entry.paidBy ?? undefined,
-      approvalStatus: entry.approvalStatus,
-      rejectionReason: (entry as { rejectionReason?: string }).rejectionReason ?? undefined,
-      isPlaceholder: true,
-    });
-  }
-  }
-
-  const existingPositions = await db.select({ id: initiativeTeamPositionsTable.id })
-    .from(initiativeTeamPositionsTable)
-    .where(eq(initiativeTeamPositionsTable.dashboardId, dashboardId))
-    .limit(1);
-  if (existingPositions.length === 0) {
-    const defaultPositions = [
-      { title: "قائد المبادرة", titleEn: "Initiative Leader", layer: 1, order: 0, trackKey: null as string | null, parentId: null as number | null },
-      { title: "قائد العمليات", titleEn: "Operations Lead", layer: 2, order: 0, trackKey: "operations", parentId: null as number | null },
-      { title: "قائد التسويق", titleEn: "Marketing Lead", layer: 2, order: 1, trackKey: "marketing", parentId: null as number | null },
-      { title: "قائد المالية", titleEn: "Finance Lead", layer: 2, order: 2, trackKey: "finance", parentId: null as number | null },
-      { title: "قائد التقنية", titleEn: "Tech Lead", layer: 2, order: 3, trackKey: "tech", parentId: null as number | null },
-      { title: "قائد اللوجستيات", titleEn: "Logistics Lead", layer: 2, order: 4, trackKey: "logistics", parentId: null as number | null },
-    ];
-
-    const [leaderPos, ...restPositions] = defaultPositions;
-    const [insertedLeader] = await db.insert(initiativeTeamPositionsTable).values({
-      dashboardId,
-      title: leaderPos.title,
-      titleEn: leaderPos.titleEn,
-      layer: leaderPos.layer,
-      order: leaderPos.order,
-      trackKey: leaderPos.trackKey,
-      parentId: null,
-    }).returning();
-
-    for (const pos of restPositions) {
-      await db.insert(initiativeTeamPositionsTable).values({
-        dashboardId,
-        title: pos.title,
-        titleEn: pos.titleEn,
-        layer: pos.layer,
-        order: pos.order,
-        trackKey: pos.trackKey,
-        parentId: insertedLeader.id,
-      });
-    }
-  }
-
-  const existingLogs = await db.select({ id: initiativeLogsTable.id })
-    .from(initiativeLogsTable)
-    .where(and(eq(initiativeLogsTable.dashboardId, dashboardId)))
-    .limit(20);
-  if (existingLogs.length <= 1) {
-    const now = new Date();
-    const placeholderLogs = [
-      { action: "phase_updated", detail: JSON.stringify({ phase: "التحضير", status: "active" }), category: "global", daysAgo: 1 },
-      { action: "task_status_changed", detail: JSON.stringify({ title: "حجز قاعة الفعالية", status: "in-progress" }), category: "global", daysAgo: 2 },
-      { action: "task_status_changed", detail: JSON.stringify({ title: "إعداد خطة التسويق", trackKey: "marketing", status: "done" }), category: "track", daysAgo: 3 },
-      { action: "team_position_created", detail: JSON.stringify({ title: "قائد التسويق", trackKey: "marketing" }), category: "track", daysAgo: 4 },
-      { action: "finance_entry_added", detail: JSON.stringify({ itemName: "تصميم المطبوعات", category: "marketing" }), category: "global", daysAgo: 5 },
-      { action: "finance_approved", detail: JSON.stringify({ itemName: "إيجار قاعة الفعالية" }), category: "global", daysAgo: 6 },
-      { action: "task_status_changed", detail: JSON.stringify({ title: "إطلاق منصة التسجيل", trackKey: "tech", status: "pending" }), category: "track", daysAgo: 7 },
-      { action: "note_added", detail: JSON.stringify({ text: "تمت مراجعة الميزانية الأولية" }), category: "personal", daysAgo: 8 },
-      { action: "member_added", detail: JSON.stringify({ role: "member" }), category: "personal", daysAgo: 9 },
-      { action: "setup_complete", detail: JSON.stringify({ note: "تم استكمال إعداد لوحة التحكم" }), category: "global", daysAgo: 10 },
-      { action: "admin_status_changed", detail: JSON.stringify({ from: "مقترحة", to: "قيد المراجعة" }), category: "admin", daysAgo: 11 },
-      { action: "admin_note_added", detail: JSON.stringify({ note: "تمت مراجعة المقترح وهو في انتظار الاعتماد النهائي" }), category: "admin", daysAgo: 12 },
-      { action: "admin_reviewed", detail: JSON.stringify({ reviewedBy: "المشرف الإداري" }), category: "admin", daysAgo: 13 },
-    ];
-    for (const log of placeholderLogs) {
-      const createdAt = new Date(now.getTime() - log.daysAgo * 86400000);
-      await db.insert(initiativeLogsTable).values({
-        dashboardId,
-        actorUserId: null,
-        action: log.action,
-        detail: log.detail,
-        category: log.category,
-        createdAt,
-      });
-    }
-  }
-}
-
 router.get("/initiative-dashboard/by-slug/:slug", async (req: AuthedRequest, res: Response) => {
   const token = req.headers["x-user-token"];
   const adminToken = req.headers["x-admin-token"];
@@ -372,7 +210,7 @@ router.get("/initiative-dashboard/by-slug/:slug", async (req: AuthedRequest, res
     const initiative = await db.select().from(initiativesTable).where(eq(initiativesTable.id, dashboard.initiativeId)).limit(1);
 
     if (adminSession) {
-      res.json({ ...dashboardRow(dashboard), initiativeName: initiative[0]?.name ?? "", initiativeBudget: initiative[0]?.budget ?? "", initiativeStatus: initiative[0]?.status ?? "", userRole: "admin" });
+      res.json({ ...dashboardRow(dashboard, true), initiativeName: initiative[0]?.name ?? "", initiativeBudget: initiative[0]?.budget ?? "", initiativeStatus: initiative[0]?.status ?? "", userRole: "admin" });
       return;
     }
 

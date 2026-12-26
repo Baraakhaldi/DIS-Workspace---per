@@ -2,8 +2,9 @@ import { Router, type IRouter, type Request, type Response, type NextFunction } 
 import { db, usersTable } from "@workspace/db";
 import { desc, eq, ilike, or } from "drizzle-orm";
 import bcrypt from "bcryptjs";
-import crypto from "crypto";
 import { requireAdminAuth, requireRole, lookupAdminSession } from "./adminAuth";
+import { USER_FILE_COOKIE, SessionStore, clearFileCookie, setFileCookie } from "../lib/sessions";
+import { clearLoginFailures, isLoginBlocked, recordLoginFailure } from "../lib/loginLimit";
 
 const router: IRouter = Router();
 
@@ -14,14 +15,9 @@ interface UserSession {
   email: string;
 }
 
-const userSessions = new Map<string, UserSession>();
-
-function generateToken(): string {
-  return crypto.randomBytes(32).toString("hex");
-}
+const userSessions = new SessionStore<UserSession>(7 * 24 * 60 * 60 * 1000);
 
 export function lookupUserSession(token: unknown): { userId: number; email: string } | undefined {
-  if (typeof token !== "string" || !token) return undefined;
   return userSessions.get(token);
 }
 
@@ -46,24 +42,29 @@ router.post("/auth/user", async (req, res) => {
     res.status(400).json({ error: "email and password required" });
     return;
   }
+  if (isLoginBlocked(req, res, email)) return;
   try {
     const rows = await db.select().from(usersTable).where(eq(usersTable.email, email.trim())).limit(1);
     const user = rows[0];
     if (!user) {
+      recordLoginFailure(req, email);
       res.status(401).json({ error: "Invalid credentials" });
       return;
     }
     if (!user.password) {
+      recordLoginFailure(req, email);
       res.status(401).json({ error: "Invalid credentials" });
       return;
     }
     const passwordMatch = await bcrypt.compare(password, user.password);
     if (!passwordMatch) {
+      recordLoginFailure(req, email);
       res.status(401).json({ error: "Invalid credentials" });
       return;
     }
-    const token = generateToken();
-    userSessions.set(token, { userId: user.id, email: user.email });
+    clearLoginFailures(req, email);
+    const token = userSessions.create({ userId: user.id, email: user.email });
+    setFileCookie(req, res, USER_FILE_COOKIE, token, userSessions.ttlMs);
     res.json({
       token,
       id: user.id,
@@ -118,10 +119,8 @@ router.get("/auth/user", async (req, res) => {
 });
 
 router.delete("/auth/user", (req, res) => {
-  const token = req.headers["x-user-token"];
-  if (typeof token === "string") {
-    userSessions.delete(token);
-  }
+  userSessions.delete(req.headers["x-user-token"]);
+  clearFileCookie(req, res, USER_FILE_COOKIE);
   res.json({ ok: true });
 });
 

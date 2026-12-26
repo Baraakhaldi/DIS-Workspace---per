@@ -4,6 +4,7 @@ import {
   fetchDeliverables,
   submitDeliverable,
   adminReviewDeliverable,
+  getAuthHeaders, resolveFileUrl,
 } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { useUpload } from "@workspace/object-storage-web";
@@ -107,6 +108,7 @@ function SubmitForm({
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   const { uploadFile, isUploading } = useUpload({
+    getHeaders: getAuthHeaders,
     onSuccess: (response) => setFileUrl(response.objectPath),
     onError: (e) => setMsg({ type: "err", text: e.message }),
   });
@@ -142,7 +144,7 @@ function SubmitForm({
           <label style={labelStyle}>{ar ? "رفع الملف" : "Upload File"}</label>
           {fileUrl ? (
             <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-              <a href={fileUrl} target="_blank" rel="noreferrer" style={{ color: "var(--k-teal)", fontSize: "0.82rem" }}>
+              <a href={resolveFileUrl(fileUrl)} target="_blank" rel="noreferrer" style={{ color: "var(--k-teal)", fontSize: "0.82rem" }}>
                 {ar ? "عرض الملف" : "View File"}
               </a>
               <button onClick={() => setFileUrl("")} style={{ ...btnBase, padding: "0.2rem 0.5rem", background: "none", color: "var(--k-fg-muted)", fontSize: "0.75rem" }}>
@@ -197,7 +199,7 @@ function SubmitForm({
             )}
             {fileUrl && (
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                <a href={fileUrl} target="_blank" rel="noreferrer" style={{ color: "var(--k-teal)", fontSize: "0.82rem" }}>{ar ? "عرض الملف" : "View File"}</a>
+                <a href={resolveFileUrl(fileUrl)} target="_blank" rel="noreferrer" style={{ color: "var(--k-teal)", fontSize: "0.82rem" }}>{ar ? "عرض الملف" : "View File"}</a>
                 <button onClick={() => setFileUrl("")} style={{ ...btnBase, padding: "0.2rem 0.5rem", background: "none", color: "var(--k-fg-muted)", fontSize: "0.75rem" }}>×</button>
               </div>
             )}

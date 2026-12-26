@@ -2,7 +2,7 @@ import { Router, type IRouter, type Request } from "express";
 import { db, initiativesTable, initiativeDraftsTable, usersTable } from "@workspace/db";
 import { desc, eq } from "drizzle-orm";
 import { requireAdminAuth, requireRole } from "./adminAuth";
-import { requireUserAuth, lookupUserSession } from "./users";
+import { requireUserAuth } from "./users";
 
 interface UserSession { userId: number; email: string; }
 
@@ -48,12 +48,8 @@ function initiativeRow(r: InitiativeRow, user?: PartialUser | null) {
   };
 }
 
-router.get("/initiatives/check-user", async (req, res) => {
-  const userId = parseInt(String(req.query.userId ?? ""), 10);
-  if (!Number.isInteger(userId) || userId <= 0) {
-    res.json({ hasSubmission: false });
-    return;
-  }
+router.get("/initiatives/check-user", requireUserAuth, async (req, res) => {
+  const { userId } = (req as Request & { userSession?: UserSession }).userSession!;
   try {
     const rows = await db
       .select({ id: initiativesTable.id })
@@ -88,14 +84,15 @@ router.get("/initiatives", requireRole("admin"), async (_req, res) => {
   }
 });
 
-router.post("/initiatives", async (req, res) => {
+router.post("/initiatives", requireUserAuth, async (req, res) => {
   const body = req.body as Record<string, unknown>;
   if (!body || typeof body !== "object") {
     res.status(400).json({ error: "Invalid request body" });
     return;
   }
 
-  const rawUserId         = typeof body.userId            === "number" ? body.userId : null;
+  // The owner is always the signed-in user, never an id sent in the request.
+  const { userId } = (req as Request & { userSession?: UserSession }).userSession!;
   const name              = typeof body.name              === "string" ? body.name.trim()        : "";
   const description       = typeof body.description       === "string" ? body.description.trim() : "";
   const category          = typeof body.category          === "string" && body.category.trim() ? body.category.trim() : "other";
@@ -109,13 +106,12 @@ router.post("/initiatives", async (req, res) => {
                             body.answers ? JSON.stringify(body.answers) : "{}";
   const fileUrl           = typeof body.fileUrl           === "string" && body.fileUrl ? body.fileUrl : null;
 
+  if (!name) { res.status(400).json({ error: "name required", field: "name" }); return; }
+
   try {
-    let verifiedUser: PartialUser | null = null;
-    if (rawUserId) {
-      const userRows = await db.select(USER_COLS).from(usersTable).where(eq(usersTable.id, rawUserId));
-      verifiedUser = userRows[0] ?? null;
-    }
-    const userId = verifiedUser?.id ?? null;
+    const userRows = await db.select(USER_COLS).from(usersTable).where(eq(usersTable.id, userId));
+    const verifiedUser: PartialUser | undefined = userRows[0];
+    if (!verifiedUser) { res.status(401).json({ error: "Unauthorized" }); return; }
 
     const [inserted] = await db
       .insert(initiativesTable)
@@ -129,18 +125,14 @@ router.post("/initiatives", async (req, res) => {
   }
 });
 
-router.get("/initiatives/user/:userId", async (req, res) => {
+router.get("/initiatives/user/:userId", requireUserAuth, async (req, res) => {
   const userId = Number(req.params.userId);
   if (!Number.isInteger(userId) || userId <= 0) {
     res.status(400).json({ error: "Invalid userId" });
     return;
   }
-  // Optional auth: if a valid token is present, enforce ownership.
-  // If the token is absent or expired (e.g. after a server restart) we fall
-  // through and still return the row so the page doesn't go blank.
-  const rawToken = req.headers["x-user-token"];
-  const session = lookupUserSession(rawToken);
-  if (session && session.userId !== userId) {
+  const session = (req as Request & { userSession?: UserSession }).userSession!;
+  if (session.userId !== userId) {
     res.status(403).json({ error: "Forbidden" });
     return;
   }

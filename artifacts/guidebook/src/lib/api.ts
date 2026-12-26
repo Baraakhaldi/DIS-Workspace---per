@@ -23,6 +23,22 @@ export function getAdminToken(): string {
   return localStorage.getItem(ADMIN_TOKEN_KEY) ?? "";
 }
 
+/** Login headers for whichever sessions this browser has. */
+export function getAuthHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {};
+  const userToken = getUserToken();
+  const adminToken = getAdminToken();
+  if (userToken) headers["x-user-token"] = userToken;
+  if (adminToken) headers["x-admin-token"] = adminToken;
+  return headers;
+}
+
+/** Turns a stored file path (/objects/...) into an address the browser can open. */
+export function resolveFileUrl(path: string | null | undefined): string | undefined {
+  if (!path) return undefined;
+  return path.startsWith("/objects/") ? `/api/storage${path}` : path;
+}
+
 export function getAdminRole(): string {
   return localStorage.getItem(ADMIN_ROLE_KEY) ?? "";
 }
@@ -116,9 +132,9 @@ export interface AdminUpdateInitiativePayload {
   answers?: string;
 }
 
-export async function checkUserSubmission(userId: number): Promise<{ hasSubmission: boolean; initiativeId: number | null }> {
-  const res = await fetch(`${BASE}/initiatives/check-user?userId=${userId}`);
-  return res.json() as Promise<{ hasSubmission: boolean; initiativeId: number | null }>;
+export async function checkUserSubmission(): Promise<{ hasSubmission: boolean; initiativeId: number | null }> {
+  const res = await fetch(`${BASE}/initiatives/check-user`, { headers: { "x-user-token": getUserToken() } });
+  return json<{ hasSubmission: boolean; initiativeId: number | null }>(res);
 }
 
 export async function fetchInitiatives(): Promise<ApiInitiative[]> {
@@ -144,7 +160,7 @@ export async function submitInitiative(payload: CreateInitiativePayload): Promis
   return json<ApiInitiative>(
     await fetch(`${BASE}/initiatives`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "x-user-token": getUserToken() },
       body: JSON.stringify(payload),
     }),
   );
@@ -397,7 +413,7 @@ export interface UserSelfUpdatePayload {
 export async function uploadAvatarFile(file: File): Promise<string> {
   const requestRes = await fetch("/api/storage/avatars/request-url", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...getAuthHeaders() },
     body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }),
   });
   if (!requestRes.ok) throw new Error("Failed to get upload URL");

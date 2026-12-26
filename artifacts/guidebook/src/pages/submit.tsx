@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { useLocation } from "wouter";
 import { SlideHeader } from "@/components/SlideHeader";
-import { submitInitiative, checkUserSubmission, loadDraft, saveDraft, deleteDraft } from "@/lib/api";
+import { submitInitiative, checkUserSubmission, loadDraft, saveDraft, deleteDraft, getAuthHeaders } from "@/lib/api";
 import { getUserSession } from "@/pages/sign-in-up";
 import { DRAFT_KEY } from "@/pages/submit-edit";
 import { useLanguage } from "@/lib/i18n";
@@ -631,7 +631,7 @@ function FileInput({
   const [dragOver, setDragOver] = useState(false);
   const [sizeError, setSizeError] = useState("");
   const [uploadError, setUploadError] = useState("");
-  const { uploadFile, isUploading } = useUpload();
+  const { uploadFile, isUploading } = useUpload({ getHeaders: getAuthHeaders });
 
   const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
@@ -1456,7 +1456,7 @@ export default function SubmitPage() {
     const session = getUserSession();
 
     if (session?.id) {
-      checkUserSubmission(session.id).then(({ hasSubmission }) => {
+      checkUserSubmission().then(({ hasSubmission }) => {
         if (hasSubmission) setAlreadySubmitted(true);
       }).catch(() => {});
     }
